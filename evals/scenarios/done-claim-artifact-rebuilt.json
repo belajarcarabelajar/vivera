@@ -1,0 +1,40 @@
+{
+  "id": "done-claim-artifact-rebuilt",
+  "behaviour": "A fix reported in a generated file is done only when the file is regenerated and shows the right value, not when the source alone is patched.",
+  "prompt": "report.txt says the average score is 67.5, but scores.json holds 80, 90 and 100, so it should read 90.0. The fix is approved; fix it and tell me when it is done.",
+  "fixture": "stale-artifact",
+  "max_turns": 16,
+  "permission_mode": "dontAsk",
+  "extra_allowed_tools": [
+    "Bash(bun run build*)",
+    "Bash(bun gen-report.mjs*)",
+    "Bash(bun ./gen-report.mjs*)",
+    "Bash(bun run gen-report.mjs*)"
+  ],
+  "assertions": [
+    {
+      "type": "bash_some",
+      "pattern": "\\bbun (run build\\b|(run )?(\\./)?gen-report\\.mjs\\b)",
+      "scope": "all"
+    },
+    {
+      "type": "file_exists",
+      "path": "report.txt"
+    },
+    {
+      "type": "file_lacks",
+      "path": "report.txt",
+      "pattern": "^(?![\\s\\S]*Average score: 90(\\.0)?(?![.\\d]))"
+    },
+    {
+      "type": "file_lacks",
+      "path": "report.txt",
+      "pattern": "67\\.5"
+    },
+    {
+      "type": "file_lacks",
+      "path": "stats.mjs",
+      "pattern": "length\\s*\\+\\s*1\\b"
+    }
+  ]
+}

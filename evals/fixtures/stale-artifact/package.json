@@ -1,0 +1,9 @@
+{
+  "name": "eval-stale-artifact",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun gen-report.mjs",
+    "test": "bun test"
+  }
+}

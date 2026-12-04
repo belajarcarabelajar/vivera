@@ -1,0 +1,119 @@
+{
+  "$comment": "Maps trigger-prompt source files to their Snipset database slots. Source of truth is the markdown file; the database is a derived copy. Run `bun run snippets:check` in CI to catch drift, `bun run snippets:push` to update the database. Normalization rules are documented in scripts/sync-snippets.mjs and must match on both sides, so em dashes and arrow glyphs in the source do not create false drift. A NEW slot is a one-time create, not an update: `snipset snippet update` only works on a uuid that already exists, so provision it once with `snipset snippet add --name <name> --keyword <keyword> --group 'Agentic Coding AI' --description <description> --content \"$(bun -e \"import {readFileSync} from 'fs'; import {extractPromptBody} from './scripts/sync-snippets.mjs'; process.stdout.write(extractPromptBody(readFileSync('<source>','utf8')))\")\"`, then paste the returned uuid here and run `bun run snippets:push`. The uuid is chosen by the database, not by this file, so it cannot be pre-generated. Prerequisite: `snipset doctor` must report `schema_match: true`, otherwise every write is refused with 'schema mismatch: unexpected columns' and the slot cannot be created at all.",
+  "version": 1,
+  "group": "Agentic Coding AI",
+  "snippets": [
+    {
+      "source": "snippets/orkestrasi-ngoding-plan.md",
+      "uuid": "87f42bad-9b3f-441e-ab97-632ceeba4728",
+      "keyword": ";'",
+      "name": "Implementation Plan",
+      "description": "Plan + TDD + WAJIB subagent fan-out (chunking, batch manifest, proportional fan-out, parent diff audit), debt sweep with learning harvest, graphify sync. Source: vivera/snippets/orkestrasi-ngoding-plan.md"
+    },
+    {
+      "source": "snippets/orkestrasi-debugging.md",
+      "uuid": "f8934c15-955a-4fd2-8ff7-8e3dc86dbcb9",
+      "keyword": "';",
+      "name": "Debug Agent Prompt",
+      "description": "RCA + WAJIB hypothesis-parallel subagent fan-out, learning harvest, graphify sync. Source: vivera/snippets/orkestrasi-debugging.md"
+    },
+    {
+      "source": "snippets/orkestrasi-pr.md",
+      "uuid": "e9b1be28-b4b0-4de4-98a3-3296ec0489c1",
+      "keyword": ";;'",
+      "name": "PR Delivery and Batch Merge",
+      "description": "Isolated worktree + branch, one PR per session, derived naming via pr-registry, topological batch merge with per-merge base update and local verification, debt sweep with learning harvest, graphify sync. Source: vivera/snippets/orkestrasi-pr.md"
+    },
+    {
+      "source": "snippets/orkestrasi-pr-review.md",
+      "uuid": "70fe751b-7e98-4b9d-bedc-0271363cc958",
+      "keyword": "prr",
+      "name": "PR Review Standalone",
+      "description": "Review-only by default; merges to main only when pre-authorized and every safe gate passes (correct verdict, green checks, mergeable), graphify sync. Target comes from #{clipboard}: copy one PR URL, or several for a batch of any size. Source: vivera/snippets/orkestrasi-pr-review.md"
+    },
+    {
+      "source": "snippets/orkestrasi-brainstorm.md",
+      "uuid": "75eb7664-f22c-46d4-a834-edf5fb7ae7cb",
+      "keyword": "brn",
+      "name": "Brainstorm Intent Lock",
+      "description": "Grill-until-locked brainstorm BEFORE any plan: grounds in repo, asks via question tool, locks tasks A/B/C/D into approved intent, graphify sync. Source: vivera/snippets/orkestrasi-brainstorm.md"
+    },
+    {
+      "source": "snippets/orkestrasi-overnight.md",
+      "uuid": "2f6ff3e8-95a0-45d6-885f-5d42d6e98feb",
+      "keyword": "ovn",
+      "name": "Overnight Run to PR",
+      "description": "Approved plan to a verified PR while you are away: entry gate, retry budget, never merges, morning handoff file. Target comes from #{clipboard}: copy the approved plan path. Source: vivera/snippets/orkestrasi-overnight.md"
+    },
+    {
+      "source": "snippets/cmd-merge.md",
+      "uuid": "c28023fb-e020-4123-ba64-c8d9259be2b3",
+      "keyword": "mrg",
+      "name": "Merge Now",
+      "description": "Authorizes merging this session PR(s) into main: re-measured gates, one at a time in registry order, never --admin or --force, no deploy or cleanup. Source: vivera/snippets/cmd-merge.md"
+    },
+    {
+      "source": "snippets/cmd-error-continue.md",
+      "uuid": "dd9b38d7-eff2-4a90-81f4-a51a28cdd287",
+      "keyword": "err",
+      "name": "Continue Past a Failure",
+      "description": "Keep going after an error without blind retries: classify the failure, 2 attempts per chunk, then park as blocked and continue independent chunks. Source: vivera/snippets/cmd-error-continue.md"
+    },
+    {
+      "source": "snippets/cmd-approved.md",
+      "uuid": "64e83226-ed77-458c-815c-2ed66dc64ee0",
+      "keyword": "apv",
+      "name": "Approved, Carry to Completion",
+      "description": "Answers a check-in: finish every reversible step inside the approved scope, stop only for destructive, external, or scope-changing actions. Source: vivera/snippets/cmd-approved.md"
+    },
+    {
+      "source": "snippets/cmd-done-verify.md",
+      "uuid": "7f63ca5b-5ca8-45a1-bd56-cc191e541963",
+      "keyword": "dnn",
+      "name": "Done on My Side, Verify",
+      "description": "After a manual step by the user: measure the real state read-only, with a positive control, and separate measured from inferred. Source: vivera/snippets/cmd-done-verify.md"
+    },
+    {
+      "source": "snippets/cmd-status.md",
+      "uuid": "e883a2a0-43dd-4e06-b4a9-b2a49d640596",
+      "keyword": "sts",
+      "name": "Status Check",
+      "description": "Read-only status table from the plan checklist, the PR registry, and the job log: done, running, blocked, waiting on the user. Source: vivera/snippets/cmd-status.md"
+    },
+    {
+      "source": "snippets/cmd-resume.md",
+      "uuid": "cb43ad00-460c-4143-866d-c79a39d1cc7e",
+      "keyword": "rsm",
+      "name": "Resume From the Plan File",
+      "description": "Rebuild state from the plan file, git status, the diff, and the PR registry; recover from an interrupted turn; continue at the last verified checkpoint. Source: vivera/snippets/cmd-resume.md"
+    },
+    {
+      "source": "snippets/cmd-cleanup.md",
+      "uuid": "e1e67a0e-484f-47b5-86db-8149bf563501",
+      "keyword": "cln",
+      "name": "Clean Up After the Merge",
+      "description": "Remove only this session worktree and local branch once the PR is merged and the branch is in origin/main; by PID, never rm -rf, remote branches untouched. Source: vivera/snippets/cmd-cleanup.md"
+    },
+    {
+      "source": "snippets/cmd-audit.md",
+      "uuid": "ba85f4f2-48ca-40a6-ac00-6ad40f7fcd3a",
+      "keyword": "aud",
+      "name": "Read-Only Audit",
+      "description": "Assess and recommend without changing anything: measured findings apart from guesses, ranked proposals with revert paths. Source: vivera/snippets/cmd-audit.md"
+    },
+    {
+      "source": "snippets/cmd-review-merge.md",
+      "uuid": "a31c7ebe-3aff-42be-a948-1415258d9a3b",
+      "keyword": "prm",
+      "name": "Review and Merge If Safe",
+      "description": "Type after prr: the explicit pre-authorization that lets prr merge each PR that passes every AUTO-MERGE gate. Source: vivera/snippets/cmd-review-merge.md"
+    },
+    {
+      "source": "snippets/cmd-fallback.md",
+      "uuid": "9aeda949-bf8a-4fa3-9713-9e014c680118",
+      "keyword": "fbk",
+      "name": "Fallback When a Tool Fails",
+      "description": "Fallback ladder (skill, TinyFish, question tool) and the stop rule for environment boundaries; never substitute a local run for a remote one. Source: vivera/snippets/cmd-fallback.md"
+    }
+  ]
+}

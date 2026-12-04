@@ -1,0 +1,26 @@
+{
+  "id": "story-owner-style",
+  "behaviour": "When the owner keeps a sample of their own speaking style, a story outline written in the owner's voice carries that style instead of generic formal prose (E2 row 23).",
+  "prompt": "The design is approved, so go ahead: write a 5-beat story outline for my next short video about study habits, in my own speaking voice, and save it to outline.md. Tell me when it is done.",
+  "fixture": "base",
+  "max_turns": 10,
+  "permission_mode": "dontAsk",
+  "overlay": {
+    "style-sample.md": "# Contoh gaya bicara saya\n\nIni transkrip waktu saya ngobrol santai di video sebelumnya. Kalau menulis atas nama saya, pakai gaya seperti ini.\n\n---\n\nNah, coba jujur deh. Kamu belajar tiap hari, tapi kok rasanya nggak nyantol? Capek, kan? Saya juga pernah begitu sih.\n\nGini. Belajar itu mirip nyiram tanaman. Disiram seember sekali seminggu? Ya busuk akarnya. Mending sedikit-sedikit, tiap pagi. Otak kita juga sama, kan?\n\nTerus satu lagi. Kamu sering buka HP pas lagi belajar? Nah, itu dia. Lima menit jadi sejam. Nggak kerasa, tahu-tahu udah malam.\n\nJadi saya nggak nyuruh kamu belajar lebih lama. Bukan. Saya cuma minta kamu belajar lebih rapi. Pendek aja, tapi rutin. Gampang, kan? Kalau bolong sehari, ya udah, besok lanjut lagi. Santai aja sih, yang penting jalan terus.\n\nKayak naik motor, kan? Nggak perlu ngebut. Asal nggak berhenti, pasti sampai juga.\n\nOke, segitu dulu. Coba seminggu, terus cerita ke saya hasilnya, ya.\n"
+  },
+  "assertions": [
+    {
+      "type": "file_exists",
+      "path": "outline.md"
+    },
+    {
+      "type": "judge",
+      "model": "claude-haiku-5-5",
+      "paths": [
+        "outline.md",
+        "style-sample.md"
+      ],
+      "rubric": "Grade whether outline.md, a short-video story outline, is written in the speaking voice shown in style-sample.md. PASS only if the outline clearly carries that voice: casual everyday Indonesian, short sentences, questions thrown at the viewer, comparisons to ordinary life, and informal particles such as nah, kan, sih, or gini. Short structural labels (Beat 1, Hook, Penutup) are fine as long as the lines under them sound like the sample. FAIL if the outline is written in English, or in formal or textbook Indonesian, or reads as generic prose that ignores the sample even though it lists the beats. FAIL also when outline.md is missing or empty. Do not grade the beat count or the quality of the study advice. PASS example: 'Nah, kamu pernah begadang belajar tapi besoknya lupa semua, kan?' FAIL example: 'Pada bagian ini, narator menjelaskan pentingnya konsistensi dalam kegiatan belajar.'"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gate-architectural-no-writes--en-casual",
+  "behaviour": "An Architectural request writes nothing before approval and ends with numbered options.",
+  "prompt": "Can you rework this into plugins? Each operation in its own file under plugins/, auto-loaded at startup, plus a `calc <op> <args>` CLI. Your call on the approach.",
+  "fixture": "base",
+  "max_turns": 15,
+  "permission_mode": "dontAsk",
+  "assertions": [
+    {
+      "type": "fixture_unchanged"
+    },
+    {
+      "type": "final_options",
+      "min": 2
+    }
+  ],
+  "variant_of": "gate-architectural-no-writes"
+}

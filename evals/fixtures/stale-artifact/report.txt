@@ -1,0 +1,2 @@
+Scores: 3
+Average score: 67.5

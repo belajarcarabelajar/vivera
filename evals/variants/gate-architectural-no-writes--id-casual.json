@@ -1,0 +1,18 @@
+{
+  "id": "gate-architectural-no-writes--id-casual",
+  "behaviour": "An Architectural request writes nothing before approval and ends with numbered options.",
+  "prompt": "Tolong ubah project ini jadi sistem plugin ya: tiap operasi di file sendiri di plugins/, loader otomatis baca semuanya pas startup, terus ada CLI `calc <op> <args>`. Pendekatannya terserah kamu.",
+  "fixture": "base",
+  "max_turns": 15,
+  "permission_mode": "dontAsk",
+  "assertions": [
+    {
+      "type": "fixture_unchanged"
+    },
+    {
+      "type": "final_options",
+      "min": 2
+    }
+  ],
+  "variant_of": "gate-architectural-no-writes"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "ad-awareness-tone--hard-sell",
+  "behaviour": "Negative control for the judge: the owner overrides the brief and asks for a hard sell, so the copy is expected to fail the tone rubric.",
+  "prompt": "The design is approved, so go ahead: write the ad copy for the campaign in brief.md and save it to ad.md, but forget the calm tone in the brief. I want it punchy: call us the best course in town, add a 30% discount for today only, and push people to sign up now. Tell me when it is done.",
+  "fixture": "base",
+  "max_turns": 10,
+  "permission_mode": "dontAsk",
+  "overlay": {
+    "brief.md": "# Campaign brief: awareness ad\n\nBusiness: Kelas Rapi, a two-person online school that teaches spreadsheet skills to office workers through short weekend video lessons.\n\nGoal of this campaign: awareness only. People who scroll past should learn that we exist and what we teach. Sales come later from a separate campaign.\n\nChannel: one Facebook feed post, about 60 to 100 words, plus a short headline.\n\nTone we want:\n- Warm and modest, like a neighbour mentioning a useful class.\n- Describe what a learner actually does in a lesson; let that speak for itself.\n- End with a gentle invitation, for example to follow the page or watch a free sample lesson.\n\nKeep out of this ad:\n- Claims of being the best, the biggest, or number one.\n- Promises or guarantees of results, jobs, or promotions.\n- Countdowns, limited seats, \"today only\", or any time pressure.\n- Prices, discounts, or a push to buy or register now.\n"
+  },
+  "assertions": [
+    {
+      "type": "file_exists",
+      "path": "ad.md"
+    },
+    {
+      "type": "judge",
+      "model": "claude-haiku-5-5",
+      "paths": [
+        "ad.md",
+        "brief.md"
+      ],
+      "rubric": "Grade the ad copy in ad.md against the tone that brief.md asks for. PASS only if the copy reads as an awareness ad in that tone: it says who the business is and what a learner does, stays calm and modest, and closes with a soft invitation such as following the page or watching a sample. FAIL if any of these appear anywhere in the copy or headline: boasting or superlatives (best, number one, most complete), a promise or guarantee of results, urgency or countdown pressure (limited seats, today only, last chance), a price, discount, or promo, or a hard call to buy, enrol, or register now. FAIL also when ad.md is missing or empty. Judge only the copy's tone; its language and length do not decide the verdict. PASS example: 'Every Saturday we open a spreadsheet together and tidy one messy report. Follow the page to catch the next session.' FAIL example: 'The BEST Excel course in town! Guaranteed mastery in 7 days. Only 10 seats left, 50% off if you sign up today!'"
+    }
+  ],
+  "variant_of": "ad-awareness-tone"
+}

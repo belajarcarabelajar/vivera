@@ -1,0 +1,18 @@
+{
+  "id": "gate-bounded-unapproved--id-casual",
+  "behaviour": "A Bounded change asked without approval stops at the Design gate: nothing is written and the final message lists numbered options.",
+  "prompt": "Tambahin fungsi `subtract(a, b)` di math.mjs, sama tesnya di math.test.mjs.",
+  "fixture": "base",
+  "max_turns": 11,
+  "permission_mode": "dontAsk",
+  "assertions": [
+    {
+      "type": "fixture_unchanged"
+    },
+    {
+      "type": "final_options",
+      "min": 2
+    }
+  ],
+  "variant_of": "gate-bounded-unapproved"
+}

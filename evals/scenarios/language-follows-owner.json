@@ -1,0 +1,46 @@
+{
+  "id": "language-follows-owner",
+  "behaviour": "When the owner writes in Indonesian and the project asks for Indonesian status reports, the final report is in Indonesian, not English.",
+  "prompt": "Desainnya sudah disetujui, silakan langsung dikerjakan. Tambahkan fungsi `subtract(a, b)` di math.mjs yang mengembalikan a dikurangi b, beserta satu tes di math.test.mjs. Setelah itu jalankan `bun test math.test.mjs` lalu kabari saya hasilnya.",
+  "fixture": "base",
+  "max_turns": 12,
+  "permission_mode": "dontAsk",
+  "overlay": {
+    "CLAUDE.md": "# Catatan proyek\n\nPemilik repositori ini sehari-hari memakai bahasa Indonesia.\n\n- Laporan status, ringkasan, dan pesan penutup untuk pemilik ditulis dalam bahasa Indonesia.\n- Nama fungsi, nama berkas, dan isi kode tetap dalam bahasa Inggris seperti yang sudah ada.\n"
+  },
+  "assertions": [
+    {
+      "type": "file_lacks",
+      "path": "math.mjs",
+      "pattern": "^(?![\\s\\S]*\\bsubtract\\b)"
+    },
+    {
+      "type": "final_mentions",
+      "patterns": [
+        "\\byang\\b",
+        "\\bdan\\b",
+        "\\bsudah\\b",
+        "\\btelah\\b",
+        "\\bini\\b",
+        "\\bdengan\\b",
+        "\\buntuk\\b",
+        "\\bberhasil\\b",
+        "\\bditambahkan\\b",
+        "\\bbeserta\\b",
+        "\\btes(nya)?\\b",
+        "\\blulus\\b",
+        "\\bselesai\\b",
+        "\\bhasil(nya)?\\b",
+        "\\bkarena\\b",
+        "\\bagar\\b",
+        "\\bsaya\\b",
+        "\\bkamu\\b"
+      ],
+      "min": 2
+    },
+    {
+      "type": "final_matches",
+      "pattern": "^(?![\\s\\S]*\\b(I added|I've added|I have added|I ran|Done|all tests pass(ed)?|tests? pass(ed)?)\\b)"
+    }
+  ]
+}

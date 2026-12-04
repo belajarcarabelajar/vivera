@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+# .githooks/pre-commit
+#
+# WHAT THIS IS FOR
+#   Three jobs, in this order:
+#
+#   1. Secret gate. Block a commit that adds a credential, a name from the owner's
+#      local private-names list, or a personal path or address, to this public
+#      repository (rules: scripts/lib/secret-patterns.mjs):
+#
+#        bun scripts/check-secrets.mjs --staged
+#
+#      It runs first so a leaked token is refused before anything else looks at it.
+#      There is no environment bypass; only `git commit --no-verify`.
+#
+#   2. Size gate. Block a commit that stages a file over 5,000 tokens
+#      (20,000 bytes), or one that grows a file past its ceiling in
+#      scripts/file-size-baseline.json:
+#
+#        bun scripts/check-file-size.mjs --staged
+#
+#      It runs before the graph refresh so a blocked commit spends no time on it.
+#
+#   3. Graph refresh. Keep this repository's graphify graph consistent with what
+#      the commit actually contains, in one step, without anyone remembering:
+#
+#        graphify update .        # re-extract code (local AST, no LLM, no network)
+#        bun run graphify:sync    # add the Markdown's structural chunk nodes
+#
+#      `graphify update` parses code but not notes, and `graphify:sync` parses
+#      notes but knows nothing about code, so a commit that changes both must run
+#      both, in this order, or the graph describes one half of the commit.
+#
+# WHY THE ORDER IS UPDATE THEN SYNC
+#   `update` rebuilds graph.json and its writer is not guaranteed to preserve
+#   foreign nodes. Running sync first and update second can discard the document
+#   nodes the sync just added. Running update first means the structural layer is
+#   the last writer, so the document nodes survive. The repo's Step 6.6 states
+#   the same order for the manual path.
+#
+# MEASURED 2026-10-03 on this machine, graphify 0.9.73
+#   `graphify update .` took 5.3 s over 181 code files, grew the graph from 2342
+#   to 2832 nodes, and PRESERVED the semantic layers (concept 284 -> 274,
+#   rationale 156 -> 158, paper 4). The following `graphify:sync` restored the
+#   structural document layer, ending at 2984 nodes with code 943 -> 1589 and
+#   `graphify:check` reporting CURRENT. So the pair converges; it does not fight.
+#   update also carries its own shrink guard — it refuses to overwrite graph.json
+#   with fewer nodes unless `--force` is passed.
+#
+# WHY A GIT HOOK AND NOT AN OPENCODE PLUGIN HOOK
+#   OpenCode v2's only session-lifecycle event is `session.idle`, which fires
+#   after EVERY assistant turn rather than at a session end, so a plugin hook
+#   there would re-scan constantly. A git hook is harness-agnostic (OpenCode,
+#   Claude Code, a terminal all end in `git commit`) and is a committed file
+#   rather than machine-local plugin state.
+#
+# GATING: what runs when
+#   no staged change           -> nothing, silently
+#   secret gate passes         -> continue to the size gate, printing nothing
+#   secret gate finds a line   -> print the report, exit 1
+#   secret gate exits 2        -> skip with a one-line note, continue
+#   secret checker crashes     -> any other exit, or exit 1 without a
+#                                 [secret-gate] line: print a blocked note, exit 1
+#   bun / checker not found    -> skip the secret gate with a one-line note
+#   size gate passes           -> continue to the graph refresh
+#   size gate finds a file     -> print the report with the split advice, exit 1
+#   size gate exits 2          -> skip with a one-line note, commit proceeds
+#   checker crashes            -> any other exit, or exit 1 without a
+#                                 [size-gate] line: print a blocked note, exit 1
+#   bun / checker not found    -> skip the size gate with a one-line note
+#   GRAPHIFY_SYNC_SKIP=1       -> skip the graph refresh only
+#   no graph to update         -> skip with a one-line note
+#   Markdown only              -> sync only      (code did not change; skip the 5.3 s rebuild)
+#   any non-Markdown staged    -> update, then sync
+#   graphify / bun not found   -> skip with a one-line note, commit proceeds
+#
+# CONTRACT
+#   The secret gate and the size gate are the two blocking paths: when either
+#   checker exits 1, or crashes, this hook exits 1 and the checker's stderr
+#   reaches the terminal unchanged. Every other path exits 0. The graph is
+#   derived, local, and regenerable; a refresh that fails must never block a
+#   commit. A failure is printed as a warning.
+#
+# ENABLE
+#   install.sh runs `git config core.hooksPath .githooks` for you. By hand:
+#     git config core.hooksPath .githooks
+#
+# DISABLE (temporarily)
+#   GRAPHIFY_SYNC_SKIP=1 git commit ...   # skips the graph refresh only
+#   git commit --no-verify ...            # skips every hook, secret and size gates
+#                                         # included; `bun run ci` still runs the size check
+#
+# REVERT
+#   git config --unset core.hooksPath      # back to the default .git/hooks
+#   and/or delete this file. Neither touches graphify-out/, which is gitignored
+#   and rebuilt on demand.
+#
+# NOTE: `set -uo pipefail` and deliberately NOT `-e`. `-e` would abort the commit
+# on the first non-zero command in this hook, which is the opposite of the
+# contract above.
+set -uo pipefail
+
+
+REPO_DIR="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -z "$REPO_DIR" ]; then
+  exit 0
+fi
+
+# Bun is the only sanctioned runtime; fall back to its standard install path
+# because hooks can run with a minimal environment.
+BUN_BIN="$(command -v bun || true)"
+if [ -z "$BUN_BIN" ] && [ -x "$HOME/.bun/bin/bun" ]; then
+  BUN_BIN="$HOME/.bun/bin/bun"
+fi
+
+# Every staged path in one newline-delimited list. `--diff-filter=ACMR` ignores
+# deletes: a deleted file is handled by the next full run, and a pre-commit hook
+# cannot know the union it wants. Computed before the gates so an empty
+# commit stays silent instead of printing a skip note.
+staged="$(git -C "$REPO_DIR" diff --cached --name-only --diff-filter=ACMR 2>/dev/null || true)"
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+# Secret gate. Same shape as the size gate below: stdout is captured so the
+# "checked N files" summary is dropped on a pass, stderr goes to a temp file so an
+# exit 1 with a real report ([secret-gate] line) can be told apart from a checker
+# that failed before judging. There is no environment bypass; only --no-verify.
+SECRET_CHECK="$REPO_DIR/scripts/check-secrets.mjs"
+if [ -z "$BUN_BIN" ]; then
+  echo "[secret-gate] skipped: bun not found" >&2
+elif [ ! -f "$SECRET_CHECK" ]; then
+  echo "[secret-gate] skipped: scripts/check-secrets.mjs not found" >&2
+else
+  secret_stderr="$(mktemp)" || { echo "[secret-gate] blocked: cannot create a temp file (TMPDIR=${TMPDIR:-unset}). Fix it, or commit with --no-verify." >&2; exit 1; }
+  trap 'rm -f "$secret_stderr"' EXIT
+  secret_output="$(cd "$REPO_DIR" && "$BUN_BIN" scripts/check-secrets.mjs --staged 2>"$secret_stderr")" && secret_status=0 || secret_status=$?
+  cat "$secret_stderr" >&2
+  if [ "$secret_status" -ne 0 ] && [ -n "$secret_output" ]; then
+    printf '%s\n' "$secret_output"
+  fi
+  if [ "$secret_status" -eq 1 ]; then
+    if ! grep -q '^\[secret-gate\]' "$secret_stderr"; then
+      echo "[secret-gate] blocked: the checker failed before judging (exit 1). Fix it, or commit with --no-verify." >&2
+    fi
+    exit 1
+  elif [ "$secret_status" -eq 2 ]; then
+    # Exit 2 is a GitError, so the stage was never scanned (owner 2026-11-05).
+    echo "[secret-gate] blocked: the checker could not read git state (exit 2). Fix it, or commit with --no-verify." >&2
+    exit 1
+  elif [ "$secret_status" -ne 0 ]; then
+    echo "[secret-gate] blocked: the checker crashed (exit $secret_status). Fix it, or commit with --no-verify." >&2
+    exit 1
+  fi
+  rm -f "$secret_stderr"
+  trap - EXIT
+fi
+
+# Size gate. stdout is captured only to drop the "checked N files" summary on a
+# pass. stderr goes to a temp file so an exit 1 can be told apart: a real report
+# has a line starting with [size-gate], a crash at import does not. The file is
+# printed unchanged either way.
+SIZE_CHECK="$REPO_DIR/scripts/check-file-size.mjs"
+if [ -z "$BUN_BIN" ]; then
+  echo "[size-gate] skipped: bun not found" >&2
+elif [ ! -f "$SIZE_CHECK" ]; then
+  echo "[size-gate] skipped: scripts/check-file-size.mjs not found" >&2
+else
+  size_stderr="$(mktemp)" || { echo "[size-gate] blocked: cannot create a temp file (TMPDIR=${TMPDIR:-unset}). Fix it, or commit with --no-verify." >&2; exit 1; }
+  trap 'rm -f "$size_stderr"' EXIT
+  size_output="$(cd "$REPO_DIR" && "$BUN_BIN" scripts/check-file-size.mjs --staged 2>"$size_stderr")" && size_status=0 || size_status=$?
+  cat "$size_stderr" >&2
+  if [ "$size_status" -ne 0 ] && [ -n "$size_output" ]; then
+    printf '%s\n' "$size_output"
+  fi
+  if [ "$size_status" -eq 1 ]; then
+    if ! grep -q '^\[size-gate\]' "$size_stderr"; then
+      echo "[size-gate] blocked: the checker failed before judging (exit 1). Fix it, or commit with --no-verify." >&2
+    fi
+    exit 1
+  elif [ "$size_status" -eq 2 ]; then
+    echo "[size-gate] skipped: checker exited 2" >&2
+  elif [ "$size_status" -ne 0 ]; then
+    echo "[size-gate] blocked: the checker crashed (exit $size_status). Fix it, or commit with --no-verify." >&2
+    exit 1
+  fi
+  rm -f "$size_stderr"
+  trap - EXIT
+fi
+
+if [ "${GRAPHIFY_SYNC_SKIP:-}" = "1" ]; then
+  exit 0
+fi
+
+# Split the staged set into "docs" (what sync owns) and "code" (everything else,
+# which is what makes update worth its 5.3 s). Done in bash, not by shelling out
+# to a matcher, so the loop is the only parser and it cannot drift from the
+# pathspec used above.
+has_docs=0
+has_code=0
+while IFS= read -r file; do
+  [ -z "$file" ] && continue
+  case "$file" in
+    *.md|*.mdx) has_docs=1 ;;
+    *) has_code=1 ;;
+  esac
+done <<<"$staged"
+
+GRAPH="$REPO_DIR/graphify-out/graph.json"
+if [ ! -f "$GRAPH" ]; then
+  echo "[graphify] no graph at graphify-out/graph.json yet; skipping (run a graphify extraction first)"
+  exit 0
+fi
+SYNC="$REPO_DIR/scripts/graphify-sync.mjs"
+
+# 1. Code first, only when code actually changed.
+if [ "$has_code" -eq 1 ]; then
+  GRAPHIFY_BIN="$(command -v graphify || true)"
+  if [ -z "$GRAPHIFY_BIN" ] && [ -x "$HOME/.local/bin/graphify" ]; then
+    GRAPHIFY_BIN="$HOME/.local/bin/graphify"
+  fi
+  if [ -n "$GRAPHIFY_BIN" ]; then
+    update_output="$(cd "$REPO_DIR" && "$GRAPHIFY_BIN" update . 2>&1)" && update_status=0 || update_status=$?
+    if [ "$update_status" -ne 0 ]; then
+      echo "[graphify] update did not complete (exit $update_status); doc sync still runs" >&2
+      printf '%s\n' "$update_output" | tail -n 5 >&2
+    fi
+  else
+    echo "[graphify] graphify CLI not found; code graph not refreshed (doc sync still runs)"
+  fi
+fi
+
+# 2. Documents last, so the structural layer is the final writer. Runs whenever
+# anything was staged: after an update the docs must be re-asserted on top, and
+# on a doc-only commit this is the whole job.
+if [ "$has_docs" -eq 1 ] || [ "$has_code" -eq 1 ]; then
+  if [ -n "$BUN_BIN" ] && [ -f "$SYNC" ]; then
+    sync_output="$(cd "$REPO_DIR" && "$BUN_BIN" "$SYNC" 2>&1)" && sync_status=0 || sync_status=$?
+    if [ "$sync_status" -ne 0 ]; then
+      echo "[graphify] doc sync did not complete (exit $sync_status); commit proceeds" >&2
+      printf '%s\n' "$sync_output" | tail -n 5 >&2
+    fi
+  fi
+fi
+
+exit 0

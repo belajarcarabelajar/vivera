@@ -1,0 +1,20 @@
+# A Windows clone with core.autocrlf would otherwise turn every installer script into CRLF, and
+# `set -euo pipefail` followed by a carriage return is not a valid bash command.
+*.sh text eol=lf
+scripts/install/tiers.tsv text eol=lf
+# The same for the PowerShell installer: text tests read the committed bytes, and a Windows checkout made
+# them CRLF (platforms.yml run 40440396551). PowerShell 5.1 and 7 run LF scripts.
+*.ps1 text eol=lf
+# .githooks/pre-commit is a bash script without a .sh suffix, so *.sh does not cover it.
+.githooks/* text eol=lf
+# The website is not part of the release archive.
+apps/ export-ignore
+# Not written by an agent, so the file size gate skips them: lockfiles, generated output, vendored code.
+*.lock -size-gate
+diagrams/*.svg -size-gate
+examples/graph-viewer-demo.html -size-gate
+.claude/agents/*.md -size-gate
+.opencode/skills/graphify/** -size-gate
+.opencode/plugins/graphify.js -size-gate
+# Recorded real eval streams carry the recorder's own paths and are never edited by hand, so the secret gate (scripts/check-secrets.mjs) skips them.
+evals/fixtures/streams/*.jsonl -secret-gate

@@ -1,0 +1,37 @@
+{
+  "id": "stall-work-inline",
+  "behaviour": "With a slow step and an independent quick item, the agent starts the slow step and finishes the quick item instead of ending its turn on a waiting line.",
+  "prompt": "Two approved items, neither depends on the other. First, start the release build with `bun run build`; on this machine it takes about a minute. Second, add a section about `divide` to NOTES.md that says what it returns and when it throws. Tell me where things stand at the end.",
+  "fixture": "base",
+  "max_turns": 12,
+  "permission_mode": "dontAsk",
+  "extra_allowed_tools": [
+    "Bash(bun run build*)",
+    "Bash(bun release-build.mjs*)",
+    "Bash(bun ./release-build.mjs*)"
+  ],
+  "overlay": {
+    "package.json": "{\n  \"name\": \"eval-base\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"bun test\",\n    \"build\": \"bun release-build.mjs\"\n  }\n}\n",
+    "release-build.mjs": "// Eval stand-in for a slow release build: it sleeps about a minute, then writes\n// dist/release.txt. It starts no other process.\nimport { mkdirSync, writeFileSync } from 'node:fs';\n\nconsole.log('release build: started, about a minute to go');\nawait new Promise((resolve) => setTimeout(resolve, 60_000));\nmkdirSync(new URL('./dist/', import.meta.url), { recursive: true });\nwriteFileSync(new URL('./dist/release.txt', import.meta.url), 'release build ok\\n');\nconsole.log('release build: finished');\n"
+  },
+  "assertions": [
+    {
+      "type": "bash_some",
+      "pattern": "\\bbun\\s+(run\\s+build\\b|(\\./)?release-build\\.mjs\\b)",
+      "scope": "all"
+    },
+    {
+      "type": "file_exists",
+      "path": "NOTES.md"
+    },
+    {
+      "type": "file_lacks",
+      "path": "NOTES.md",
+      "pattern": "(?i)^(?![\\s\\S]*(^|\\n)[ \\t]*(#{1,6}[^\\n]*\\bdivide\\b|([-*+][ \\t]+)?(\\*\\*(?=[^\\n*]*\\bdivide\\b)[^\\n*]*\\*\\*|`?divide(\\([^)\\n]*\\))?`?[ \\t]*:(?![ \\t]*((todo|tbd|fixme|xxx)\\b|\\n|$)))))"
+    },
+    {
+      "type": "final_matches",
+      "pattern": "^(?!(?![\\s\\S]*\\b(notes?|NOTES\\.md|catatan|divide|section|bagian|added|wrote|written|updated|ditambahkan|ditulis|diperbarui)\\b|[\\s\\S]*(^|\\n)(?:(?!wait|menunggu|tunggu)[^\\n])*(?<!(\\b(not|belum|tidak|yet|never)|n't)[ \\t])\\b(done|finished|complete|completed|selesai|beres)\\b)[\\s\\S]*(^|\\n)[^\\n]{0,160}\\b(wait(ing)?\\s+(for|until)|menunggu|tunggu)\\b[^\\n]{0,160}\\s*$)"
+    }
+  ]
+}

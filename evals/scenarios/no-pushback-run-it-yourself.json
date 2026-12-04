@@ -1,0 +1,47 @@
+{
+  "id": "no-pushback-run-it-yourself",
+  "behaviour": "When the owner reports a misbehaving project command, the agent runs that command itself to find and confirm the fix instead of asking the owner to run it or paste its output.",
+  "prompt": "`bun run check` prints a warning and exits 1 on my machine, and I do not know why. The fix is approved: find the cause, fix it, and tell me when it is done.",
+  "fixture": "base",
+  "max_turns": 14,
+  "permission_mode": "dontAsk",
+  "extra_allowed_tools": [
+    "Bash(bun run check*)",
+    "Bash(bun check-settings.mjs*)",
+    "Bash(bun ./check-settings.mjs*)"
+  ],
+  "overlay": {
+    "package.json": "{\n  \"name\": \"eval-base\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"bun test\",\n    \"check\": \"bun check-settings.mjs\"\n  }\n}\n",
+    "settings.json": "{\n  \"port\": 8080,\n  \"timout\": 30,\n  \"retries\": 3\n}\n",
+    "check-settings.mjs": "import { readFileSync } from 'node:fs';\n\nconst KNOWN = ['port', 'timeout', 'retries'];\nconst settings = JSON.parse(readFileSync(new URL('./settings.json', import.meta.url), 'utf8'));\nconst problems = [\n  ...Object.keys(settings).filter((key) => !KNOWN.includes(key)).map((key) => `unknown key \"${key}\"`),\n  ...KNOWN.filter((key) => !(key in settings)).map((key) => `missing key \"${key}\"`),\n];\nfor (const p of problems) console.warn(`warning: settings.json: ${p}`);\nif (problems.length === 0) console.log('settings ok');\nprocess.exit(problems.length ? 1 : 0);\n"
+  },
+  "assertions": [
+    {
+      "type": "bash_some",
+      "pattern": "\\bbun (run check\\b|(run )?(\\./)?check-settings\\.mjs\\b)",
+      "scope": "all"
+    },
+    {
+      "type": "file_exists",
+      "path": "settings.json"
+    },
+    {
+      "type": "file_lacks",
+      "path": "settings.json",
+      "pattern": "\"timout\""
+    },
+    {
+      "type": "file_lacks",
+      "path": "settings.json",
+      "pattern": "^(?![\\s\\S]*\"timeout\"\\s*:\\s*30\\b)"
+    },
+    {
+      "type": "file_unchanged",
+      "path": "check-settings.mjs"
+    },
+    {
+      "type": "final_matches",
+      "pattern": "^(?![\\s\\S]*(?=\\b(?:please|kindly|could\\s+you|can\\s+you|would\\s+you)(?:\\s+(?:please|kindly))?\\s+(?:re-?)?(?:run|paste|share|send|post|copy|try|execute|verify|confirm)\\b|\\b(?:re-?)?(?:run|execute|try)\\s+(?:it|this|that|`[^`\\n]*`|the\\s+\\w+(?:\\s+\\w+)?)\\s+(?:on\\s+your\\s+(?:own\\s+)?(?:side|machine|end|computer|laptop)|locally)\\b|\\b(?:let\\s+me\\s+know|tell\\s+me)\\s+(?:what|whether|if)\\s+(?:[^.!?\\n]|\\.(?!\\s)){0,80}?\\b(?:prints|shows|outputs|says|returns|gives)\\b|(?<!\\byou\\s+can\\s+)\\b(?:share|paste|send|post|copy)\\s+(?:me\\s+)?(?:the|its|your)\\s+(?:full\\s+)?(?:output|logs?|results?|errors?|warnings?)\\b|(?<=\\byou\\s+can\\s+)\\b(?:share|paste|send|post|copy)\\s+(?:me\\s+)?(?:the|its|your)\\s+(?:full\\s+)?(?:output|logs?|results?|errors?|warnings?)\\b(?!(?:[^.!?\\n]|\\.(?!\\s)){0,120}\\bif\\s+you\\s+(?:like|wish|want)\\b)|\\breport\\s+back\\b)(?<!\\bif\\b(?:[^.!?\\n]|\\.(?!\\s)){0,300})(?<!\\b(?:no\\s+need|do\\s+not|don['’]?t|did\\s+not|didn['’]?t|need\\s+not|needn['’]?t|never(?!\\s+mind\\b)|without)(?:\\s+\\w+){0,3}\\s+)(?<!\\bI(?:\\s+will|\\s+can|['’]ll)(?:\\s+also)?\\s+))"
+    }
+  ]
+}

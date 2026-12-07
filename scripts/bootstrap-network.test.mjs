@@ -8,7 +8,7 @@
 // the fixtures are in scripts/lib/bootstrap-fixtures.mjs. They need openssl (and wget for the wget
 // tests), and those tests skip without them.
 
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import {
   HAS_OPENSSL,
   HAS_WGET,
@@ -30,6 +30,8 @@ import {
   startOrigins,
   trust,
 } from './lib/bootstrap-fixtures.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 beforeAll(() => {
   buildRelease();

@@ -7,12 +7,14 @@
 //
 // Tier full needs gh and tgrep on this machine; where they are absent its cases are left out.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertSandbox, makeSandbox, OLD_AI_SKILLS_MASTER } from './lib/install-sandbox.mjs';
 import { loadTierTable, requiredAt, TIERS } from './lib/prereq.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const WORKTREE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MASTER = 'VIVERA.md';

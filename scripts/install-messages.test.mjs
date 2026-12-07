@@ -6,10 +6,12 @@
 // warned about once, and a HOME that cannot be written fails with an installer line. Every run uses
 // the sandbox from scripts/lib/install-sandbox.mjs (temp HOME, PATH of symlinks).
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeSandbox } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const open = [];
 afterEach(() => {

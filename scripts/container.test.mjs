@@ -1,26 +1,26 @@
-// scripts/container.test.mjs
-//
 // Structural tests for the container channel: Dockerfile, .dockerignore and
-// .devcontainer/devcontainer.json. Docker, podman and hadolint are not installed on the machine that
-// wrote these, so nothing here builds or runs an image: the tests read the files and compare them
-// with the installer's own usage text. They need no network.
+// .devcontainer/devcontainer.json. Docker, podman and hadolint are missing on the machine that wrote
+// these, so nothing builds or runs an image: the tests read the files and compare them with the
+// installer's usage text, offline.
 //
-// The image's user is bun, the one the base image already creates (read from the registry config of
-// oven/bun:1.4.5-debian: groupadd bun --gid 1000, useradd bun --uid 1000 --create-home). A second user
-// would get uid 1001, and a devcontainer on a Linux host whose uid is 1000 keeps it at 1001 because 1000 is taken,
-// so it could not write to the bind-mounted workspace.
+// The image's user is bun, the one the base image already creates (oven/bun:1.4.5-debian registry
+// config: groupadd bun --gid 1000, useradd bun --uid 1000 --create-home). A second user would get
+// uid 1001, which a devcontainer on a Linux host with uid 1000 keeps (1000 is taken), so it could not
+// write to the bind-mounted workspace.
 
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSTALL_PAYLOAD } from './lib/install-sandbox.mjs';
 
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-// --- Dockerfile parsing: logical instructions, with comments and continuations folded ---------
+// --- Dockerfile parsing: logical instructions, with comments and continuations folded
 function instructions(text) {
   const logical = [];
   let cur = '';
@@ -117,7 +117,7 @@ function ignored(file, lines) {
 }
 
 // Every file or link under one payload entry, as context-relative paths. lstat, so a symlink is a
-// path of its own and is never followed.
+// path of its own, never followed.
 function filesUnder(rel) {
   const abs = path.join(ROOT, rel);
   const st = fs.lstatSync(abs, { throwIfNoEntry: false });
@@ -320,7 +320,7 @@ describe('.dockerignore', () => {
   });
 
   // COPY . copies every file in the context, gitignored or not, and the repository is public: an image
-  // pushed from a working copy would publish whatever machine-local state sits in it. So whatever
+  // pushed from a working copy would publish any machine-local state in it. So whatever
   // .gitignore names must also be named here, and .env files and keys are named on top of that.
   // A pattern with no slash matches at any depth in git, so it is checked in a subdirectory too.
   function gitignoreEntries(text) {

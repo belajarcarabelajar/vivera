@@ -13,10 +13,12 @@
 //   C8 a tool found only in ~/.local/bin or ~/.bun/bin is appended to PATH, so it never shadows cp, mv, rm
 // Not tested: the comment fixes (h).
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeSandbox, phaseEntries } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const MASTER = 'VIVERA.md';
 const VIA = 'is reached through a symlinked directory; left alone';

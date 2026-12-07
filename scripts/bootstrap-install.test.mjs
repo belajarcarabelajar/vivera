@@ -8,7 +8,7 @@
 // scripts/lib/bootstrap-fixtures.mjs; the refusals are in bootstrap-validation.test.mjs and the
 // network behaviour in bootstrap-network.test.mjs.
 
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -30,6 +30,8 @@ import {
   sha256Hex,
   tmpLeft,
 } from './lib/bootstrap-fixtures.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 beforeAll(buildRelease);
 afterAll(cleanupFixture);

@@ -5,9 +5,9 @@
 // message (plus any files the assertion names) meets the rubric. Code-scored checks stay
 // in scripts/eval-score.mjs; the judge only covers tone and style, which code cannot score.
 //
-// Verdicts are cached in a sidecar <replay>.judge.json keyed by sha256 of rubric, model
-// and input, so --rescore and eval-label report re-score for free and call the model
-// only with --judge. Only a well-formed verdict is cached: a failed call or an answer that
+// Verdicts are cached in a sidecar <replay>.judge.json keyed by sha256 of the whole prompt
+// (rubric, input and wording) and model, so a change to the prompt asks again, and --rescore
+// and eval-label report re-score for free and call the model only with --judge. Only a well-formed verdict is cached: a failed call or an answer that
 // is not JSON {pass, reason} fails this run, and the next --judge run asks again.
 
 import { createHash } from 'node:crypto';
@@ -42,7 +42,7 @@ export function judgeInput(final, files, paths = []) {
 }
 
 export function judgeKey(rubric, model, input) {
-  return createHash('sha256').update(JSON.stringify([rubric, model, input])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([judgePrompt(rubric, input), model])).digest('hex');
 }
 
 export function judgePrompt(rubric, input) {

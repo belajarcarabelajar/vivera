@@ -8,7 +8,7 @@
 //       backs the copy up instead of refreshing it);
 //   D1  update never prunes a symlinked SKILL.md from a marked directory.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -24,6 +24,8 @@ import {
   sandbox,
   STAMP,
 } from './lib/install-digest-helpers.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 afterEach(cleanup);
 

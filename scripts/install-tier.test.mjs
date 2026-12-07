@@ -5,12 +5,14 @@
 // scripts/lib/install-sandbox.mjs (temp HOME, PATH of symlinks to a named tool
 // list), so "bun is missing" is true on the PATH the installer sees.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeSandbox } from './lib/install-sandbox.mjs';
 import { parseTierTable, requiredAt, TIERS } from './lib/prereq.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const WORKTREE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MASTER = 'VIVERA.md';

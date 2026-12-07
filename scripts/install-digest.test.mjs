@@ -8,12 +8,14 @@
 // same rule decides what uninstall removes and what update prunes. Every run uses the sandbox from
 // scripts/lib/install-sandbox.mjs.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { assertSandbox, makeSandbox } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const MASTER = 'VIVERA.md';
 const SKILLS = '.agents/skills';

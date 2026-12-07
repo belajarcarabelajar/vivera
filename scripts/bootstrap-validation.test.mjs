@@ -7,7 +7,7 @@
 // fixtures (the release built from the committed tree, the sandbox, the runners) are in
 // scripts/lib/bootstrap-fixtures.mjs.
 
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -27,6 +27,8 @@ import {
   setup,
   sha256Hex,
 } from './lib/bootstrap-fixtures.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 beforeAll(buildRelease);
 afterAll(cleanupFixture);

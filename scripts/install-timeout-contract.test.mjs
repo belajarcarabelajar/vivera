@@ -11,12 +11,23 @@ import path from 'node:path';
 const ROOT = path.resolve(import.meta.dir, '..');
 const SANDBOX = 'scripts/lib/install-sandbox.mjs';
 
+// Drops /* */ blocks and // line comments so an import named only in a comment does not
+// count. Quoted strings are matched first and kept, so '//' inside 'https://x' survives.
+// Strings are matched within one line only: a stray quote (say in a regex literal) then
+// shields at most the rest of its own line, never a whole span of the file.
+function stripComments(source) {
+  return source.replace(
+    /(['"`])(?:\\.|(?!\1)[^\\\n])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (m) => (m.startsWith('/') ? '' : m),
+  );
+}
+
 function importClosure(entry, root = ROOT) {
   const seen = new Set();
   const visit = (rel) => {
     if (seen.has(rel) || !fs.existsSync(path.join(root, rel))) return;
     seen.add(rel);
-    const source = fs.readFileSync(path.join(root, rel), 'utf8');
+    const source = stripComments(fs.readFileSync(path.join(root, rel), 'utf8'));
     for (const [, spec] of source.matchAll(/(?:\bfrom\s+|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) {
       visit(path.posix.join(path.posix.dirname(rel), spec));
     }
@@ -65,6 +76,33 @@ test('the import closure follows bare and dynamic relative imports', () => {
       'scripts/sub/dynamic.test.mjs': true,
       'scripts/via-from.test.mjs': true,
       'scripts/unrelated.test.mjs': false,
+    });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the import closure skips imports named only inside a comment', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'import-closure-'));
+  try {
+    const put = (rel, body) => {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), body);
+    };
+    const lib = path.posix.relative('scripts', SANDBOX);
+    put(SANDBOX, '');
+    put('scripts/line-comment.test.mjs', `// see: import { sandbox } from './${lib}';\nconst url = 'https://example.com';\n`);
+    put('scripts/block-comment.test.mjs', `/*\n * Example:\n *   await import('./${lib}');\n */\nexport {};\n`);
+    put('scripts/url-string.test.mjs', `const u = 'http://x';\nimport './${lib}';\n`);
+    const reaches = Object.fromEntries(
+      ['scripts/line-comment.test.mjs', 'scripts/block-comment.test.mjs', 'scripts/url-string.test.mjs'].map(
+        (rel) => [rel, importClosure(rel, root).has(SANDBOX)],
+      ),
+    );
+    assert.deepEqual(reaches, {
+      'scripts/line-comment.test.mjs': false,
+      'scripts/block-comment.test.mjs': false,
+      'scripts/url-string.test.mjs': true,
     });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

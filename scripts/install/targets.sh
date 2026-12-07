@@ -316,9 +316,9 @@ install_targets() {
   fi
 
   # Retired 2026-10-01: the vendored `use-tinyfish` skill is gone.
-  #     TinyFish is now documented inline in the master skill
-  #     ("VIVERA.md", section
-  #     "Web Evidence & Retrieval — TinyFish"), so the whole vivera
+  #     TinyFish is now documented in the vivera-brainstorm skill
+  #     ("skills/vivera-brainstorm/references/02-deep-research.md", section
+  #     "Web Evidence & Retrieval: TinyFish"), so the whole vivera
   #     package carries the escalation ladder wherever it is deployed. A separate
   #     skill created drift: two sources of truth documenting different tool
   #     surfaces, and the CLI copy never described the MCP tools agents actually call.

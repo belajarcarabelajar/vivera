@@ -125,6 +125,58 @@ describe('RED proof: a planted credential is refused, a clean tree passes', () =
   });
 });
 
+describe('--diff judges the commit messages of the range', () => {
+  const branch = (message) => {
+    const dir = repo();
+    write(dir, 'a.txt', 'one\n');
+    commit(dir);
+    git(dir, 'checkout', '-q', '-b', 'feature');
+    write(dir, 'b.txt', 'clean\n');
+    commit(dir, message);
+    return { dir, sha8: git(dir, 'rev-parse', 'HEAD').trim().slice(0, 8) };
+  };
+
+  test('a home path in a message is refused by commit and line, without the path', () => {
+    const { dir, sha8 } = branch(`docs: move notes\n\nfrom ${HOME('alice')}\n`);
+    const r = run(dir, '--diff', 'main');
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(`[secret-gate] commit ${sha8}:3 home-path`);
+    expect(r.out + r.err).not.toContain(HOME('alice'));
+  });
+
+  test('a clean message passes', () => {
+    const { dir } = branch('docs: move notes');
+    const r = run(dir, '--diff', 'main');
+    expect(r.code).toBe(0);
+    expect(r.err).toBe('');
+  });
+
+  test('a credential in a message is refused and not printed', () => {
+    const { dir, sha8 } = branch(`fix: rotate ${TOKEN}`);
+    const r = run(dir, '--diff', 'main');
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(`[secret-gate] commit ${sha8}:1 telegram-bot-token`);
+    expect(r.out + r.err).not.toContain(TOKEN);
+  });
+
+  test('a waiver line clears a personal finding but not a credential', () => {
+    const waiver = `secrets:${' '}allow demo values`;
+    expect(run(branch(`docs: x\n\n${waiver}\n${HOME('alice')}\n`).dir, '--diff', 'main').code).toBe(0);
+    const { dir, sha8 } = branch(`docs: x\n\n${waiver}\n${TOKEN}\n`);
+    const r = run(dir, '--diff', 'main');
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(`commit ${sha8}:4 telegram-bot-token`);
+  });
+
+  test('--staged and --all do not read commit messages', () => {
+    const { dir } = branch(`docs: x ${HOME('alice')}`);
+    expect(run(dir, '--all').code).toBe(0);
+    write(dir, 'c.txt', 'fine\n');
+    git(dir, 'add', 'c.txt');
+    expect(run(dir, '--staged').code).toBe(0);
+  });
+});
+
 describe('added lines only (--staged and --diff)', () => {
   test('an old finding does not block an unrelated edit, a new one does', () => {
     const dir = repo();

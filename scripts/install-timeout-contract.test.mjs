@@ -5,18 +5,19 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dir, '..');
 const SANDBOX = 'scripts/lib/install-sandbox.mjs';
 
-function importClosure(entry) {
+function importClosure(entry, root = ROOT) {
   const seen = new Set();
   const visit = (rel) => {
-    if (seen.has(rel) || !fs.existsSync(path.join(ROOT, rel))) return;
+    if (seen.has(rel) || !fs.existsSync(path.join(root, rel))) return;
     seen.add(rel);
-    const source = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    for (const [, spec] of source.matchAll(/\bfrom\s+['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) {
+    const source = fs.readFileSync(path.join(root, rel), 'utf8');
+    for (const [, spec] of source.matchAll(/(?:\bfrom\s+|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) {
       visit(path.posix.join(path.posix.dirname(rel), spec));
     }
   };
@@ -38,4 +39,34 @@ test('install sandbox test files each set their own default timeout', () => {
     (rel) => !/^setDefaultTimeout\(/m.test(fs.readFileSync(path.join(ROOT, rel), 'utf8')),
   );
   assert.deepEqual(missing, [], `${missing.length} files lack a top-level setDefaultTimeout(...):\n${missing.join('\n')}`);
+});
+
+test('the import closure follows bare and dynamic relative imports', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'import-closure-'));
+  try {
+    const put = (rel, body) => {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), body);
+    };
+    // Specifiers are built from SANDBOX so this file's own source holds no literal import of it.
+    const lib = path.posix.relative('scripts', SANDBOX);
+    put(SANDBOX, '');
+    put('scripts/bare.test.mjs', `import './${lib}';\n`);
+    put('scripts/sub/dynamic.test.mjs', `const sb = await import("../${lib}");\n`);
+    put('scripts/via-from.test.mjs', `import { sandbox } from './${lib}';\n`);
+    put('scripts/unrelated.test.mjs', "await import('node:fs');\n");
+    const reaches = Object.fromEntries(
+      ['scripts/bare.test.mjs', 'scripts/sub/dynamic.test.mjs', 'scripts/via-from.test.mjs', 'scripts/unrelated.test.mjs'].map(
+        (rel) => [rel, importClosure(rel, root).has(SANDBOX)],
+      ),
+    );
+    assert.deepEqual(reaches, {
+      'scripts/bare.test.mjs': true,
+      'scripts/sub/dynamic.test.mjs': true,
+      'scripts/via-from.test.mjs': true,
+      'scripts/unrelated.test.mjs': false,
+    });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

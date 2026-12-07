@@ -168,6 +168,16 @@ describe('--diff judges the commit messages of the range', () => {
     expect(r.err).toContain(`commit ${sha8}:4 telegram-bot-token`);
   });
 
+  test('an empty message does not hide the message of the commit before it', () => {
+    const { dir, sha8 } = branch(`docs: move notes\n\nfrom ${HOME('alice')}\n`);
+    write(dir, 'c.txt', 'more\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '--allow-empty-message', '-m', '');
+    const r = run(dir, '--diff', 'main');
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(`[secret-gate] commit ${sha8}:3 home-path`);
+  });
+
   test('--staged and --all do not read commit messages', () => {
     const { dir } = branch(`docs: x ${HOME('alice')}`);
     expect(run(dir, '--all').code).toBe(0);

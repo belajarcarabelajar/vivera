@@ -121,14 +121,19 @@ function optedOut(cwd, paths) {
 
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
-/** Commit messages of `<base>..HEAD` as { sha, text }, read as hash/body pairs like check-copy-rules.mjs. */
+/** Commit messages of `<base>..HEAD` as { sha, text }. */
 function commitMessages(cwd, base) {
-  // Concatenated because the format string would otherwise end a template literal.
-  const out = gitText(cwd, ['log', `${base}..HEAD`, `--format=${'%H%x00%B%x00' + '%x00'}`], { label: `git log ${base.slice(0, 8)}..HEAD failed` });
-  const chunks = out.split('\u0000').filter((t) => t.trim() !== '');
-  const messages = [];
-  for (let i = 0; i < chunks.length; i += 2) messages.push({ sha: chunks[i].trim(), text: chunks[i + 1] ?? '' });
-  return messages;
+  // One record per commit, ended by RS (%x1e), with US (%x1f) after the hash. Records
+  // are never filtered by content, so an empty message cannot shift the next commit.
+  const out = gitText(cwd, ['log', `${base}..HEAD`, '--format=%H%x1f%B%x1e'], { label: `git log ${base.slice(0, 8)}..HEAD failed` });
+  return out
+    .split('\u001e')
+    .map((record) => record.replace(/^\n/, ''))
+    .filter((record) => record.includes('\u001f'))
+    .map((record) => {
+      const cut = record.indexOf('\u001f');
+      return { sha: record.slice(0, cut), text: record.slice(cut + 1) };
+    });
 }
 
 /** Targets { path, text, lines } for a mode; `lines` null = every line. */

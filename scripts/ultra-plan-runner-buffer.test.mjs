@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { executePlan } from './ultra-plan-runner.mjs';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -41,14 +41,17 @@ test('output past the runner buffer is an output-limit failure, never a code fai
 });
 
 test('a step stopped for output past the buffer leaves no background child running', () => {
-  const dir = path.join(os.homedir(), '.cache/tmp/vivera-scratch');
-  mkdirSync(dir, { recursive: true });
+  const dir = os.tmpdir();
   const pidFile = path.join(dir, `buffer-reap-${process.pid}.pid`);
   rmSync(pidFile, { force: true });
   const cmd = `sleep 30 >/dev/null 2>&1 & echo $! > '${pidFile}'; yes a | head -c 5000`;
-  const { ledger } = runOne(cmd, { maxBuffer: 1000 });
-  const pid = Number(readFileSync(pidFile, 'utf8').trim());
-  rmSync(pidFile, { force: true });
+  let ledger, pid;
+  try {
+    ({ ledger } = runOne(cmd, { maxBuffer: 1000 }));
+    pid = Number(readFileSync(pidFile, 'utf8').trim());
+  } finally {
+    rmSync(pidFile, { force: true });
+  }
   assert.ok(pid > 0, 'the step should have written the background pid');
   // A killed child can linger briefly as a zombie until init reaps it.
   let alive = true;

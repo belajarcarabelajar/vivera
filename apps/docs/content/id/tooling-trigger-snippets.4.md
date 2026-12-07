@@ -1,11 +1,17 @@
 <a id="the-pre-commit-hook"></a>
 ## Hook pre-commit
 
-`.githooks/pre-commit` terdiri atas dua bagian. Gate ukuran file berjalan lebih dulu dan menjadi
-satu-satunya bagian yang bisa memblokir commit. Refresh graph lalu menjaga graph tetap konsisten
-dengan isi commit yang sebenarnya, tanpa agent harus mengingatnya: saat kode berubah, ia menjalankan `graphify update .` (AST
-lokal), lalu `bun run graphify:sync` menambahkan node struktural Markdown paling akhir. `install.sh`
-mengaktifkannya dengan `git config core.hooksPath .githooks`.
+`.githooks/pre-commit` terdiri atas tiga bagian, dengan urutan ini. Gate rahasia
+(`bun scripts/check-secrets.mjs --staged`) memblokir commit yang menambahkan kredensial, nama
+pribadi, atau path maupun alamat pribadi. Gate ukuran file lalu memblokir file yang di-stage bila
+terlalu besar; kedua gate itu bisa memblokir commit. Refresh graph lalu menjaga graph tetap
+konsisten dengan isi commit yang sebenarnya, tanpa agent harus mengingatnya: saat kode berubah,
+ia menjalankan `graphify update .` (AST lokal), lalu `bun run graphify:sync` menambahkan node
+struktural Markdown paling akhir, dan langkah ini tidak pernah memblokir. `.githooks/commit-msg`
+menjalankan pemeriksaan rahasia yang memblokir pada pesan commit
+(`bun scripts/check-secrets.mjs --commit-msg <file>`), lalu pemeriksaan `size-raise:` dari
+baris Ratchet di bawah. `install.sh` mengaktifkan kedua hook dengan
+`git config core.hooksPath .githooks`.
 
 | Aspek | Cara penanganannya |
 |---|---|

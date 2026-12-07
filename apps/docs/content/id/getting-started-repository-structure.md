@@ -5,7 +5,7 @@ category: getting-started
 slug: repository-structure
 order: 2
 source: docs/guide/getting-started-repository-structure-1.md
-source_hash: "7ac674cd882e"
+source_hash: "04274b1c3817"
 ---
 
 <a id="repository-structure"></a>
@@ -42,7 +42,8 @@ vivera/
 │   ├── sprite-model-router/                     # PreToolUse hook on Agent: under an Opus parent, read-only sprites on Sonnet, Explore on Haiku
 │   └── telegram-ask/                            # AskUserQuestion mirrored to Telegram: command hooks plus a bridge daemon
 ├── .githooks/
-│   └── pre-commit                               # Blocking file size gate first, then a non-blocking graphify refresh
+│   ├── commit-msg                               # Blocking secret check on the message, then the size-raise check
+│   └── pre-commit                               # Blocking secret gate, then blocking file size gate, then a non-blocking graphify refresh
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                               # CI: bun install, render, drift gate, validate, test
@@ -194,16 +195,3 @@ vivera/
     ├── vivera-sweep/SKILL.md                 # Phase skill: Step 6 debt sweep (scans code for defer: markers), plan closeout decision, learning harvest
     └── vivera-overnight/SKILL.md                  # Phase skill: unattended run from approved plan to verified PR
 ```
-
-TinyFish didokumentasikan di dalam master skill itu sendiri, di bagian
-`Web Evidence & Retrieval` (TinyFish): tangga eskalasi empat anak tangga
-(`search` → `fetch_content` → `run_web_automation` → `create_browser_session`),
-set parameter yang penting, aturan pengelolaan run dan biaya, serta jebakan yang
-perlu diwaspadai. Dulu TinyFish dikirim sebagai skill vendored terpisah (use-tinyfish,
-dipasang oleh `install.sh` §6b yang kini sudah dihapus); pemisahan itu dihentikan karena
-kedua sumber kebenaran sudah tidak sinkron, dan salinan khusus CLI tidak pernah menjelaskan
-tool MCP yang benar-benar dipanggil agent. Satu master skill, satu set aturan.
-
-Skill dipasang melalui `skills/vivera/`, yang berupa kumpulan symlink ke
-root repo, bukan salinan. File master tetap bersumber tunggal, dan
-`render-diagrams.sh` melewati file symlink sehingga diagram yang sama tidak pernah dirender dua kali.

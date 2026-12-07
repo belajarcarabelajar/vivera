@@ -1,10 +1,15 @@
 ## The pre-commit hook
 
-`.githooks/pre-commit` has two parts. The file size gate runs first and is the only part that
-can block a commit. The graph refresh then keeps the graph consistent with what a commit
-actually contains, without the agent having to remember: when code changed it runs
+`.githooks/pre-commit` has three parts, in this order. The secret gate
+(`bun scripts/check-secrets.mjs --staged`) blocks a commit that adds a credential, a private
+name, or a personal path or address. The file size gate then blocks an oversized staged file;
+both gates can block a commit. The graph refresh then keeps the graph consistent with what a
+commit actually contains, without the agent having to remember: when code changed it runs
 `graphify update .` (local AST), then `bun run graphify:sync` adds the Markdown's structural
-nodes last. `install.sh` enables it with `git config core.hooksPath .githooks`.
+nodes last, and it never blocks. `.githooks/commit-msg` runs a blocking secret check on the
+message (`bun scripts/check-secrets.mjs --commit-msg <file>`), then the `size-raise:` check
+from the Ratchet row below. `install.sh` enables both hooks with
+`git config core.hooksPath .githooks`.
 
 | Concern | How it is handled |
 |---|---|

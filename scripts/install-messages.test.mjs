@@ -300,7 +300,7 @@ describe('7: a dry run names what the pre-commit hook does', () => {
     const r = sb.run(['--dry-run']);
     expect(r.status).toBe(0);
     expect(lines(r.stdout)).toContain(
-      '[DRY-RUN]   - .githooks/pre-commit -> blocking file size gate on staged files, then non-blocking graphify update and graphify:sync',
+      '[DRY-RUN]   - .githooks/pre-commit -> blocking secret gate and file size gate on staged files, then non-blocking graphify update and graphify:sync',
     );
   });
 });

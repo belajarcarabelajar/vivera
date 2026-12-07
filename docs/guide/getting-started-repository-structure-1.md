@@ -31,7 +31,8 @@ vivera/
 │   ├── sprite-model-router/                     # PreToolUse hook on Agent: under an Opus parent, read-only sprites on Sonnet, Explore on Haiku
 │   └── telegram-ask/                            # AskUserQuestion mirrored to Telegram: command hooks plus a bridge daemon
 ├── .githooks/
-│   └── pre-commit                               # Blocking file size gate first, then a non-blocking graphify refresh
+│   ├── commit-msg                               # Blocking secret check on the message, then the size-raise check
+│   └── pre-commit                               # Blocking secret gate, then blocking file size gate, then a non-blocking graphify refresh
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                               # CI: bun install, render, drift gate, validate, test

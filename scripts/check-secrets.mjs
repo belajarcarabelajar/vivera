@@ -19,9 +19,9 @@
 //                     targeted-checks planner runs; it also judges every commit
 //                     message of `<merge-base>..HEAD` (reported as `commit <sha8>`)
 //   --all             every line of every tracked file, from the index; the audit
-//   --commit-msg <file>  a commit message file, without its '#' lines and without
-//                     everything from the scissors line down; what the commit-msg
-//                     hook runs; findings read `commit-msg:<line>`, lines of the file
+//   --commit-msg <file>  every line of a commit message file except those below git's
+//                     scissors line; a '#' line is judged because -m and -F keep it;
+//                     what the commit-msg hook runs; findings read `commit-msg:<line>`
 // --staged and --diff judge ADDED lines only (memory rule L30): an old finding in a
 // file never blocks an unrelated edit. --all is the only mode that reports old ones.
 // --root <dir> runs against another repository (default: the current directory).
@@ -131,11 +131,15 @@ function optedOut(cwd, paths) {
 
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
-/** A message file as git keeps it: '#' lines blanked so line numbers still match the file, nothing from the scissors line down. */
+/**
+ * Every line down to git's scissors line, which git writes only for `commit -v` in the
+ * editor, where cleanup removes the diff below it. '#' lines stay: `-m` and `-F` clean
+ * up in whitespace mode, which keeps them in the stored message.
+ */
 function messageBody(text) {
   const lines = text.split(/\r?\n/);
   const cut = lines.indexOf(SCISSORS);
-  return lines.slice(0, cut === -1 ? lines.length : cut).map((l) => (l.startsWith('#') ? '' : l)).join('\n');
+  return (cut === -1 ? lines : lines.slice(0, cut)).join('\n');
 }
 
 function reportFindings(findings, summary, { stdout, stderr }) {

@@ -95,10 +95,26 @@ describe('.githooks/commit-msg secret gate', () => {
     expect(reported(r)).toEqual(['6 home-path']);
   });
 
-  test('a comment line is not judged, and line numbers still match the file', () => {
-    const r = hook(repo(), `docs: x\n# from ${HOME('alice')}\nfrom ${HOME('carol')}\n`);
+  // `git commit -m` and `-F` clean up with whitespace mode, which keeps '#' lines.
+  test('a home path on a # line is judged, since -m and -F keep the line', () => {
+    const r = hook(repo(), `docs: x\n\n# see ${HOME('alice')}\n`);
     expect(r.status).toBe(1);
     expect(reported(r)).toEqual(['3 home-path']);
+    expect(r.stdout + r.stderr).not.toContain(HOME('alice'));
+  });
+
+  test("the editor template's comment block passes", () => {
+    const template = [
+      '# Please enter the commit message for your changes. Lines starting',
+      "# with '#' will be ignored, and an empty message aborts the commit.",
+      '#',
+      '# On branch x',
+      '# Changes to be committed:',
+      '#\tmodified:   scripts/a.mjs',
+      '#',
+    ].join('\n');
+    const r = hook(repo(), `feat: add a thing\n\n${template}\n`);
+    expect([r.status, r.stdout, r.stderr]).toEqual([0, '', '']);
   });
 
   test('nothing below the scissors line is judged', () => {
@@ -135,6 +151,14 @@ describe('check-secrets.mjs --commit-msg', () => {
     const r = run(repo(), '--commit-msg', 'MSG', '--staged');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('only one of');
+  });
+
+  test('reports a home path on a # line with its line number', () => {
+    const dir = repo();
+    fs.writeFileSync(path.join(dir, 'MSG'), `subj\n\n# see ${HOME('alice')}\n`);
+    const r = run(dir, '--commit-msg', 'MSG');
+    expect(r.status).toBe(1);
+    expect(reported(r)).toEqual(['3 home-path']);
   });
 
   test('an unreadable message file is exit 2', () => {

@@ -11,7 +11,7 @@
 // fixtures are in scripts/lib/install-hardening-helpers.mjs.
 // Every run uses the sandbox from scripts/lib/install-sandbox.mjs.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OLD_AI_SKILLS_MASTER } from './lib/install-sandbox.mjs';
@@ -31,6 +31,11 @@ import {
   sandbox,
   withCompareTools,
 } from './lib/install-hardening-helpers.mjs';
+
+// install-sandbox.mjs sets this too, but a module runs once per `bun test` run, so only
+// the first file that imports it gets the 30 s default; H10-2 and H10-4 take about 5 s
+// in the ma-run container and timed out when another install test file ran first.
+setDefaultTimeout(30_000);
 
 afterEach(closeSandboxes);
 

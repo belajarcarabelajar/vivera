@@ -1,3 +1,16 @@
+TinyFish didokumentasikan di dalam master skill itu sendiri, di bagian
+`Web Evidence & Retrieval` (TinyFish): tangga eskalasi empat anak tangga
+(`search` → `fetch_content` → `run_web_automation` → `create_browser_session`),
+set parameter yang penting, aturan pengelolaan run dan biaya, serta jebakan yang
+perlu diwaspadai. Dulu TinyFish dikirim sebagai skill vendored terpisah (use-tinyfish,
+dipasang oleh `install.sh` §6b yang kini sudah dihapus); pemisahan itu dihentikan karena
+kedua sumber kebenaran sudah tidak sinkron, dan salinan khusus CLI tidak pernah menjelaskan
+tool MCP yang benar-benar dipanggil agent. Satu master skill, satu set aturan.
+
+Skill dipasang melalui `skills/vivera/`, yang berupa kumpulan symlink ke
+root repo, bukan salinan. File master tetap bersumber tunggal, dan
+`render-diagrams.sh` melewati file symlink sehingga diagram yang sama tidak pernah dirender dua kali.
+
 <a id="session-metrics"></a>
 ## Metrik sesi
 

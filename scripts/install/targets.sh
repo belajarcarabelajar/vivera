@@ -395,9 +395,10 @@ repo_is_own_checkout() {
   [ "$(cd -P "$top" 2>/dev/null && pwd -P)" = "$(cd -P "$REPO_DIR" && pwd -P)" ]
 }
 
-# Enable the committed git hooks. `.githooks/pre-commit` has one blocking path:
-#    the file size gate, which rejects a commit whose staged files exceed the
-#    size limit. Its graphify part never blocks, because the graph is derived
+# Enable the committed git hooks. `.githooks/pre-commit` has two blocking paths, in order:
+#    the secret gate, which rejects a commit whose staged files add a credential or a
+#    personal path or address, then the file size gate, which rejects a commit whose
+#    staged files exceed the size limit. Its graphify part never blocks, because the graph is derived
 #    state: when code changed it runs `graphify update .` (local AST), then
 #    `bun run graphify:sync` adds the Markdown's structural nodes last, and
 #    without graphify it only prints a one-line note. So the hook is enabled
@@ -418,12 +419,12 @@ install_hooks() {
     has_graphify=true
   else
     # The one graphify warning of the run: prereq.sh leaves it to this step (OPTIONAL_WARNED_LATER).
-    echo "⚠️  WARNING: optional tool 'graphify' not found; knowledge-graph query and the pre-commit graph refresh are unavailable (the hook still carries the file size gate)." >&2
+    echo "⚠️  WARNING: optional tool 'graphify' not found; knowledge-graph query and the pre-commit graph refresh are unavailable (the hook still carries the secret gate and the file size gate)." >&2
   fi
   if repo_is_own_checkout; then
     if [ "$DRY_RUN" = true ]; then
       echo "[DRY-RUN] Would set repo-local git config: core.hooksPath=.githooks"
-      echo "[DRY-RUN]   - .githooks/pre-commit -> blocking file size gate on staged files, then non-blocking graphify update and graphify:sync"
+      echo "[DRY-RUN]   - .githooks/pre-commit -> blocking secret gate and file size gate on staged files, then non-blocking graphify update and graphify:sync"
     else
       git -C "$REPO_DIR" config core.hooksPath .githooks
       echo "[OK] Enabled git hooks: core.hooksPath=.githooks"

@@ -224,9 +224,12 @@ describe('C8: the test timeout', () => {
     expect(pkg.scripts.test).toBe('bun test --timeout 30000 scripts/');
   });
 
-  test('C8: importing the sandbox helper raises the default timeout above the 5 s of a bare bun test', async () => {
+  test('C8: importing the sandbox helper raises the default timeout for the first test file of a run; later files set their own', async () => {
     expect(fs.readFileSync(path.join(WORKTREE, 'scripts/lib/install-sandbox.mjs'), 'utf8')).toContain('setDefaultTimeout(30_000)');
     // A test that waits 5.5 s passes only when the default timeout is higher than bun's own 5 s.
+    // bun resets the timeout per file and runs the helper once per run, so this covers only the
+    // first file; every other file calls setDefaultTimeout itself, which
+    // scripts/install-timeout-contract.test.mjs guards.
     const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'timeout-probe-'));
     try {
       const helper = path.join(WORKTREE, 'scripts/lib/install-sandbox.mjs');

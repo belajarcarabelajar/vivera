@@ -20,8 +20,8 @@
 //                     message of `<merge-base>..HEAD` (reported as `commit <sha8>`)
 //   --all             every line of every tracked file, from the index; the audit
 //   --commit-msg <file>  every line of a commit message file except those below git's
-//                     scissors line; a '#' line is judged because -m and -F keep it;
-//                     what the commit-msg hook runs; findings read `commit-msg:<line>`
+//                     scissors line (in any comment char); a comment line is judged
+//                     because -m and -F keep it; what the commit-msg hook runs; findings read `commit-msg:<line>`
 // --staged and --diff judge ADDED lines only (memory rule L30): an old finding in a
 // file never blocks an unrelated edit. --all is the only mode that reports old ones.
 // --root <dir> runs against another repository (default: the current directory).
@@ -54,7 +54,7 @@ import { loadPrivateNames, PrivateNamesError, privateNamesPath } from './lib/pri
 import { scanText } from './lib/secret-patterns.mjs';
 
 const USAGE = 'usage: bun scripts/check-secrets.mjs (--staged | --all | --diff <base> | --commit-msg <file>) [--root <dir>]';
-const SCISSORS = '# ------------------------ >8 ------------------------';
+const SCISSORS = /^\S ------------------------ >8 ------------------------$/;
 const HINT = '[secret-gate] a credential or a private name cannot be waived (a private name leaves only by editing the local names list); a personal-data finding (home-path, private-ip) can be, with a comment "secrets: allow <reason>" on the line or the line above';
 const DIFF_FLAGS = ['--unified=0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
 const splitNul = (out) => out.split('\u0000').filter(Boolean);
@@ -133,12 +133,14 @@ const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
 /**
  * Every line down to git's scissors line, which git writes only for `commit -v` in the
- * editor, where cleanup removes the diff below it. '#' lines stay: `-m` and `-F` clean
- * up in whitespace mode, which keeps them in the stored message.
+ * editor, where cleanup removes the diff below it. The line starts with core.commentChar,
+ * which may be any character or 'auto', so any single non-space character is accepted
+ * instead of reading git config. Comment lines stay: `-m` and `-F` clean up in
+ * whitespace mode, which keeps them in the stored message.
  */
 function messageBody(text) {
   const lines = text.split(/\r?\n/);
-  const cut = lines.indexOf(SCISSORS);
+  const cut = lines.findIndex((line) => SCISSORS.test(line));
   return (cut === -1 ? lines : lines.slice(0, cut)).join('\n');
 }
 

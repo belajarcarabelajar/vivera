@@ -6,7 +6,7 @@
 // bit. Such a difference is moved aside or kept, never refreshed away, and a digest never overrides cmp or
 // diff (it used to launder what it could not see). A file literally named .DS_Store stays Finder litter.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -25,6 +25,8 @@ import {
   STAMP,
   writeShim,
 } from './lib/install-digest-helpers.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 afterEach(cleanup);
 

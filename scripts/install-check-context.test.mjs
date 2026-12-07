@@ -4,10 +4,12 @@
 // issue command printed on a problem. The rows never change a count or the exit code; the link rows
 // are covered by install-check.test.mjs. Every run uses the sandbox from scripts/lib/install-sandbox.mjs.
 
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeSandbox } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const CONTEXT_ROW = /^\[[a-z]+\] (hooks-path|bun-version): /;
 

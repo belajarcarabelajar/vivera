@@ -18,7 +18,7 @@
 // comparison. Every run uses the sandbox from scripts/lib/install-sandbox.mjs, extended by
 // scripts/lib/install-digest-helpers.mjs.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -38,6 +38,8 @@ import {
   STAMP,
 } from './lib/install-digest-helpers.mjs';
 import { assertSandbox } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 afterEach(cleanup);
 

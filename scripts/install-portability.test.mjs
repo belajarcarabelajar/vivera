@@ -1,22 +1,21 @@
-// scripts/install-portability.test.mjs
-//
 // Defects found by an adversarial run of the copy-mode design and a portability review of the installer
-// (scripts/install/place.sh, targets.sh, uninstall.sh). One describe per defect:
+// (scripts/install/place.sh, targets.sh, uninstall.sh), one describe each:
 //   D2  a marker shared through a symlinked skills dir loses its entry lines when the second target places
-//       nothing, so --update makes spurious backups of untouched copies and --uninstall keeps outdated ones;
-//   D3  a copy killed half way leaves a partial copy at the destination, which the next run backs up as the
-//       NEWEST backup and --uninstall then restores over the live path;
-//   P1  the "is this a checkout of its own" test compared two spellings of the same path (Git Bash prints
-//       C:/..., bash pwd -P prints /c/...);
+//       nothing, so --update backs up untouched copies and --uninstall keeps outdated ones;
+//   D3  a copy killed half way leaves a partial copy that the next run backs up as the NEWEST backup,
+//       which --uninstall then restores over the live path;
+//   P1  the "own checkout" test compared two spellings of one path (Git Bash C:/..., bash pwd -P /c/...);
 //   P2  a bare "${array[@]}" is an unbound variable on bash before 4.4 when the array is empty;
 //   P3  a plain file named vivera-<tab>x was reported as an unusual stale phase dir.
 // Every run uses the sandbox from scripts/lib/install-sandbox.mjs; the bash functions under test are also
 // called straight in a clean shell with the sandbox PATH.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertSandbox, makeSandbox, phaseEntries } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const MASTER = 'VIVERA.md';
 const SKILLS = '.agents/skills';

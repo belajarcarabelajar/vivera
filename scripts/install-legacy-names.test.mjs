@@ -6,10 +6,12 @@
 // and --uninstall remove them, and anything of the user's under an old name stays. Driven through install.sh
 // (and install.ps1 when PowerShell is present), never through internal functions.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeSandbox } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const OLD_PACKAGE = 'super-ultra-code-plan';
 const OLD_MASTER = 'Super Ultra Code Plan Implementation.md';

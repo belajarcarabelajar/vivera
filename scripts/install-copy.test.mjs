@@ -9,11 +9,13 @@
 // Copy mode compares content with cmp and diff, which the sandbox PATH does not carry by default, so
 // each sandbox here gets symlinks to the real ones.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeSandbox } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const MASTER = 'VIVERA.md';
 const PKG = '.agents/skills/vivera';

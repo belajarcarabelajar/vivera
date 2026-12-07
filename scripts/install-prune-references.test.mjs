@@ -4,10 +4,12 @@
 // references/ directory, the installer placed it too (a link, or a managed copy), so the prune has to
 // take it as well or the directory is never emptied. A copy the user edited stays.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeSandbox } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const PHASE = 'vivera-zzz-gone';
 const PHASE_REL = `.agents/skills/${PHASE}`;

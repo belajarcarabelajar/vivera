@@ -6,11 +6,13 @@
 // later task and are not asserted here. The sandbox fixes VIVERA_NOW, so every backup name ends in
 // 20260101T000000Z.
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeSandbox, OLD_AI_SKILLS_MASTER } from './lib/install-sandbox.mjs';
+
+setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the first file of a run
 
 const WORKTREE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MASTER = 'VIVERA.md';

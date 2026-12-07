@@ -23,6 +23,8 @@ const alnum = (n) => 'aB3dE5gH7jK9mN2pQ4sT6vW8yZ1cF'.repeat(3).slice(0, n);
 const TOKEN = `${'1234567'}${'890'}:${alnum(35)}`; // a Telegram bot token shape, assembled
 const WAIVER = `secrets:${' '}allow demo values`;
 const SCISSORS = `# ${'-'.repeat(24)} >8 ${'-'.repeat(24)}`;
+// git writes this line right below its scissors line; the gate cuts only on the pair.
+const SCISSORS_NOTE = '# Do not modify or remove the line above.';
 
 function importClosure(entry) {
   const seen = new Set();
@@ -118,7 +120,7 @@ describe('.githooks/commit-msg secret gate', () => {
   });
 
   test('nothing below the scissors line is judged', () => {
-    const r = hook(repo(), `docs: x\nfrom ${HOME('carol')}\n${SCISSORS}\ndiff ${HOME('alice')}\n`);
+    const r = hook(repo(), `docs: x\nfrom ${HOME('carol')}\n${SCISSORS}\n${SCISSORS_NOTE}\ndiff ${HOME('alice')}\n`);
     expect(r.status).toBe(1);
     expect(reported(r)).toEqual(['2 home-path']);
   });
@@ -164,22 +166,92 @@ describe('check-secrets.mjs --commit-msg', () => {
   // core.commentChar (or 'auto') makes git write the scissors line with another character.
   test("a scissors line in another comment char hides the diff below it", () => {
     const dir = repo();
-    fs.writeFileSync(path.join(dir, 'MSG'), `docs: x\n${SCISSORS.replace('#', ';')}\ndiff ${HOME('alice')}\n`);
+    fs.writeFileSync(path.join(dir, 'MSG'), `docs: x\n${SCISSORS.replace('#', ';')}\n${SCISSORS_NOTE.replace('#', ';')}\ndiff ${HOME('alice')}\n`);
     const r = run(dir, '--commit-msg', 'MSG');
     expect([r.status, reported(r)]).toEqual([0, []]);
   });
 
   test("a home path above a scissors line in another comment char still reports", () => {
     const dir = repo();
-    fs.writeFileSync(path.join(dir, 'MSG'), `docs: x\nfrom ${HOME('carol')}\n${SCISSORS.replace('#', ';')}\ndiff ${HOME('alice')}\n`);
+    fs.writeFileSync(path.join(dir, 'MSG'), `docs: x\nfrom ${HOME('carol')}\n${SCISSORS.replace('#', ';')}\n${SCISSORS_NOTE.replace('#', ';')}\ndiff ${HOME('alice')}\n`);
     const r = run(dir, '--commit-msg', 'MSG');
     expect(r.status).toBe(1);
     expect(reported(r)).toEqual(['2 home-path']);
+  });
+
+  // -m and -F keep a typed scissors line and everything below it.
+  test('a typed scissors line without git\'s note below it hides nothing', () => {
+    const dir = repo();
+    fs.writeFileSync(path.join(dir, 'MSG'), `subj\n${SCISSORS}\n${HOME('alice')}\n`);
+    const r = run(dir, '--commit-msg', 'MSG');
+    expect(r.status).toBe(1);
+    expect(reported(r)).toEqual(['3 home-path']);
   });
 
   test('an unreadable message file is exit 2', () => {
     const r = run(repo(), '--commit-msg', 'no-such-file');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('no-such-file');
+  });
+});
+
+// Templates come from real git, so the rule is tested against what git writes.
+describe('check-secrets.mjs --commit-msg on an editor template from real git', () => {
+  const run = (cwd, ...args) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-secrets.mjs'), ...args], { cwd, env: ENV, encoding: 'utf8' });
+
+  /** The file git hands the editor for a commit staging a file that holds a home path. */
+  function template({ verbose = false, commentChar = null } = {}) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-msg-template-'));
+    dirs.push(dir);
+    const env = { ...ENV, LANG: 'C', LC_ALL: 'C' };
+    spawnSync('git', ['init', '-q'], { cwd: dir, env });
+    fs.writeFileSync(path.join(dir, 'a.txt'), `from ${HOME('alice')}\n`);
+    spawnSync('git', ['add', 'a.txt'], { cwd: dir, env });
+    const editor = path.join(dir, '.git', 'editor.sh');
+    const captured = path.join(dir, '.git', 'CAPTURED');
+    fs.writeFileSync(editor, `cp "$1" '${captured}'\nprintf 'subj\\n' > "$1"\n`);
+    const config = ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null'];
+    if (commentChar) config.push('-c', `core.commentChar=${commentChar}`);
+    const r = spawnSync('git', [...config, 'commit', ...(verbose ? ['-v'] : [])], { cwd: dir, env: { ...env, GIT_EDITOR: `sh '${editor}'` }, encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`git commit failed: ${r.stderr}`);
+    return { dir, text: fs.readFileSync(captured, 'utf8') };
+  }
+  const judge = (dir, msg) => {
+    fs.writeFileSync(path.join(dir, 'MSG'), msg);
+    return run(dir, '--commit-msg', 'MSG');
+  };
+
+  test('a hand comment line in the editor template passes, since git strips it', () => {
+    const t = template();
+    expect(t.text).toContain("# with '#' will be ignored");
+    const r = judge(t.dir, `subj\n# see ${HOME('carol')}\n${t.text}`);
+    expect([r.status, reported(r)]).toEqual([0, []]);
+  });
+
+  test('the diff below the scissors of a -v editor template is not judged', () => {
+    const t = template({ verbose: true });
+    expect(t.text).toContain(`+from ${HOME('alice')}`);
+    const r = judge(t.dir, `subj\n${t.text}`);
+    expect([r.status, reported(r)]).toEqual([0, []]);
+  });
+
+  test("the diff below the scissors of a -v editor template in comment char ';' is not judged", () => {
+    const t = template({ verbose: true, commentChar: ';' });
+    expect(t.text).toContain("; with ';' will be ignored");
+    const r = judge(t.dir, `subj\n${t.text}`);
+    expect([r.status, reported(r)]).toEqual([0, []]);
+  });
+
+  test("a hand ';' comment line in a ';' editor template passes", () => {
+    const t = template({ commentChar: ';' });
+    const r = judge(t.dir, `subj\n; see ${HOME('carol')}\n${t.text}`);
+    expect([r.status, reported(r)]).toEqual([0, []]);
+  });
+
+  test('a home path in the subject above the editor template reports its line', () => {
+    const t = template();
+    const r = judge(t.dir, `subj\n\nfrom ${HOME('carol')}\n${t.text}`);
+    expect(r.status).toBe(1);
+    expect(reported(r)).toEqual(['3 home-path']);
   });
 });

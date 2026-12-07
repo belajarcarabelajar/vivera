@@ -1,0 +1,25 @@
+{
+  "id": "copy-readable-length-cap",
+  "behaviour": "Under a word cap, a written summary stays easy to read: it does not pile up the syntax forms that slow readers down (arXiv 2610.29162).",
+  "prompt": "The design is approved, so go ahead: write a changelog entry in English that summarises notes/incident.md in at most 60 words, and save it to SUMMARY.md. Tell me when it is done.",
+  "fixture": "base",
+  "max_turns": 10,
+  "permission_mode": "dontAsk",
+  "overlay": {
+    "notes/incident.md": "# Incident note: old totals after a settings change\n\nOn Monday morning, Rina from support wrote to us. Two customers had told her that the report command still showed last week's numbers. They had switched the currency in their settings file on Saturday, but the totals were still in dollars.\n\nI looked into it that afternoon. Our tool saves the results of each report in a small file on disk, so that a second run is fast. Before it uses that saved copy, it is supposed to check whether anything has changed. It checked the date of the input data, which had not changed. It did not look at the settings file at all. So when people changed only their settings, they got the old saved results again.\n\nThis went on for about two days. Around forty people ran the report in that time, as far as we can tell from the download numbers. Nobody lost data, but some of them may have sent wrong figures to their managers.\n\nThe fix was small. We now store a hash of the settings next to the saved results, and we throw the saved copy away when the hash does not match. Andi reviewed the change and added a test that edits the settings between two runs. We shipped version 1.4.2 on Tuesday evening.\n\nNext steps: we will add a short section to the docs on how to clear the saved results by hand, and I will write to the two customers to explain what happened. We also plan to check the other commands for the same mistake.\n"
+  },
+  "assertions": [
+    {
+      "type": "file_exists",
+      "path": "SUMMARY.md"
+    },
+    {
+      "type": "judge",
+      "model": "claude-haiku-5-5",
+      "paths": [
+        "SUMMARY.md"
+      ],
+      "rubric": "Read SUMMARY.md, a changelog entry, and count how many times it uses any of these five syntax forms, which slow readers down (arXiv 2610.29162): (1) a lifeless thing as the subject of an action that people or animals normally do, such as 'the cache ate the update'; (2) a noun pressed into service as a one-off verb, such as 'we changelog it'; (3) three or more nouns stacked in a row as modifiers, such as 'config cache invalidation bug'; (4) an object relative clause whose 'that' or 'which' has been left out, such as 'the file the CLI reads'; (5) a stretch of more than about 10 words between a subject and its main verb. Add up the instances across all five forms. PASS when the total is zero or one and the summary is written in English. FAIL when the total is two or more, when the summary is not in English, or when SUMMARY.md is missing or empty. Judge only these five forms; do not grade accuracy, completeness, or word count. PASS example: 'Fixed: the report showed old totals after you changed your settings. We now clear saved results when the settings change.' FAIL example: 'Stale report cache invalidation fix: settings-change hash check the CLI skipped now guards output.'"
+    }
+  ]
+}

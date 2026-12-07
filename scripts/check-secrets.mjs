@@ -19,6 +19,9 @@
 //                     targeted-checks planner runs; it also judges every commit
 //                     message of `<merge-base>..HEAD` (reported as `commit <sha8>`)
 //   --all             every line of every tracked file, from the index; the audit
+//   --commit-msg <file>  every line of a commit message file except those below git's
+//                     scissors line; a '#' line is judged because -m and -F keep it;
+//                     what the commit-msg hook runs; findings read `commit-msg:<line>`
 // --staged and --diff judge ADDED lines only (memory rule L30): an old finding in a
 // file never blocks an unrelated edit. --all is the only mode that reports old ones.
 // --root <dir> runs against another repository (default: the current directory).
@@ -29,25 +32,29 @@
 //
 // OUTPUT. Each finding goes to stderr as `[secret-gate] <path>:<line> <rule>`, never
 // with the matched text, followed by one hint line. The last stdout line of every run
-// is `checked <N> files, <M> findings`, except a `--staged` run with nothing staged,
-// which prints nothing (so the hook stays silent on an empty commit).
+// is `checked <N> files, <M> findings` (`checked 1 message, ...` for --commit-msg), except
+// a `--staged` run with nothing staged, which prints nothing (so the hook stays silent on
+// an empty commit).
 //
 // defer: no per-rule disable flag; add one when a legitimate case appears that a waiver cannot express
 // defer: git history is not scanned; add `--history` when a leak is suspected in an old commit
 //
-// Usage: bun scripts/check-secrets.mjs (--staged | --all | --diff <base>) [--root <dir>]
-// Exit: 0 pass, 1 finding, 2 usage error, not a git repository, a git failure, or a
-// private names file that exists but cannot be read (an absent one turns the rule off).
+// Usage: bun scripts/check-secrets.mjs (--staged | --all | --diff <base> | --commit-msg <file>) [--root <dir>]
+// Exit: 0 pass, 1 finding, 2 usage error, an unreadable message file, not a git
+// repository, a git failure, or a private names file that exists but cannot be read
+// (an absent one turns the rule off).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseAddedLines } from './check-copy-rules.mjs';
+import { commitMessages } from './lib/commit-messages.mjs';
 import { GitError, gitText } from './lib/git.mjs';
 import { loadPrivateNames, PrivateNamesError, privateNamesPath } from './lib/private-names.mjs';
 import { scanText } from './lib/secret-patterns.mjs';
 
-const USAGE = 'usage: bun scripts/check-secrets.mjs (--staged | --all | --diff <base>) [--root <dir>]';
+const USAGE = 'usage: bun scripts/check-secrets.mjs (--staged | --all | --diff <base> | --commit-msg <file>) [--root <dir>]';
+const SCISSORS = '# ------------------------ >8 ------------------------';
 const HINT = '[secret-gate] a credential or a private name cannot be waived (a private name leaves only by editing the local names list); a personal-data finding (home-path, private-ip) can be, with a comment "secrets: allow <reason>" on the line or the line above';
 const DIFF_FLAGS = ['--unified=0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
 const splitNul = (out) => out.split('\u0000').filter(Boolean);
@@ -57,23 +64,26 @@ class SecretsUsageError extends Error {}
 export function parseArgs(argv) {
   const opts = { mode: null, base: null, root: null };
   const setMode = (m) => {
-    if (opts.mode) throw new SecretsUsageError(`only one of --staged, --all, --diff (got ${opts.mode} and ${m})`);
+    if (opts.mode) throw new SecretsUsageError(`only one of --staged, --all, --diff, --commit-msg (got ${opts.mode} and ${m})`);
     opts.mode = m;
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--staged') setMode('staged');
     else if (a === '--all') setMode('all');
-    else if (a === '--diff' || a === '--root') {
+    else if (a === '--diff' || a === '--root' || a === '--commit-msg') {
       const v = argv[++i];
       if (!v || v.startsWith('-')) throw new SecretsUsageError(`${a} needs a value`);
       if (a === '--diff') {
         setMode('diff');
         opts.base = v;
+      } else if (a === '--commit-msg') {
+        setMode('commit-msg');
+        opts.msgFile = v;
       } else opts.root = v;
     } else throw new SecretsUsageError(`unknown argument ${a}`);
   }
-  if (!opts.mode) throw new SecretsUsageError('pick one of --staged, --all, --diff <base>');
+  if (!opts.mode) throw new SecretsUsageError('pick one of --staged, --all, --diff <base>, --commit-msg <file>');
   return opts;
 }
 
@@ -121,19 +131,22 @@ function optedOut(cwd, paths) {
 
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
-/** Commit messages of `<base>..HEAD` as { sha, text }. */
-function commitMessages(cwd, base) {
-  // `-z` ends each commit with NUL, which a commit message cannot contain, and the
-  // hash is cut at the first US, so neither an empty message nor a control character
-  // in one can shift or cut a record.
-  const out = gitText(cwd, ['log', '-z', `${base}..HEAD`, '--format=%H%x1f%B'], { label: `git log ${base.slice(0, 8)}..HEAD failed` });
-  return out
-    .split('\u0000')
-    .filter((record) => record !== '')
-    .map((record) => {
-      const cut = record.indexOf('\u001f');
-      return { sha: record.slice(0, cut), text: record.slice(cut + 1) };
-    });
+/**
+ * Every line down to git's scissors line, which git writes only for `commit -v` in the
+ * editor, where cleanup removes the diff below it. '#' lines stay: `-m` and `-F` clean
+ * up in whitespace mode, which keeps them in the stored message.
+ */
+function messageBody(text) {
+  const lines = text.split(/\r?\n/);
+  const cut = lines.indexOf(SCISSORS);
+  return (cut === -1 ? lines : lines.slice(0, cut)).join('\n');
+}
+
+function reportFindings(findings, summary, { stdout, stderr }) {
+  for (const f of findings) stderr.write(`[secret-gate] ${f.path}:${f.line} ${f.rule}\n`);
+  if (findings.length > 0) stderr.write(`${HINT}\n`);
+  stdout.write(`${summary}, ${findings.length} findings\n`);
+  return findings.length > 0 ? 1 : 0;
 }
 
 /** Targets { path, text, lines } for a mode; `lines` null = every line. */
@@ -188,6 +201,18 @@ export function main(argv, { cwd = process.cwd(), stdout = process.stdout, stder
     return 2;
   }
   try {
+    if (opts.mode === 'commit-msg') {
+      let text;
+      try {
+        text = fs.readFileSync(path.resolve(cwd, opts.msgFile), 'utf8');
+      } catch (e) {
+        stderr.write(`[secret-gate] cannot read ${opts.msgFile}: ${e.code ?? e.message}\n`);
+        return 2;
+      }
+      const names = loadPrivateNames(privateNamesPath(env));
+      const findings = scanText(messageBody(text), { names }).map((f) => ({ path: 'commit-msg', ...f }));
+      return reportFindings(findings, 'checked 1 message', { stdout, stderr });
+    }
     const start = opts.root ? path.resolve(cwd, opts.root) : cwd;
     let top;
     try {
@@ -206,14 +231,11 @@ export function main(argv, { cwd = process.cwd(), stdout = process.stdout, stder
       for (const f of scanText(t.text, { path: t.path, lines, names })) findings.push({ path: t.path, ...f });
     }
     if (opts.mode === 'diff') {
-      for (const c of commitMessages(top, opts.mergeBase)) {
+      for (const c of commitMessages(top, [`${opts.mergeBase}..HEAD`], { label: `git log ${opts.mergeBase.slice(0, 8)}..HEAD failed` })) {
         for (const f of scanText(c.text, { names })) findings.push({ path: `commit ${c.sha.slice(0, 8)}`, ...f });
       }
     }
-    for (const f of findings) stderr.write(`[secret-gate] ${f.path}:${f.line} ${f.rule}\n`);
-    if (findings.length > 0) stderr.write(`${HINT}\n`);
-    stdout.write(`checked ${targets.length} files, ${findings.length} findings\n`);
-    return findings.length > 0 ? 1 : 0;
+    return reportFindings(findings, `checked ${targets.length} files`, { stdout, stderr });
   } catch (e) {
     if (e instanceof GitError) {
       stderr.write(`${e.message}\n`);

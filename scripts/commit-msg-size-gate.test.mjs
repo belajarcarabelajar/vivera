@@ -17,6 +17,8 @@ const ENV = {
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_CEILING_DIRECTORIES: os.tmpdir(),
+  // The hook's secret gate runs first; keep it off the owner's real private names list.
+  VIVERA_PRIVATE_NAMES: path.join(os.tmpdir(), 'commit-msg-size-gate-no-names-file'),
   PATH: `${path.dirname(process.execPath)}:${process.env.PATH ?? ''}`,
 };
 

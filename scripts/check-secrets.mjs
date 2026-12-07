@@ -19,9 +19,11 @@
 //                     targeted-checks planner runs; it also judges every commit
 //                     message of `<merge-base>..HEAD` (reported as `commit <sha8>`)
 //   --all             every line of every tracked file, from the index; the audit
-//   --commit-msg <file>  every line of a commit message file except those below git's
-//                     scissors line (in any comment char); a comment line is judged
-//                     because -m and -F keep it; what the commit-msg hook runs; findings read `commit-msg:<line>`
+//   --commit-msg <file>  a commit message file, as git's editor cleanup would leave it:
+//                     cut at git's scissors line plus its "Do not modify" line, and
+//                     comment lines blanked only under git's own "will be ignored"
+//                     template; anything else (-m, -F) is judged whole; what the
+//                     commit-msg hook runs; findings read `commit-msg:<line>`
 // --staged and --diff judge ADDED lines only (memory rule L30): an old finding in a
 // file never blocks an unrelated edit. --all is the only mode that reports old ones.
 // --root <dir> runs against another repository (default: the current directory).
@@ -54,7 +56,6 @@ import { loadPrivateNames, PrivateNamesError, privateNamesPath } from './lib/pri
 import { scanText } from './lib/secret-patterns.mjs';
 
 const USAGE = 'usage: bun scripts/check-secrets.mjs (--staged | --all | --diff <base> | --commit-msg <file>) [--root <dir>]';
-const SCISSORS = /^\S ------------------------ >8 ------------------------$/;
 const HINT = '[secret-gate] a credential or a private name cannot be waived (a private name leaves only by editing the local names list); a personal-data finding (home-path, private-ip) can be, with a comment "secrets: allow <reason>" on the line or the line above';
 const DIFF_FLAGS = ['--unified=0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
 const splitNul = (out) => out.split('\u0000').filter(Boolean);
@@ -132,16 +133,24 @@ function optedOut(cwd, paths) {
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
 /**
- * Every line down to git's scissors line, which git writes only for `commit -v` in the
- * editor, where cleanup removes the diff below it. The line starts with core.commentChar,
- * which may be any character or 'auto', so any single non-space character is accepted
- * instead of reading git config. Comment lines stay: `-m` and `-F` clean up in
- * whitespace mode, which keeps them in the stored message.
+ * The message as git's editor cleanup stores it, read from git's own lines instead of
+ * git config (core.commentChar may be any character or 'auto'). c is a line's first
+ * character. Cut at a line `<c> ---...>8---...` only when the next line is
+ * `<c> Do not modify or remove the line above.`, as git writes them for `commit -v`;
+ * a typed scissors line alone cuts nothing, since -m and -F keep it and what follows.
+ * Lines starting with c are blanked (line numbers kept) only under git's template
+ * pair `<c> Please enter ... Lines starting` then `<c> with '<c>' will be ignored`,
+ * which git writes when cleanup strips them. Anything else (-m, -F, cleanup=whitespace
+ * whose template says "will be kept", a translated git) is judged whole: a false
+ * block is preferred to a line let through.
  */
 function messageBody(text) {
   const lines = text.split(/\r?\n/);
-  const cut = lines.findIndex((line) => SCISSORS.test(line));
-  return (cut === -1 ? lines : lines.slice(0, cut)).join('\n');
+  const rule = '-'.repeat(24);
+  const cut = lines.findIndex((line, i) => /^\S/.test(line) && line === `${line[0]} ${rule} >8 ${rule}` && lines[i + 1] === `${line[0]} Do not modify or remove the line above.`);
+  const kept = cut === -1 ? lines : lines.slice(0, cut);
+  const c = kept.find((line, i) => /^\S/.test(line) && line === `${line[0]} Please enter the commit message for your changes. Lines starting` && kept[i + 1]?.startsWith(`${line[0]} with '${line[0]}' will be ignored`))?.[0];
+  return (c ? kept.map((line) => (line.startsWith(c) ? '' : line)) : kept).join('\n');
 }
 
 function reportFindings(findings, summary, { stdout, stderr }) {

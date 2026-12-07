@@ -9,8 +9,10 @@
 #
 #        bun scripts/check-secrets.mjs --commit-msg <message file>
 #
-#      Every line is judged except those below git's scissors line; a '#' line is
-#      judged because `git commit -m` and `-F` keep it in the message. The same
+#      The message is judged as git's cleanup leaves it: cut at git's scissors line
+#      (with its "Do not modify" line below), comment lines dropped only under git's
+#      own editor template; a -m or -F message is judged whole, '#' lines included,
+#      because git keeps them there. The same
 #      rules run over a whole branch's messages in
 #      `bun scripts/check-secrets.mjs --diff <base>`, which also catches what this
 #      hook never saw.

@@ -161,6 +161,22 @@ describe('check-secrets.mjs --commit-msg', () => {
     expect(reported(r)).toEqual(['3 home-path']);
   });
 
+  // core.commentChar (or 'auto') makes git write the scissors line with another character.
+  test("a scissors line in another comment char hides the diff below it", () => {
+    const dir = repo();
+    fs.writeFileSync(path.join(dir, 'MSG'), `docs: x\n${SCISSORS.replace('#', ';')}\ndiff ${HOME('alice')}\n`);
+    const r = run(dir, '--commit-msg', 'MSG');
+    expect([r.status, reported(r)]).toEqual([0, []]);
+  });
+
+  test("a home path above a scissors line in another comment char still reports", () => {
+    const dir = repo();
+    fs.writeFileSync(path.join(dir, 'MSG'), `docs: x\nfrom ${HOME('carol')}\n${SCISSORS.replace('#', ';')}\ndiff ${HOME('alice')}\n`);
+    const r = run(dir, '--commit-msg', 'MSG');
+    expect(r.status).toBe(1);
+    expect(reported(r)).toEqual(['2 home-path']);
+  });
+
   test('an unreadable message file is exit 2', () => {
     const r = run(repo(), '--commit-msg', 'no-such-file');
     expect(r.status).toBe(2);

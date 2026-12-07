@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { checkIncludes } from './lib/docs-include.mjs';
 import { buildIndex } from './lib/ci-targeted-index.mjs';
@@ -7,7 +8,9 @@ import { planChecks } from './ci-targeted.mjs';
 
 const CLI = path.join(import.meta.dir, 'docs-include.mjs');
 const DOCS_GEN = path.join(import.meta.dir, 'docs-gen.mjs');
-const SCRATCH = path.join(process.env.HOME, '.cache/tmp/vivera-scratch/include');
+// realpath: the symlink tests compare resolved paths, and some systems reach
+// the temp dir through a symlink (macOS /var -> /private/var).
+const SCRATCH = fs.realpathSync(os.tmpdir());
 const F = '```';
 
 const made = [];
@@ -16,8 +19,7 @@ afterAll(() => {
 });
 
 function makeRoot(files) {
-  fs.mkdirSync(SCRATCH, { recursive: true });
-  const root = fs.mkdtempSync(path.join(SCRATCH, 'fixture-'));
+  const root = fs.mkdtempSync(path.join(SCRATCH, 'docs-include-fixture-'));
   made.push(root);
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });

@@ -306,7 +306,7 @@ describe('entries', () => {
   }
   const phaseDirs = (sb) => fs.readdirSync(path.join(sb.repo, 'skills')).filter((n) => n.startsWith('vivera-')).sort();
 
-  test('targets: entries of the agents target are SKILL.md, every phase skill, then four package links', () => {
+  test('targets: entries of the agents target are SKILL.md, every phase skill, then six package links', () => {
     const sb = sandbox();
     const lines = entryLines(sb, 'agents');
     const phases = phaseDirs(sb);

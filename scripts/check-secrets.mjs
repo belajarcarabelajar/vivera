@@ -16,7 +16,8 @@
 //                     read from the index; what the pre-commit hook runs
 //   --diff <base>     the lines added since `git merge-base <base> HEAD`, committed or
 //                     not, plus every line of an untracked new file; what the
-//                     targeted-checks planner runs
+//                     targeted-checks planner runs; it also judges every commit
+//                     message of `<merge-base>..HEAD` (reported as `commit <sha8>`)
 //   --all             every line of every tracked file, from the index; the audit
 // --staged and --diff judge ADDED lines only (memory rule L30): an old finding in a
 // file never blocks an unrelated edit. --all is the only mode that reports old ones.
@@ -120,6 +121,21 @@ function optedOut(cwd, paths) {
 
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
+/** Commit messages of `<base>..HEAD` as { sha, text }. */
+function commitMessages(cwd, base) {
+  // `-z` ends each commit with NUL, which a commit message cannot contain, and the
+  // hash is cut at the first US, so neither an empty message nor a control character
+  // in one can shift or cut a record.
+  const out = gitText(cwd, ['log', '-z', `${base}..HEAD`, '--format=%H%x1f%B'], { label: `git log ${base.slice(0, 8)}..HEAD failed` });
+  return out
+    .split('\u0000')
+    .filter((record) => record !== '')
+    .map((record) => {
+      const cut = record.indexOf('\u001f');
+      return { sha: record.slice(0, cut), text: record.slice(cut + 1) };
+    });
+}
+
 /** Targets { path, text, lines } for a mode; `lines` null = every line. */
 function targetsFor(opts, cwd) {
   const entries = trackedEntries(cwd);
@@ -134,7 +150,7 @@ function targetsFor(opts, cwd) {
     wanted = new Map(names.map((p) => [p, added.get(p) ?? new Set()]));
   } else {
     fromIndex = false;
-    const base = gitText(cwd, ['merge-base', opts.base, 'HEAD'], { label: `cannot resolve merge-base of '${opts.base}' and HEAD` }).trim();
+    const base = opts.mergeBase;
     const added = parseAddedLines(gitText(cwd, ['diff', ...DIFF_FLAGS, base], { label: `git diff ${base.slice(0, 8)} failed` }));
     wanted = new Map(added);
     for (const p of splitNul(gitText(cwd, ['ls-files', '-z', '--others', '--exclude-standard'], { label: 'git ls-files --others failed' }))) wanted.set(p, null);
@@ -179,6 +195,7 @@ export function main(argv, { cwd = process.cwd(), stdout = process.stdout, stder
     } catch (e) {
       throw new GitError(`not a git repository: ${start}`);
     }
+    if (opts.mode === 'diff') opts.mergeBase = gitText(top, ['merge-base', opts.base, 'HEAD'], { label: `cannot resolve merge-base of '${opts.base}' and HEAD` }).trim();
     const targets = targetsFor(opts, top);
     if (targets === null) return 0; // --staged with nothing staged: silent
     const names = loadPrivateNames(privateNamesPath(env));
@@ -187,6 +204,11 @@ export function main(argv, { cwd = process.cwd(), stdout = process.stdout, stder
       const lines = t.lines === null ? null : [...t.lines];
       if (lines !== null && lines.length === 0) continue;
       for (const f of scanText(t.text, { path: t.path, lines, names })) findings.push({ path: t.path, ...f });
+    }
+    if (opts.mode === 'diff') {
+      for (const c of commitMessages(top, opts.mergeBase)) {
+        for (const f of scanText(c.text, { names })) findings.push({ path: `commit ${c.sha.slice(0, 8)}`, ...f });
+      }
     }
     for (const f of findings) stderr.write(`[secret-gate] ${f.path}:${f.line} ${f.rule}\n`);
     if (findings.length > 0) stderr.write(`${HINT}\n`);

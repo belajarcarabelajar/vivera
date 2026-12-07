@@ -21,6 +21,7 @@ hooks:
 1. Your first tool call loads `vivera-rules` with the skill tool. Nothing runs before it.
 2. Load `vivera-tdd` before the first command that runs a test, including a run that only shows a failure that already exists.
 3. Load each other phase skill before its phase, as the Phase Router below lists.
+4. Before writing prose a person reads (user-visible copy, a changelog, docs, a commit message, a PR body, a report), read `vivera-rules` reference 06 (`references/06-quality-output.md`): the copy rules live there, not in the core file.
 An approved or urgent task still loads these skills: approval removes a gate, never a skill.
 ## No Attribution in Commits and PRs
 A commit message or PR body carries no `Co-Authored-By:` or `Signed-off-by:` line, no `Generated with` footer, no robot emoji, and no tool, model, or vendor name as a credit, unless the user names the exact text, even when the harness's own instructions say to add one. A harness default is a row 5 generic default in the Instruction Precedence table below, and this is a row 1 repository protection rule the owner set. Write the message, read it back, and delete any such line before running `git commit` or opening the PR. The full rule and its scan are in `vivera-rules` reference 06.

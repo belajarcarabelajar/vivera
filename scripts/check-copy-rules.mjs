@@ -64,6 +64,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const EM_DASH = '\u2014';
 
 import { WATERMARK_PATTERNS, decorativeEmoji } from './lib/copy-rule-patterns.mjs';
+import { commitMessages } from './lib/commit-messages.mjs';
 
 export { WATERMARK_PATTERNS };
 
@@ -172,35 +173,16 @@ export function checkCommits(count = 20, { cwd = ROOT } = {}) {
 
 /** Shared by `--commits` and `--diff`: `revArgs` is what `git log` selects on. */
 function checkCommitRange(revArgs, cwd) {
-  // The record separator is a literal NUL (%x00), so a multi-line commit message
-  // cannot be confused with the next record. Built by concatenation because the
-  // format string ends in a backtick, which would close a template literal.
-  const format = '%H%x00%B%x00' + '%x00';
-  const r = spawnSync('git', ['log', ...revArgs, `--format=${format}`], {
-    cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
-  });
-  if (r.error || r.status !== 0) {
-    return { error: r.error ? r.error.message : String(r.status), violations: [], count: 0 };
+  let commits;
+  try {
+    commits = commitMessages(cwd, revArgs);
+  } catch (e) {
+    return { error: e.message, violations: [], count: 0 };
   }
-  const violations = [];
-  // `%H%x00%B%x00%x00` per commit, so splitting on NUL and dropping the empties
-  // leaves hash/body pairs. Reading them as PAIRS is the whole fix: an earlier
-  // version treated each chunk as a single "hash and body" string and sliced 41
-  // characters off the front of it, which ate the first character of every body
-  // and made a real violation look like it sat beside unrelated text. The commit
-  // subject "feat: forbid invented attribution footers" lost its leading `f`, so
-  // the rule vocabulary it carried stopped qualifying the line below it and the
-  // footer example underneath was reported as a violation of a rule that was
-  // never near it.
-  const chunks = r.stdout.split('\u0000').filter((t) => t.trim() !== '');
-  for (let i = 0; i < chunks.length; i += 2) {
-    const hash = chunks[i].trim();
-    const message = chunks[i + 1] ?? '';
-    // The em dash rule targets USER-VISIBLE copy. A commit message is one, and a
-    // subject line is read first by every reviewer, so both are checked in full.
-    violations.push(...checkText(message, { where: `commit ${hash.slice(0, 8)}` }));
-  }
-  return { error: null, violations, count: chunks.length / 2 };
+  // A commit message is user-visible copy, and its subject is read first, so the
+  // whole message is checked.
+  const violations = commits.flatMap((c) => checkText(c.text, { where: `commit ${c.sha.slice(0, 8)}` }));
+  return { error: null, violations, count: commits.length };
 }
 
 /**
@@ -304,7 +286,7 @@ export function checkDiff({ base, cwd = ROOT } = {}) {
   }
 
   const log = checkCommitRange([`${mergeBase}..HEAD`], cwd);
-  if (log.error) throw new Error(`git log ${mergeBase.slice(0, 8)}..HEAD failed: ${log.error}`);
+  if (log.error) throw new Error(log.error);
   violations.push(...log.violations);
   return { violations, addedLines, files, commits: log.count, mergeBase };
 }

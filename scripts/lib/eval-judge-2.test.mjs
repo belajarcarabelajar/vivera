@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { defaultJudgeCall, meteredJudgeCall } from './eval-judge.mjs';
+import { createHash } from 'node:crypto';
+import { parseStream, score } from '../eval-score.mjs';
+import { defaultJudgeCall, judgeInput, meteredJudgeCall, scoreJudges } from './eval-judge.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RUN = path.join(HERE, '..', 'eval-run.mjs');
@@ -135,5 +137,18 @@ describe('judge cost', () => {
     const r = h.exec(LABEL, ['report', '--labels', labels, '--scenarios', h.scen, '--judge']);
     expect(h.judgeCalls()).toBe(1);
     expect(r.out).toContain('judge cost $0.25');
+  });
+});
+
+describe('judge cache key', () => {
+  test('a verdict cached under the earlier prompt is a miss, so a prompt change asks the judge again', async () => {
+    const files = { 'greeting.txt': 'hello' };
+    const pending = score(parseStream(done('Done.')), { ...FACTS, files }, [TONE]);
+    // The key the first prompt used: sha256 of rubric, model and input, with no prompt in it.
+    const oldKey = createHash('sha256').update(JSON.stringify([TONE.rubric, TONE.model, judgeInput('Done.', files, TONE.paths)])).digest('hex');
+    const cacheFile = path.join(tempRoot(), 'r.replay.json.judge.json');
+    fs.writeFileSync(cacheFile, JSON.stringify({ version: 1, verdicts: { [oldKey]: { pass: false, reason: 'old prompt' } } }));
+    const [r] = await scoreJudges(pending, { input: { final: 'Done.', files }, cacheFile });
+    expect(r).toMatchObject({ pass: false, pending: true });
   });
 });

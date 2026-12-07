@@ -5,14 +5,13 @@
 // scratch dir and `--now` pins the clock, so the stale flag is deterministic.
 
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { planStatus } from './plan-status.mjs';
 
 const SCRIPT = join(import.meta.dir, 'plan-status.mjs');
-const SCRATCH = join(process.env.HOME ?? '/tmp', '.cache/tmp/vivera-scratch');
-mkdirSync(SCRATCH, { recursive: true });
-const dir = mkdtempSync(join(SCRATCH, 'plan-status-'));
+const dir = mkdtempSync(join(tmpdir(), 'plan-status-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const PLAN = `---

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { executePlan } from './ultra-plan-runner.mjs';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -41,8 +41,7 @@ test('output past the runner buffer is an output-limit failure, never a code fai
 });
 
 test('a step stopped for output past the buffer leaves no background child running', () => {
-  const dir = path.join(os.homedir(), '.cache/tmp/vivera-scratch');
-  mkdirSync(dir, { recursive: true });
+  const dir = os.tmpdir();
   const pidFile = path.join(dir, `buffer-reap-${process.pid}.pid`);
   rmSync(pidFile, { force: true });
   const cmd = `sleep 30 >/dev/null 2>&1 & echo $! > '${pidFile}'; yes a | head -c 5000`;

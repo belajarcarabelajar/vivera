@@ -123,13 +123,13 @@ const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 
 /** Commit messages of `<base>..HEAD` as { sha, text }. */
 function commitMessages(cwd, base) {
-  // One record per commit, ended by RS (%x1e), with US (%x1f) after the hash. Records
-  // are never filtered by content, so an empty message cannot shift the next commit.
-  const out = gitText(cwd, ['log', `${base}..HEAD`, '--format=%H%x1f%B%x1e'], { label: `git log ${base.slice(0, 8)}..HEAD failed` });
+  // `-z` ends each commit with NUL, which a commit message cannot contain, and the
+  // hash is cut at the first US, so neither an empty message nor a control character
+  // in one can shift or cut a record.
+  const out = gitText(cwd, ['log', '-z', `${base}..HEAD`, '--format=%H%x1f%B'], { label: `git log ${base.slice(0, 8)}..HEAD failed` });
   return out
-    .split('\u001e')
-    .map((record) => record.replace(/^\n/, ''))
-    .filter((record) => record.includes('\u001f'))
+    .split('\u0000')
+    .filter((record) => record !== '')
     .map((record) => {
       const cut = record.indexOf('\u001f');
       return { sha: record.slice(0, cut), text: record.slice(cut + 1) };

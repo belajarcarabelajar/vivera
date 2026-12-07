@@ -178,6 +178,13 @@ describe('--diff judges the commit messages of the range', () => {
     expect(r.err).toContain(`[secret-gate] commit ${sha8}:3 home-path`);
   });
 
+  test('a control character in a message does not cut off the rest of it', () => {
+    const { dir, sha8 } = branch(`docs: x\u001e\u001f\n\nfrom ${HOME('alice')}\n`);
+    const r = run(dir, '--diff', 'main');
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(`[secret-gate] commit ${sha8}:3 home-path`);
+  });
+
   test('--staged and --all do not read commit messages', () => {
     const { dir } = branch(`docs: x ${HOME('alice')}`);
     expect(run(dir, '--all').code).toBe(0);

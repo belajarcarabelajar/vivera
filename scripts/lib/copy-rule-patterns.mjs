@@ -55,7 +55,10 @@ export const STATUS_EMOJI = new Set(['\u2705', '\u274C', '\u26A0\uFE0F']);
  * Checked with the same scope as the em dash: artifacts (.md, .txt) and commit
  * messages. A script's progress output keeps its emoji (user decision 2026-11-01).
  */
+// The rule-statement window in check-copy-rules skips the current line, so the
+// line that states the emoji rule may quote its banned examples in backticks.
 export function decorativeEmoji(line) {
-  const found = (line.match(EMOJI_RE) ?? []).filter((e) => !STATUS_EMOJI.has(e));
+  const scanned = /decorative emoji/i.test(line) ? line.replace(/`[^`]*`/g, '') : line;
+  const found = (scanned.match(EMOJI_RE) ?? []).filter((e) => !STATUS_EMOJI.has(e));
   return [...new Set(found)].join(' ');
 }

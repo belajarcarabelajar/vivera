@@ -36,3 +36,16 @@ test('an emoji beside a word is still decoration', () => {
 test('two emoji alone are not an icon', () => {
   assert.deepEqual(checkText('\u{1F319}\u{1F680}\n', { where: 'x' }).map((v) => v.rule), ['emoji']);
 });
+
+// skills/vivera-rules/references/06-quality-output.md:17, verbatim.
+const RULE_LINE = '  - Ban decorative emoji (`// \u2705 Validation`, `// \u{1F680} Performance`) and end markers (`} // end if`, `# End of function`). The closing brace already ends the block.';
+
+test('a line that states the emoji rule may quote the banned emoji in backticks', () => {
+  assert.deepEqual(checkText(RULE_LINE, { where: 'x' }), []);
+});
+
+test('a decorative emoji in an ordinary heading still fails', () => {
+  assert.deepEqual(checkText('## \u{1F680} Fast setup', { where: 'x' }).map((v) => v.rule), ['emoji']);
+  assert.deepEqual(checkText('Run `\u{1F680} deploy` now', { where: 'x' }).map((v) => v.rule), ['emoji']);
+  assert.deepEqual(checkText('No decorative emoji \u{1F680} here', { where: 'x' }).map((v) => v.rule), ['emoji']);
+});

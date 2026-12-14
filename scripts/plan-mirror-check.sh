@@ -15,10 +15,17 @@
 #   last publish (bulk docs commits on Complete plans 102, never-published
 #   sibling files such as *.evidence.md 51, flips to Complete 36), and a git
 #   pull alone drifts a mirror. Closeout already publishes, so it was not the
-#   gap. Each run now runs `plan-publish.mjs --all` first, which rewrites only
-#   mirrors whose source_hash differs (SKIPPED-IDEMPOTENT otherwise) and never
-#   writes a plan file, then runs the check. This also publishes plans that are
-#   not finished yet, which the owner accepted.
+#   gap. Each run now runs `plan-publish.mjs --all --complete-only` first,
+#   which rewrites only mirrors whose source_hash differs (SKIPPED-IDEMPOTENT
+#   otherwise) and never writes a plan file, then runs the check.
+#
+# Only finished plans, and behind the upstream is drift (2026-12-14, Iwan)
+#   --complete-only publishes only plans whose status is Complete (a sibling
+#   file without a status follows its parent plan); an unfinished plan's mirror
+#   stays the one published by hand, and its drift still fails the check.
+#   --fetch makes the check run `git fetch` per project and report every plan
+#   the upstream changed while the local checkout is behind as BEHIND, so a
+#   stale checkout no longer reads as clean.
 #   Check-only again: PLAN_MIRROR_CHECK_ONLY=1 (for the timer:
 #   `systemctl --user edit plan-mirror-check.service`, add
 #   `Environment=PLAN_MIRROR_CHECK_ONLY=1`), or revert this change.
@@ -38,8 +45,8 @@
 #
 # Contract
 #   exit 0  every mirror matches its source after the publish
-#   exit 1  at least one mirror is missing or stale after the publish, or the
-#           publish itself failed
+#   exit 1  at least one mirror is missing or stale after the publish, a plan
+#           is behind its upstream, or the publish itself failed
 #   exit 127  the check could not be run at all (bun missing, repo gone)
 #   The check's status is propagated on purpose. Swallowing it would make this
 #   a log-dumper instead of a watchdog, and systemd --user is precisely what
@@ -100,7 +107,7 @@ publish_status=0
 publish_output=""
 publish_summary="publish skipped (PLAN_MIRROR_CHECK_ONLY=1)"
 if [ "${PLAN_MIRROR_CHECK_ONLY:-0}" != "1" ]; then
-  publish_output="$(cd "$REPO_DIR" && "$BUN_BIN" scripts/plan-publish.mjs --all 2>&1)" && publish_status=0 || publish_status=$?
+  publish_output="$(cd "$REPO_DIR" && "$BUN_BIN" scripts/plan-publish.mjs --all --complete-only 2>&1)" && publish_status=0 || publish_status=$?
   tally="$(printf '%s\n' "$publish_output" | grep -E 'tally:' | tail -n 1 | sed 's/^ *//' || true)"
   publish_summary="publish exit=$publish_status ${tally:-(publisher printed no tally line)}"
 fi
@@ -108,10 +115,10 @@ fi
 # Run the check from the repository root. `--all` because we want the whole
 # vault, not one plan. Capturing combined output lets us record the publisher's
 # own summary line, which is the one line worth keeping in the log.
-run_output="$(cd "$REPO_DIR" && "$BUN_BIN" scripts/plan-publish.mjs --check --all 2>&1)" && status=0 || status=$?
+run_output="$(cd "$REPO_DIR" && "$BUN_BIN" scripts/plan-publish.mjs --check --all --fetch 2>&1)" && status=0 || status=$?
 
 # The publisher prints its verdict as "All N mirror(s) match their source." or
-# "N/M mirror(s) drifted or missing."; both land on stderr, hence 2>&1 above.
+# "N/M mirror(s) drifted, missing or behind."; both land on stderr, hence 2>&1 above.
 summary="$(printf '%s\n' "$run_output" | grep -E 'mirror\(s\)' | tail -n 1 || true)"
 if [ -z "$summary" ]; then
   summary="(publisher printed no summary line)"

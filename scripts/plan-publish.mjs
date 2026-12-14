@@ -60,6 +60,9 @@ import {
   mergeFrontmatter, splitFrontmatter, PUBLISHER_VERSION,
 } from './plan-publish-frontmatter.mjs';
 import { stageInVault, isUnstaged } from './lib/sync-guards.mjs';
+import { isComplete, runCheck } from './lib/plan-publish-daily.mjs';
+
+export { planStatus } from './lib/plan-publish-daily.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -77,7 +80,9 @@ const USAGE = [
   '  bun scripts/plan-publish.mjs <plan.md>... [--dry-run] [--today YYYY-MM-DD]',
   '  bun scripts/plan-publish.mjs --all [--dry-run] [--today YYYY-MM-DD]',
   '  bun scripts/plan-publish.mjs --all --dry-run      # what a bulk publish would do',
+  '  bun scripts/plan-publish.mjs --all --complete-only  # only plans with status: Complete',
   '  bun scripts/plan-publish.mjs --check [--all]   # exit 1 on drift or missing mirror',
+  '  bun scripts/plan-publish.mjs --check --all --fetch  # also: plans behind the upstream',
   '  bun scripts/plan-publish.mjs --status          # table, always exit 0',
 ].join('\n');
 
@@ -384,7 +389,12 @@ function runPublishAll(registry, opts) {
   let written = 0;
   let skipped = 0;
   let failed = 0;
+  let unfinished = 0;
   for (const p of plans) {
+    if (opts.completeOnly && !isComplete(p)) {
+      unfinished++;
+      continue;
+    }
     try {
       const r = publishOne(registry, p, opts);
       // `skipped` is the one bucket that means "nothing was needed". Anything
@@ -405,7 +415,8 @@ function runPublishAll(registry, opts) {
   // would be the exact kind of report this tally exists to replace.
   const label = opts.dryRun ? 'would-write' : 'published';
   console.log(
-    `   tally: ${plans.length} total · ${written} ${label} · ${skipped} skipped-idempotent · ${failed} failed`,
+    `   tally: ${plans.length} total · ${written} ${label} · ${skipped} skipped-idempotent · ${failed} failed`
+      + (opts.completeOnly ? ` · ${unfinished} skipped-unfinished` : ''),
   );
   if (failed > 0) {
     console.error(`   ${failed}/${plans.length} plan(s) failed. The failures are listed above; re-run --all to retry only those.`);
@@ -514,50 +525,6 @@ function checkOne(registry, rawPlanPath) {
   return { label: v.label, dest: v.dest, state, detail: v.detail || 'not applicable' };
 }
 
-function runCheck(registry, planPaths, { all }) {
-  let plans;
-  try {
-    plans = all ? enumeratePlans(registry) : planPaths;
-  } catch (e) {
-    console.error(`❌ ${e.message}`);
-    process.exit(1);
-  }
-
-  if (plans.length === 0) {
-    console.log(all
-      ? '✅ No plans found under any mirror:true project. Nothing to check.'
-      : '✅ Nothing to check: no plan given and --all was not passed.');
-    process.exit(0);
-  }
-
-  let failed = 0;
-  for (const p of plans) {
-    let row;
-    try {
-      row = checkOne(registry, p);
-    } catch (e) {
-      row = { label: path.basename(p), dest: p, state: 'ERROR', detail: e.message };
-    }
-    if (row.state === 'OK') {
-      console.log(`✅ ${row.label} -> ${row.detail}`);
-    } else {
-      failed++;
-      console.error(`❌ ${row.label}: ${row.state} — ${row.detail}`);
-    }
-  }
-
-  if (failed === 0) {
-    console.log(`✅ All ${plans.length} mirror(s) match their source.`);
-    process.exit(0);
-  }
-  console.error(`   ${failed}/${plans.length} mirror(s) drifted or missing.`);
-  console.error('   Fix: bun scripts/plan-publish.mjs <plan>');
-  console.error('        (--all for every plan). Publish when the plan is FINISHED, not when it is');
-  console.error('        approved: stage 1 right after Validation: OK so a human can review it in the');
-  console.error('        vault, stage 2 after approval, stage 3 after execution and the debt sweep.');
-  process.exit(1);
-}
-
 // --status is a report, not a verdict: it always exits 0. A status command that
 // fails is useless in a shell pipeline or a `&&` chain, and a missing mirror is
 // a fact about the world, not an error in the command.
@@ -602,7 +569,7 @@ function runStatus(registry) {
 
 function parseArgs(argv) {
   const opts = {
-    mode: null, modeFlags: [], plans: [], dryRun: false, all: false,
+    mode: null, modeFlags: [], plans: [], dryRun: false, all: false, completeOnly: false, fetch: false,
     today: today(), help: false,
   };
 
@@ -611,6 +578,8 @@ function parseArgs(argv) {
     switch (a) {
       case '--dry-run': opts.dryRun = true; break;
       case '--all': opts.all = true; break;
+      case '--complete-only': opts.completeOnly = true; break;
+      case '--fetch': opts.fetch = true; break;
       case '--check': opts.mode = opts.mode ?? 'check'; opts.modeFlags.push(a); break;
       case '--status': opts.mode = opts.mode ?? 'status'; opts.modeFlags.push(a); break;
       case '--help':
@@ -645,6 +614,8 @@ function validateArgs(opts) {
     throw new UsageError(`--all is not meaningful with --${opts.mode}`);
   }
   if (opts.dryRun && opts.mode) throw new UsageError(`--dry-run is a publish option, not a ${opts.mode} option`);
+  if (opts.completeOnly && (opts.mode || !opts.all)) throw new UsageError('--complete-only is a bulk publish option: use it with --all and no mode');
+  if (opts.fetch && !(opts.mode === 'check' && opts.all)) throw new UsageError('--fetch is a check option: use it with --check --all');
   // Mutually exclusive, and a usage error rather than a silent preference: the
   // two spell a different SET of plans, and a bulk run that quietly published
   // only the one path the user named is worse than a refusal.
@@ -684,7 +655,7 @@ function main(argv) {
     }
 
     if (action === 'status') return runStatus(registry);
-    if (action === 'check') return runCheck(registry, opts.plans, { all: opts.all });
+    if (action === 'check') return runCheck(registry, opts.plans, { all: opts.all, fetch: opts.fetch }, checkOne);
     if (action === PUBLISH_ALL) return runPublishAll(registry, opts);
 
     let failed = 0;

@@ -37,7 +37,11 @@ function run({ pubRc = 0, checkRc = 0, env = {} } = {}) {
       HOME: dir,
       FAKE_CALLS: calls,
       FAKE_PUB_RC: String(pubRc),
-      FAKE_PUB_OUT: '   tally: 10 total · 2 published · 8 skipped-idempotent · 0 failed',
+      FAKE_PUB_OUT: [
+        '⏭️  SKIPPED-IDEMPOTENT /p/old-plan.md -> /v/old-plan.md (source_hash 2cb9668a2e76 unchanged)',
+        '✅ published /p/new-plan.md -> 01 - Projects/x/plans/new-plan.md (10 bytes, source_hash 836bb89d1ac3) [staged in vault]',
+        '   tally: 10 total · 2 published · 8 skipped-idempotent · 0 failed',
+      ].join('\n'),
       FAKE_CHECK_RC: String(checkRc),
       FAKE_CHECK_OUT: checkRc === 0 ? '✅ All 10 mirror(s) match their source.' : '❌ a.md: DRIFT\n   1/10 mirror(s) drifted or missing.',
       ...env,
@@ -47,6 +51,7 @@ function run({ pubRc = 0, checkRc = 0, env = {} } = {}) {
   const out = {
     status: r.status,
     calls: read(calls).trim().split('\n').filter(Boolean),
+    stdout: r.stdout,
     log: read(path.join(dir, '.local', 'state', 'plan-mirror', 'mirror-check.log')),
   };
   fs.rmSync(dir, { recursive: true, force: true });
@@ -63,6 +68,13 @@ test('the log records the publish tally and the check verdict', () => {
   const r = run();
   assert.match(r.log, /publish exit=0 .*2 published/);
   assert.match(r.log, /exit=0 clean .*All 10 mirror\(s\) match/);
+});
+
+test('the journal gets the published lines and the tally, not one line per skipped plan', () => {
+  const r = run();
+  assert.doesNotMatch(r.stdout, /old-plan\.md/);
+  assert.match(r.stdout, /published \/p\/new-plan\.md/);
+  assert.match(r.stdout, /tally: 10 total/);
 });
 
 test('drift left after the publish still fails the run', () => {

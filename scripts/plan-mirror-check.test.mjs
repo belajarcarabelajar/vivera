@@ -43,7 +43,7 @@ function run({ pubRc = 0, checkRc = 0, env = {} } = {}) {
         '   tally: 10 total · 2 published · 8 skipped-idempotent · 0 failed',
       ].join('\n'),
       FAKE_CHECK_RC: String(checkRc),
-      FAKE_CHECK_OUT: checkRc === 0 ? '✅ All 10 mirror(s) match their source.' : '❌ a.md: DRIFT\n   1/10 mirror(s) drifted or missing.',
+      FAKE_CHECK_OUT: checkRc === 0 ? '✅ All 10 mirror(s) match their source.' : '❌ a.md: DRIFT\n   1/10 mirror(s) drifted, missing or behind.',
       ...env,
     },
   });
@@ -58,9 +58,9 @@ function run({ pubRc = 0, checkRc = 0, env = {} } = {}) {
   return out;
 }
 
-test('publishes stale mirrors with --all, then checks with --check --all', () => {
+test('publishes stale Complete mirrors, then checks with --fetch', () => {
   const r = run();
-  assert.deepEqual(r.calls, ['scripts/plan-publish.mjs --all', 'scripts/plan-publish.mjs --check --all']);
+  assert.deepEqual(r.calls, ['scripts/plan-publish.mjs --all --complete-only', 'scripts/plan-publish.mjs --check --all --fetch']);
   assert.equal(r.status, 0);
 });
 
@@ -92,6 +92,6 @@ test('a failed publish fails the run even when the check passes', () => {
 
 test('PLAN_MIRROR_CHECK_ONLY=1 restores the check-only run', () => {
   const r = run({ env: { PLAN_MIRROR_CHECK_ONLY: '1' } });
-  assert.deepEqual(r.calls, ['scripts/plan-publish.mjs --check --all']);
+  assert.deepEqual(r.calls, ['scripts/plan-publish.mjs --check --all --fetch']);
   assert.equal(r.status, 0);
 });

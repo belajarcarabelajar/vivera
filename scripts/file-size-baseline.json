@@ -26,7 +26,7 @@
   "scripts/plan-mark-done.test.mjs": 21768,
   "scripts/plan-publish-frontmatter.test.mjs": 29270,
   "scripts/plan-publish-registry.test.mjs": 20245,
-  "scripts/plan-publish.mjs": 31624,
+  "scripts/plan-publish.mjs": 31145,
   "scripts/plan-publish.test.mjs": 59784,
   "scripts/pr-registry.mjs": 25948,
   "scripts/pr-registry.test.mjs": 43340,

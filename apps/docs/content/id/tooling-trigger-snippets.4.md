@@ -87,13 +87,17 @@ Bagian runbook dengan detail pengukurannya adalah §3.4.1 dari
 <a id="the-drift-watchdog"></a>
 ## Watchdog drift
 
-`scripts/plan-mirror-check.sh` membungkus `mirror:check` untuk run harian tanpa pengawasan. Skrip itu
-hanya pernah meneruskan `--check`, sehingga sengaja tidak ada jalur publish di file tersebut.
+`scripts/plan-mirror-check.sh` berjalan harian tanpa pengawasan. Sejak 2026-12-14 (keputusan pemilik) skrip itu
+menjalankan `mirror:publish --all` dulu, yang menulis ulang hanya mirror yang sumbernya berubah dan tidak pernah
+menulis file plan, lalu `mirror:check`. Selama skrip hanya mengecek, drift terus kembali (189 dari 1349 mirror
+pada 2026-12-14): file plan berubah di checkout main lokal setelah publish terakhirnya, dan `git pull` saja sudah
+membuat mirror drift. `PLAN_MIRROR_CHECK_ONLY=1` mengembalikan run yang hanya mengecek.
 
 | Aspek | Cara penanganannya |
 |---|---|
 | Penjadwalan | Timer `systemd --user`, bukan workflow GitHub Actions. Workflow di runner tidak bisa melihat vault maupun repositori saudara, sehingga ia akan gagal selamanya karena path yang hilang atau lolos secara hampa karena mengenumerasi nol plan. |
 | Lolos hampa | Dilaporkan sebagai vonis tersendiri alih-alih disembunyikan. Gate yang lolos karena tidak menemukan apa pun lebih buruk daripada tidak ada gate sama sekali, karena ia menciptakan keyakinan tanpa dasar. |
+| Langkah publish | Hanya menulis mirror vault yang `source_hash`-nya berbeda; log menyimpan baris tally-nya dan journal menyimpan baris yang tidak dilewati. Publish yang gagal menggagalkan run walau cek lolos. Plan yang belum selesai ikut dipublish. |
 | Status exit | Sengaja diteruskan, sehingga run yang gagal muncul di `systemctl --user --failed`. Menelannya akan membuat skrip ini sekadar pembuang log, bukan watchdog. |
 | Runtime tidak ada | `exit 127` bila `bun` tidak ada baik di `PATH` maupun di `$HOME/.bun/bin/bun`, karena systemd memulai service dengan environment minimal. |
 | Log | `~/.local/state/plan-mirror/mirror-check.log`, append-only, dibatasi 500 record dan 20 baris detail per run. Pemangkasan dilakukan melalui file sementara, sehingga run yang terputus tidak bisa meninggalkan log yang terpotong. |

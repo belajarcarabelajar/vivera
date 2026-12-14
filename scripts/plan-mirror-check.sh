@@ -8,6 +8,21 @@
 #   wraps that check so it runs daily and its verdict is recorded whether or not
 #   anyone is watching.
 #
+# Publish first (2026-12-14, Iwan chose "Daily auto-publish")
+#   The check alone only raised an alarm, and drift kept coming back: 189 of
+#   1349 mirrors on 2026-12-14, after a hand-run publish of 332 on 2026-11-28.
+#   Measured cause: plan files change on the local main checkouts after their
+#   last publish (bulk docs commits on Complete plans 102, never-published
+#   sibling files such as *.evidence.md 51, flips to Complete 36), and a git
+#   pull alone drifts a mirror. Closeout already publishes, so it was not the
+#   gap. Each run now runs `plan-publish.mjs --all` first, which rewrites only
+#   mirrors whose source_hash differs (SKIPPED-IDEMPOTENT otherwise) and never
+#   writes a plan file, then runs the check. This also publishes plans that are
+#   not finished yet, which the owner accepted.
+#   Check-only again: PLAN_MIRROR_CHECK_ONLY=1 (for the timer:
+#   `systemctl --user edit plan-mirror-check.service`, add
+#   `Environment=PLAN_MIRROR_CHECK_ONLY=1`), or revert this change.
+#
 # Why a local systemd --user timer and NOT a GitHub Actions workflow
 #   plans.publish.json points `vault` at an absolute local path and
 #   enumerates the other registered projects by absolute path. A workflow on
@@ -22,8 +37,9 @@
 #   machine, and a systemd --user timer is the honest place to put it.
 #
 # Contract
-#   exit 0  every mirror matches its source
-#   exit 1  at least one mirror is missing or stale
+#   exit 0  every mirror matches its source after the publish
+#   exit 1  at least one mirror is missing or stale after the publish, or the
+#           publish itself failed
 #   exit 127  the check could not be run at all (bun missing, repo gone)
 #   The check's status is propagated on purpose. Swallowing it would make this
 #   a log-dumper instead of a watchdog, and systemd --user is precisely what
@@ -31,8 +47,9 @@
 #   `systemctl --user --failed` without anyone having to read the log.
 #
 # Safety
-#   This script only ever runs the publisher in --check mode, which never
-#   writes to the vault. There is deliberately no publish path in this file.
+#   The publish step writes only vault mirrors (never a plan file), and only
+#   those whose source changed. With PLAN_MIRROR_CHECK_ONLY=1 the script runs
+#   the publisher in --check mode only, which never writes to the vault.
 #
 # Log
 #   ~/.local/state/plan-mirror/mirror-check.log, one bounded record per run:
@@ -76,6 +93,18 @@ if [ -z "$BUN_BIN" ]; then
   exit 127
 fi
 
+# Publish stale mirrors first, from the repository root. Its full output is
+# about one line per plan, so only the tally line goes to the log and only the
+# lines that are not SKIPPED-IDEMPOTENT go to the journal.
+publish_status=0
+publish_output=""
+publish_summary="publish skipped (PLAN_MIRROR_CHECK_ONLY=1)"
+if [ "${PLAN_MIRROR_CHECK_ONLY:-0}" != "1" ]; then
+  publish_output="$(cd "$REPO_DIR" && "$BUN_BIN" scripts/plan-publish.mjs --all 2>&1)" && publish_status=0 || publish_status=$?
+  tally="$(printf '%s\n' "$publish_output" | grep -E 'tally:' | tail -n 1 | sed 's/^ *//' || true)"
+  publish_summary="publish exit=$publish_status ${tally:-(publisher printed no tally line)}"
+fi
+
 # Run the check from the repository root. `--all` because we want the whole
 # vault, not one plan. Capturing combined output lets us record the publisher's
 # own summary line, which is the one line worth keeping in the log.
@@ -94,10 +123,20 @@ if [ "$status" -eq 0 ]; then
 else
   verdict="DRIFT"
 fi
+# A failed publish fails the run even when the check passes, so a publisher
+# error is never hidden behind a clean verdict.
+if [ "$publish_status" -ne 0 ] && [ "$status" -eq 0 ]; then
+  status="$publish_status"
+  verdict="PUBLISH-FAILED"
+fi
 
 # One record, appended then trimmed. Written with >> deliberately: the log is
 # an append-only audit trail, and clobbering it would destroy history.
 {
+  printf '%s %s\n' "$stamp" "$publish_summary"
+  if [ "$publish_status" -ne 0 ]; then
+    printf '%s\n' "$publish_output" | grep -E '❌|⚠️|Error|error' | head -n "$MAX_DETAIL" || true
+  fi
   printf '%s exit=%s %s %s\n' "$stamp" "$status" "$verdict" "$summary"
   if [ "$status" -ne 0 ]; then
     printf '%s\n' "$run_output" | grep -E '❌|⚠️|Error|error' | head -n "$MAX_DETAIL" || true
@@ -117,5 +156,8 @@ fi
 
 # Echo the check's own output so the timer runs in the journal read like a
 # normal command, and re-propagate the real status as our exit status.
+if [ -n "$publish_output" ]; then
+  printf '%s\n' "$publish_output" | grep -v 'SKIPPED-IDEMPOTENT' || true
+fi
 printf '%s\n' "$run_output"
 exit "$status"

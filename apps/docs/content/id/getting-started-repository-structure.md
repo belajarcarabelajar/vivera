@@ -144,7 +144,7 @@ vivera/
 │   ├── graphify-sync.test.mjs                   # Remap, idempotency, retention, and gate tests
 │   ├── vault-index.mjs                          # Vault index scanner & worklist generator
 │   ├── vault-index-rebuild.mjs                  # Rebuild merged knowledge graph from structural + semantic chunks
-│   └── plan-mirror-check.sh                     # Local drift watchdog (systemd --user timer, check only)
+│   └── plan-mirror-check.sh                     # Local drift watchdog (systemd --user timer, publish then check)
 ├── snippets.manifest.json                      # Maps trigger prompts to Snipset database slots
 ├── plans.publish.json                          # Vault path, destination template, and project roots for the plan mirror (local config, gitignored; plans.publish.example.json is the committed template)
 ├── plan.issues.json                            # Project -> owner/repo for the plan-issue mirror (local config, gitignored; plan.issues.example.json is the committed template)

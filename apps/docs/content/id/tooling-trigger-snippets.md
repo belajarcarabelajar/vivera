@@ -5,7 +5,7 @@ category: tooling
 slug: trigger-snippets
 order: 2
 source: docs/guide/tooling-trigger-snippets-1.md
-source_hash: "8a5edb21b688"
+source_hash: "078c60f97724"
 ---
 
 <a id="trigger-snippets"></a>

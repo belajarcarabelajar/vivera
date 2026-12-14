@@ -82,13 +82,17 @@ The runbook section with the measurement details is §3.4.1 of
 
 ## The drift watchdog
 
-`scripts/plan-mirror-check.sh` wraps `mirror:check` for unattended daily runs. It only ever
-passes `--check`, so there is deliberately no publish path in that file.
+`scripts/plan-mirror-check.sh` runs daily without supervision. Since 2026-12-14 (owner decision) it
+first runs `mirror:publish --all`, which rewrites only the mirrors whose source changed and never
+writes a plan file, and then `mirror:check`. Drift kept coming back while the script only checked
+(189 of 1349 mirrors on 2026-12-14): plan files change on the local main checkouts after their last
+publish, and a `git pull` alone drifts a mirror. `PLAN_MIRROR_CHECK_ONLY=1` restores the check-only run.
 
 | Concern | How it is handled |
 |---|---|
 | Scheduling | A `systemd --user` timer, not a GitHub Actions workflow. A workflow on a runner can see neither the vault nor the sibling repositories, so it would either fail forever on a missing path or pass vacuously by enumerating zero plans. |
 | Vacuous pass | Reported as a distinct verdict rather than hidden. A gate that passes because it found nothing is worse than no gate, because it manufactures confidence. |
+| Publish step | Writes only vault mirrors whose `source_hash` differs; the log keeps its tally line and the journal its non-skipped lines. A failed publish fails the run even when the check passes. It also publishes plans that are not finished yet. |
 | Exit status | Propagated on purpose, so a failed run shows up in `systemctl --user --failed`. Swallowing it would make the script a log-dumper instead of a watchdog. |
 | Missing runtime | `exit 127` when `bun` is absent from both `PATH` and `$HOME/.bun/bin/bun`, because systemd starts services with a minimal environment. |
 | Log | `~/.local/state/plan-mirror/mirror-check.log`, append-only, capped at 500 records and 20 detail lines per run. The trim goes through a temp file, so an interrupted run cannot leave a truncated log. |

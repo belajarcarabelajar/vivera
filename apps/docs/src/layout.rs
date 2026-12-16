@@ -238,12 +238,12 @@ mod tests {
     }
 
     #[test]
-    fn header_links_the_parent_brand_once_beside_the_site_brand() {
+    fn header_links_the_parent_brand_and_puts_the_theme_button_right_after_it() {
         for (lang, home) in [(Lang::En, ""), (Lang::Id, "id/")] {
             let html = page(lang);
             let brand = format!("<a class=\"brand\" href=\"https://vivera.belajarcarabelajar.com/{home}\">Vivera</a>");
             let parent = "<a class=\"brand-parent\" href=\"https://belajarcarabelajar.com/\">by belajarcarabelajar</a>";
-            assert!(html.contains(&format!("{brand}{parent}")), "{html}");
+            assert!(html.contains(&format!("{brand}{parent}<button class=\"theme-toggle\"")), "{html}");
             assert_eq!(html.matches("brand-parent").count(), 1, "{html}");
         }
     }

@@ -43,6 +43,7 @@ test('deploy --local with the ack runs the VPS step order on this host without s
     'bun scripts/docs-gen.mjs --write',
     'cargo run --release --locked',
     'bunx pagefind@1.5.2 --site dist --output-path dist/docs/pagefind',
+    'bun scripts/docs-sitemap.mjs apps/docs/dist',
     'bun scripts/docs-site-check.mjs apps/docs/dist',
     'stamp present',
     'bunx wrangler@4.151.1 deploy --dry-run',

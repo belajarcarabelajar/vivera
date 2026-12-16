@@ -69,6 +69,10 @@ describe('palette', () => {
   });
 });
 
+test('the mascot on the docs intro and the README stays under 300 KB', () => {
+  expect(fs.statSync(path.join(ROOT, 'docs/images/vivera.jpg')).size).toBeLessThan(300 * 1024);
+});
+
 describe('heading font', () => {
   test('only the brand and the article headings use it', () => {
     const users = [...css.matchAll(/([^{}]+)\{[^{}]*font-family:\s*var\(--font-heading\)/g)].map((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim());

@@ -72,6 +72,7 @@ test('deploy --dry-run streams HEAD, runs the build steps in order, and only dry
     'cp -R static/generated/. dist/docs/generated/',
     'cp -R static/fonts/. dist/docs/fonts/',
     'bunx pagefind@1.5.2 --site dist --output-path dist/docs/pagefind',
+    'bun scripts/docs-sitemap.mjs apps/docs/dist',
     'bun scripts/docs-site-check.mjs apps/docs/dist',
     'bunx wrangler@4.151.1 deploy --dry-run',
     `rm -rf -- ${dir}`,

@@ -133,6 +133,43 @@ describe('dark diagram source in docs.js', () => {
     expect(win.viveraDocs.heroSrc(picture, img)).toBe('https://example.com/dark.svg');
   });
 
+  test('a theme change makes the stepper fetch the diagram of the new theme', () => {
+    const node = () => Object.assign(element(), {
+      classList: { add() {}, remove() {} },
+      appendChild: (c) => c,
+      querySelectorAll: () => [],
+    });
+    const dark = 'https://example.com/docs/generated/lifecycle-dark.svg';
+    const light = 'https://example.com/docs/generated/lifecycle.svg';
+    const source = element({ media: 'all', 'data-theme-source': 'dark', srcset: dark });
+    const picture = { querySelectorAll: () => [source] };
+    const img = { currentSrc: dark, src: light, closest: () => picture };
+    const article = { querySelectorAll: (sel) => (sel === 'img' ? [img] : []) };
+    const list = Object.assign(node(), {
+      attrs: { 'data-stepper': 'lifecycle' },
+      closest: () => article,
+      querySelectorAll: (sel) => (sel === 'li[data-nodes]' ? [element({ 'data-nodes': 'Start' })] : []),
+    });
+    const html = element();
+    const doc = Object.assign(element(), {
+      readyState: 'complete',
+      baseURI: 'https://example.com/docs/',
+      documentElement: html,
+      createElement: node,
+      querySelectorAll: (sel) => ({ 'source[data-theme-source="dark"]': [source], 'article.doc ol[data-stepper]': [list] })[sel] || [],
+      querySelector: () => null,
+      getElementById: () => null,
+    });
+    const fetched = [];
+    const fetchStub = (url) => { fetched.push(url); return new Promise(() => {}); };
+    const win = { matchMedia: (query) => ({ matches: query === 'all' }) };
+    new Function('window', 'document', 'fetch', read('apps/docs/assets/docs.js'))(win, doc, fetchStub);
+    expect(fetched).toEqual([dark]);
+    html.setAttribute('data-tema', 'terang');
+    doc.fire('vivera-theme');
+    expect(fetched).toEqual([dark, light]);
+  });
+
   test('the sources are switched before the stepper reads them again', () => {
     const js = read('apps/docs/assets/docs.js');
     const init = js.slice(js.indexOf('function init()'));

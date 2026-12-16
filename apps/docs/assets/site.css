@@ -139,7 +139,16 @@ pre {
   font-family: var(--font-heading);
   font-weight: 700;
   font-size: 1.125rem;
+}
+
+.site-header .brand-parent {
   margin-inline-end: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.site-header .brand-parent:hover {
+  color: var(--fg);
 }
 
 .site-nav {
@@ -163,11 +172,26 @@ pre {
   cursor: pointer;
 }
 
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.theme-toggle:hover,
 .search-toggle:hover,
 .sidebar-toggle:hover {
   background: var(--surface);
 }
 
+.theme-toggle:active,
 .search-toggle:active,
 .sidebar-toggle:active,
 .sidebar-toggle[aria-expanded="true"],

@@ -68,6 +68,13 @@ https://registry.npmjs.org/pagefind/1.5.2 (`"license": "MIT"`).
 - Copyright 2020 The Space Grotesk Project Authors
 - License: SIL Open Font License 1.1
 
+## Lucide
+
+- Location in this repo: the sun icon of the theme button, inlined in `apps/docs/src/layout.rs`.
+- Upstream: https://github.com/lucide-icons/lucide
+- Copyright (c) Lucide Icons and Contributors
+- License: ISC
+
 ## Harvest Sprites artwork
 
 - Location in this repo: `docs/images/harvest-sprites-crew.png` and `docs/images/sprites/`.

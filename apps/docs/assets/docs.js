@@ -244,7 +244,7 @@
   }
 
   // The source the browser would pick right now: the first <source> whose
-  // media matches, else the img. currentSrc can lag a colour scheme change.
+  // media matches, else the img. currentSrc can lag a theme change.
   function heroSrc(picture, img) {
     var sources = picture ? picture.querySelectorAll('source[srcset]') : [];
     for (var i = 0; i < sources.length; i++) {
@@ -452,14 +452,21 @@
       event.preventDefault();
     });
 
-    if (picture) {
-      picture.querySelectorAll('source[media]').forEach(function (source) {
-        var query = window.matchMedia(source.getAttribute('media'));
-        if (query.addEventListener) query.addEventListener('change', load);
-        else if (query.addListener) query.addListener(load);
-      });
-    }
+    document.addEventListener('vivera-theme', load);
     load();
+  }
+
+  // layout.rs marks the dark source of a picture. It applies in the dark theme
+  // the page shows, whatever the device prefers.
+  function setupThemeSources() {
+    var sources = document.querySelectorAll('source[data-theme-source="dark"]');
+    if (sources.length === 0) return;
+    function apply() {
+      var light = document.documentElement.getAttribute('data-tema') === 'terang';
+      sources.forEach(function (source) { source.setAttribute('media', light ? 'not all' : 'all'); });
+    }
+    apply();
+    document.addEventListener('vivera-theme', apply);
   }
 
   function setupSteppers() {
@@ -476,6 +483,7 @@
   function init() {
     wrapTables();
     setupCopyButtons();
+    setupThemeSources();
     setupSteppers();
     setupKeys(setupSidebar(), setupSearch());
   }

@@ -2,6 +2,12 @@ use maud::{DOCTYPE, Markup, PreEscaped, html};
 
 use crate::content::Lang;
 
+/// Runs before the stylesheet, so a saved light theme applies before first paint.
+const THEME_JS: &str = include_str!("../assets/theme.js");
+
+/// Lucide "sun" icon, ISC license: https://lucide.dev/license
+const SUN_ICON: &str = r#"<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>"#;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssetUrls {
     pub stylesheet: String,
@@ -44,6 +50,8 @@ pub struct Ui {
     pub brand_href: &'static str,
     pub one_on_one_href: &'static str,
     pub switch_label: &'static str,
+    pub to_light: &'static str,
+    pub to_dark: &'static str,
     pub search: &'static str,
     pub menu: &'static str,
     pub site_nav_label: &'static str,
@@ -61,6 +69,8 @@ pub fn ui(lang: Lang) -> Ui {
             brand_href: "https://vivera.belajarcarabelajar.com/",
             one_on_one_href: "/1-on-1/",
             switch_label: "Bahasa Indonesia",
+            to_light: "Switch to the light theme",
+            to_dark: "Switch to the dark theme",
             search: "Search",
             menu: "Menu",
             site_nav_label: "Site",
@@ -75,6 +85,8 @@ pub fn ui(lang: Lang) -> Ui {
             brand_href: "https://vivera.belajarcarabelajar.com/id/",
             one_on_one_href: "/id/1-on-1/",
             switch_label: "English",
+            to_light: "Ganti ke tema terang",
+            to_dark: "Ganti ke tema gelap",
             search: "Cari",
             menu: "Menu",
             site_nav_label: "Situs",
@@ -115,17 +127,20 @@ pub fn render(view: &PageView) -> Markup {
                 @for (hreflang, href) in &view.alternates {
                     link rel="alternate" hreflang=(hreflang) href=(href);
                 }
+                script data-cfasync="false" { (PreEscaped(THEME_JS)) }
                 link rel="stylesheet" href=(view.assets.stylesheet);
                 script src=(view.assets.script) defer {}
             }
             body {
                 header class="site-header" {
                     a class="brand" href=(ui.brand_href) { "Vivera" }
+                    a class="brand-parent" href="https://belajarcarabelajar.com/" { "by belajarcarabelajar" }
                     nav class="site-nav" aria-label=(ui.site_nav_label) {
                         a href=(ui.one_on_one_href) { "1-on-1" }
                         a href="https://github.com/belajarcarabelajar/vivera" { "GitHub" }
                     }
                     a class="lang-switch" href=(view.twin_path) hreflang=(other) lang=(other) { (ui.switch_label) }
+                    button class="theme-toggle" type="button" hidden data-to-light=(ui.to_light) data-to-dark=(ui.to_dark) { (PreEscaped(SUN_ICON)) }
                     button class="search-toggle" type="button" aria-controls="search" aria-expanded="false" { (ui.search) }
                     button class="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false" { (ui.menu) }
                 }
@@ -172,7 +187,13 @@ pub fn render(view: &PageView) -> Markup {
 }
 
 /// The introduction body has no level-one heading, so the title stands in for it.
+/// A picture picks its dark file by the device theme in the source pages, because
+/// GitHub reads them too; here the page has its own theme, so docs.js switches it.
 pub fn doc_article(title: &str, body_html: &str) -> Markup {
+    let body_html = body_html.replace(
+        "media=\"(prefers-color-scheme: dark)\"",
+        "media=\"all\" data-theme-source=\"dark\"",
+    );
     html! {
         @if !body_html.contains("<h1") {
             h1 { (title) }

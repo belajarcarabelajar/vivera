@@ -43,6 +43,7 @@ test('deploy --local with the ack runs the VPS step order on this host without s
     'bun scripts/docs-gen.mjs --write',
     'cargo run --release --locked',
     'bunx pagefind@1.5.2 --site dist --output-path dist/docs/pagefind',
+    'bun scripts/docs-sitemap.mjs apps/docs/dist',
     'bun scripts/docs-site-check.mjs apps/docs/dist',
     'stamp present',
     'bunx wrangler@4.151.1 deploy --dry-run',
@@ -91,7 +92,7 @@ test('deploy --local hands the token to the wrangler commands only, never to bun
   for (const c of wrangler) expect(envOf(c)).toEqual({ cf: 'fake-docs-token', vd: 'UNSET', acct: 'fake-account' });
 
   const others = calls().filter((c) => ['bun', 'bunx', 'cargo'].includes(c.tool) && !isWrangler(c));
-  expect(others.map((c) => c.tool).sort()).toEqual(['bun', 'bun', 'bun', 'bun', 'bun', 'bunx', 'cargo']);
+  expect(others.map((c) => c.tool).sort()).toEqual(['bun', 'bun', 'bun', 'bun', 'bun', 'bun', 'bunx', 'cargo']);
   for (const c of others) {
     expect({ step: argsOf(c), cf: envOf(c).cf, vd: envOf(c).vd }).toEqual({ step: argsOf(c), cf: 'UNSET', vd: 'UNSET' });
   }
@@ -132,6 +133,7 @@ test('build --local with VIVERA_DOCS_OUT copies the built dist with docs/version
   expect(calls().length).toBeGreaterThan(0);
   expect(JSON.parse(fs.readFileSync(path.join(out, 'docs', 'version.json'), 'utf8')).commit).toBe(HEAD_SHA);
   expect(fs.existsSync(path.join(out, 'docs', 'generated', 'diagram.svg'))).toBe(true);
+  expect(fs.existsSync(path.join(out, 'docs', 'fonts', 'font.woff2'))).toBe(true);
 });
 
 test('build --local refuses a non-empty VIVERA_DOCS_OUT before any step', () => {

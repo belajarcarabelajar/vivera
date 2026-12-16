@@ -235,6 +235,8 @@ export function runLocal(args, env = {}, script = SCRIPT) {
   const src = path.join(tmp, 'src');
   fs.mkdirSync(path.join(src, 'apps', 'docs', 'static', 'generated'), { recursive: true });
   fs.writeFileSync(path.join(src, 'apps', 'docs', 'static', 'generated', 'diagram.svg'), '<svg></svg>\n');
+  fs.mkdirSync(path.join(src, 'apps', 'docs', 'static', 'fonts'), { recursive: true });
+  fs.writeFileSync(path.join(src, 'apps', 'docs', 'static', 'fonts', 'font.woff2'), 'wOF2');
   for (const dir of [path.join(home, '.cargo', 'bin'), path.join(home, '.bun', 'bin'), bin]) {
     fs.mkdirSync(dir, { recursive: true });
     for (const [name, body] of Object.entries(LOCAL_STUBS)) {

@@ -1,0 +1,21 @@
+# False positives reviewed on 2026-12-16. Format: <commit>:<file>:<rule>:<line>.
+# Entries are pinned to a commit, so the same line in a later commit is still reported.
+
+# Made-up Anthropic key in a redaction test.
+8415dbf523276cba6f28993f42228ebfbecfed98:scripts/audit-scripts-fixes.test.mjs:generic-api-key:169
+
+# An all-caps region name in a comment, read as an AWS key.
+8415dbf523276cba6f28993f42228ebfbecfed98:scripts/lib/secret-patterns.mjs:aws-access-token:34
+
+# The constant name T5_GREP_FAMILY_ROWS, not a value.
+8415dbf523276cba6f28993f42228ebfbecfed98:scripts/secret-patterns.test.mjs:generic-api-key:146
+
+# Synthetic private key and SECRET= sample in redaction tests.
+8415dbf523276cba6f28993f42228ebfbecfed98:scripts/lib/redact.test.mjs:generic-api-key:139
+8415dbf523276cba6f28993f42228ebfbecfed98:scripts/lib/redact.test.mjs:private-key:48
+
+# Synthetic private key in the redaction self-test.
+8415dbf523276cba6f28993f42228ebfbecfed98:scripts/lib/redaction-selftest.test.mjs:private-key:55
+
+# The constant name T5_GREP_FAMILY_ROWS, not a value.
+8415dbf523276cba6f28993f42228ebfbecfed98:scripts/ultra-plan-runner.test.mjs:generic-api-key:793

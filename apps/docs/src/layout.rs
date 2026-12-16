@@ -263,6 +263,13 @@ mod tests {
     }
 
     #[test]
+    fn search_and_menu_buttons_wrap_together() {
+        let html = page(Lang::En);
+        assert!(html.contains("<div class=\"header-actions\"><button class=\"search-toggle\""), "{html}");
+        assert!(html.contains(">Menu</button></div></header>"), "{html}");
+    }
+
+    #[test]
     fn theme_script_runs_before_the_stylesheet() {
         let html = page(Lang::En);
         let script = html.find("<script data-cfasync=\"false\">").expect("inline theme script");

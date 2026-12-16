@@ -481,7 +481,7 @@ mod tests {
                 "<nav class=\"site-nav\" aria-label=\"Site\"><a href=\"/1-on-1/\">1-on-1</a><a href=\"https://github.com/belajarcarabelajar/vivera\">GitHub</a></nav>",
                 "<a class=\"lang-switch\" href=\"/id/docs/tooling/zeta/\" hreflang=\"id\" lang=\"id\">Bahasa Indonesia</a>",
                 "<button class=\"search-toggle\" type=\"button\" aria-controls=\"search\" aria-expanded=\"false\">Search</button>",
-                "<button class=\"sidebar-toggle\" type=\"button\" aria-controls=\"sidebar\" aria-expanded=\"false\">Menu</button></header>",
+                "aria-controls=\"sidebar\" aria-expanded=\"false\">Menu</button></div></header>",
                 "<div id=\"search\" class=\"search-panel\" hidden></div>",
                 "<div class=\"layout\"><nav id=\"sidebar\" class=\"sidebar\" aria-label=\"Documentation\"><h2 class=\"sidebar-category\">Getting started</h2><ul><li><a href=\"/docs/\">Introduction</a></li>",
                 "<h2 class=\"sidebar-category\">Tooling</h2><ul><li><a href=\"/docs/tooling/zeta/\" aria-current=\"page\">Zeta</a></li>",

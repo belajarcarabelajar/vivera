@@ -141,8 +141,10 @@ pub fn render(view: &PageView) -> Markup {
                         a href="https://github.com/belajarcarabelajar/vivera" { "GitHub" }
                     }
                     a class="lang-switch" href=(view.twin_path) hreflang=(other) lang=(other) { (ui.switch_label) }
-                    button class="search-toggle" type="button" aria-controls="search" aria-expanded="false" { (ui.search) }
-                    button class="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false" { (ui.menu) }
+                    div class="header-actions" {
+                        button class="search-toggle" type="button" aria-controls="search" aria-expanded="false" { (ui.search) }
+                        button class="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false" { (ui.menu) }
+                    }
                 }
                 div id="search" class="search-panel" hidden {}
                 div class="layout" {

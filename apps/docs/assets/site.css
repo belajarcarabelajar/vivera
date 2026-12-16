@@ -1,19 +1,32 @@
 /* Vivera docs site stylesheet. Plain CSS, no build step. */
 
+/* Space Grotesk, SIL Open Font License 1.1: static/fonts/OFL-space-grotesk.txt. */
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/docs/fonts/space-grotesk-v1.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The belajarcarabelajar palette, pinned by scripts/docs-brand.test.mjs. Dark is
+   the default; assets/theme.js sets data-tema="terang" for the light theme. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
   --font-text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif;
+  --font-heading: "Space Grotesk", var(--font-text);
   --font-code: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
-  --bg: #ffffff;
-  --fg: #1c1e21;
-  --muted: #545b64;
-  --surface: #f3f4f6;
-  --current: #e4e8ee;
-  --border: #d5d9de;
-  --link: #0a58b8;
-  --focus: #0a58b8;
+  --bg: #060607;
+  --fg: #d6d6da;
+  --heading: #ffffff;
+  --muted: #a3a3a3;
+  --surface: #111113;
+  --current: #2a2a2e;
+  --border: #2a2a2e;
+  --link: #fec700;
+  --focus: #fec700;
 
   --page-max: 92rem;
   --gutter: 1rem;
@@ -21,17 +34,18 @@
   --tap: 44px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15171a;
-    --fg: #e4e6e9;
-    --muted: #a3a9b1;
-    --surface: #1f2226;
-    --current: #2c3138;
-    --border: #383d44;
-    --link: #8ab8ff;
-    --focus: #8ab8ff;
-  }
+html[data-tema="terang"] {
+  color-scheme: light;
+
+  --bg: #f6f6f3;
+  --fg: #1d1d21;
+  --heading: #000000;
+  --muted: #55555e;
+  --surface: #ffffff;
+  --current: #eeeee8;
+  --border: #d6d6dc;
+  --link: #8a5800;
+  --focus: #8a5800;
 }
 
 *,
@@ -121,6 +135,8 @@ pre {
 }
 
 .site-header .brand {
+  color: var(--heading);
+  font-family: var(--font-heading);
   font-weight: 700;
   font-size: 1.125rem;
   margin-inline-end: auto;
@@ -298,6 +314,8 @@ pre {
 .doc h4,
 .doc h5,
 .doc h6 {
+  color: var(--heading);
+  font-family: var(--font-heading);
   line-height: 1.25;
   font-weight: 650;
   margin: 2em 0 0.6em;

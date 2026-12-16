@@ -132,6 +132,7 @@ test('build --local with VIVERA_DOCS_OUT copies the built dist with docs/version
   expect(calls().length).toBeGreaterThan(0);
   expect(JSON.parse(fs.readFileSync(path.join(out, 'docs', 'version.json'), 'utf8')).commit).toBe(HEAD_SHA);
   expect(fs.existsSync(path.join(out, 'docs', 'generated', 'diagram.svg'))).toBe(true);
+  expect(fs.existsSync(path.join(out, 'docs', 'fonts', 'font.woff2'))).toBe(true);
 });
 
 test('build --local refuses a non-empty VIVERA_DOCS_OUT before any step', () => {

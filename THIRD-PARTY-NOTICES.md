@@ -60,6 +60,14 @@ https://raw.githubusercontent.com/CloudCannon/pagefind/main/LICENSE, which reads
 "Copyright 2022 Pagefind" under the MIT License, and from the npm registry entry
 https://registry.npmjs.org/pagefind/1.5.2 (`"license": "MIT"`).
 
+## Space Grotesk
+
+- Location in this repo: `apps/docs/static/fonts/space-grotesk-v1.woff2`, with its license text beside it
+  in `OFL-space-grotesk.txt`. The docs site serves both under `/docs/fonts/` and uses the font for headings.
+- Upstream: https://github.com/floriankarsten/space-grotesk
+- Copyright 2020 The Space Grotesk Project Authors
+- License: SIL Open Font License 1.1
+
 ## Harvest Sprites artwork
 
 - Location in this repo: `docs/images/harvest-sprites-crew.png` and `docs/images/sprites/`.

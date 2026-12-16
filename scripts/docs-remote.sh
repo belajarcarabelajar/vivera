@@ -255,7 +255,7 @@ run_build() {
 
   echo "build: maudit"
   remote "cd $WORK_DIR/apps/docs && export CARGO_TARGET_DIR=$TARGET_DIR && if command -v maudit >/dev/null 2>&1; then maudit build; else cargo run --release --locked; fi"
-  remote "cd $WORK_DIR/apps/docs && mkdir -p dist/docs/generated && cp -R static/generated/. dist/docs/generated/"
+  remote "cd $WORK_DIR/apps/docs && mkdir -p dist/docs/generated dist/docs/fonts && cp -R static/generated/. dist/docs/generated/ && cp -R static/fonts/. dist/docs/fonts/"
 
   echo "build: search index and site check"
   remote "cd $WORK_DIR/apps/docs && bunx pagefind@1.5.2 --site dist --output-path dist/docs/pagefind"

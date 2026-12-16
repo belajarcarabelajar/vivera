@@ -135,12 +135,12 @@ pub fn render(view: &PageView) -> Markup {
                 header class="site-header" {
                     a class="brand" href=(ui.brand_href) { "Vivera" }
                     a class="brand-parent" href="https://belajarcarabelajar.com/" { "by belajarcarabelajar" }
+                    button class="theme-toggle" type="button" hidden data-to-light=(ui.to_light) data-to-dark=(ui.to_dark) { (PreEscaped(SUN_ICON)) }
                     nav class="site-nav" aria-label=(ui.site_nav_label) {
                         a href=(ui.one_on_one_href) { "1-on-1" }
                         a href="https://github.com/belajarcarabelajar/vivera" { "GitHub" }
                     }
                     a class="lang-switch" href=(view.twin_path) hreflang=(other) lang=(other) { (ui.switch_label) }
-                    button class="theme-toggle" type="button" hidden data-to-light=(ui.to_light) data-to-dark=(ui.to_dark) { (PreEscaped(SUN_ICON)) }
                     button class="search-toggle" type="button" aria-controls="search" aria-expanded="false" { (ui.search) }
                     button class="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false" { (ui.menu) }
                 }

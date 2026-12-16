@@ -92,7 +92,7 @@ test('deploy --local hands the token to the wrangler commands only, never to bun
   for (const c of wrangler) expect(envOf(c)).toEqual({ cf: 'fake-docs-token', vd: 'UNSET', acct: 'fake-account' });
 
   const others = calls().filter((c) => ['bun', 'bunx', 'cargo'].includes(c.tool) && !isWrangler(c));
-  expect(others.map((c) => c.tool).sort()).toEqual(['bun', 'bun', 'bun', 'bun', 'bun', 'bunx', 'cargo']);
+  expect(others.map((c) => c.tool).sort()).toEqual(['bun', 'bun', 'bun', 'bun', 'bun', 'bun', 'bunx', 'cargo']);
   for (const c of others) {
     expect({ step: argsOf(c), cf: envOf(c).cf, vd: envOf(c).vd }).toEqual({ step: argsOf(c), cf: 'UNSET', vd: 'UNSET' });
   }

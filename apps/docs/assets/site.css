@@ -151,17 +151,10 @@ pre {
   color: var(--fg);
 }
 
-/* On a phone the theme button shares the first row with the brand, and tighter
-   links keep the menu button off a row of its own. */
+/* Tighter links on a phone keep the menu button off a row of its own. */
 @media (max-width: 40rem) {
   .site-header a {
     padding: 0 0.25rem;
-  }
-
-  .site-header .brand,
-  .site-header .brand-parent,
-  .theme-toggle {
-    order: -1;
   }
 }
 

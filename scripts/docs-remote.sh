@@ -259,6 +259,7 @@ run_build() {
 
   echo "build: search index and site check"
   remote "cd $WORK_DIR/apps/docs && bunx pagefind@1.5.2 --site dist --output-path dist/docs/pagefind"
+  remote "cd $WORK_DIR && bun scripts/docs-sitemap.mjs apps/docs/dist"
   write_version_stamp
   remote "cd $WORK_DIR && bun scripts/docs-site-check.mjs apps/docs/dist"
   if [ -n "$OUT_DIR" ]; then

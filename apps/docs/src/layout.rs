@@ -196,4 +196,65 @@ mod tests {
             "<h1 id=\"zeta\">Zeta</h1><p>x</p>"
         );
     }
+    fn page(lang: Lang) -> String {
+        render(&PageView {
+            lang,
+            title: "Zeta",
+            description: "About Zeta.",
+            canonical: None,
+            noindex: false,
+            alternates: vec![],
+            twin_path: "/twin/".into(),
+            sidebar: vec![],
+            current_path: None,
+            article: html! { "x" },
+            pagefind: false,
+            prev: None,
+            next: None,
+            assets: &AssetUrls { stylesheet: "/site.css".into(), script: "/docs.js".into() },
+        })
+        .into_string()
+    }
+
+    #[test]
+    fn header_links_the_parent_brand_once_beside_the_site_brand() {
+        for (lang, home) in [(Lang::En, ""), (Lang::Id, "id/")] {
+            let html = page(lang);
+            let brand = format!("<a class=\"brand\" href=\"https://vivera.belajarcarabelajar.com/{home}\">Vivera</a>");
+            let parent = "<a class=\"brand-parent\" href=\"https://belajarcarabelajar.com/\">by belajarcarabelajar</a>";
+            assert!(html.contains(&format!("{brand}{parent}")), "{html}");
+            assert_eq!(html.matches("brand-parent").count(), 1, "{html}");
+        }
+    }
+
+    #[test]
+    fn theme_button_is_hidden_until_scripting_runs_and_labelled_per_language() {
+        for (lang, light, dark) in [
+            (Lang::En, "Switch to the light theme", "Switch to the dark theme"),
+            (Lang::Id, "Ganti ke tema terang", "Ganti ke tema gelap"),
+        ] {
+            let html = page(lang);
+            let button = format!(
+                "<button class=\"theme-toggle\" type=\"button\" hidden data-to-light=\"{light}\" data-to-dark=\"{dark}\"><svg"
+            );
+            assert!(html.contains(&button), "{html}");
+        }
+    }
+
+    #[test]
+    fn theme_script_runs_before_the_stylesheet() {
+        let html = page(Lang::En);
+        let script = html.find("<script data-cfasync=\"false\">").expect("inline theme script");
+        assert!(script < html.find("rel=\"stylesheet\"").unwrap(), "{html}");
+        assert!(html[script..].contains("localStorage.getItem"), "{html}");
+    }
+
+    #[test]
+    fn dark_picture_source_follows_the_page_theme_instead_of_the_device() {
+        let body = "<h1>x</h1><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"d.svg\"><img src=\"l.svg\"></picture>";
+        assert_eq!(
+            doc_article("x", body).into_string(),
+            "<h1>x</h1><picture><source media=\"all\" data-theme-source=\"dark\" srcset=\"d.svg\"><img src=\"l.svg\"></picture>"
+        );
+    }
 }

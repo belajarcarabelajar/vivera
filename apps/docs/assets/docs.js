@@ -244,7 +244,8 @@
   }
 
   // The source the browser would pick right now: the first <source> whose
-  // media matches, else the img. currentSrc can lag a theme change.
+  // media matches, else the img. Not currentSrc: right after a theme change it
+  // still names the file of the old theme.
   function heroSrc(picture, img) {
     var sources = picture ? picture.querySelectorAll('source[srcset]') : [];
     for (var i = 0; i < sources.length; i++) {
@@ -254,7 +255,7 @@
         return new URL(first, document.baseURI).href;
       }
     }
-    return img.currentSrc || img.src;
+    return img.src;
   }
 
   function findHero(list, name) {
@@ -476,9 +477,9 @@
     });
   }
 
-  // The one test seam: scripts/docs-stepper.test.mjs evaluates this file with
-  // a stub window and reads the helpers from here.
-  window.viveraDocs = { stepTargets: stepTargets, sanitizeSvg: sanitizeSvg };
+  // The one test seam: scripts/docs-stepper.test.mjs and docs-theme.test.mjs
+  // evaluate this file with a stub window and read the helpers from here.
+  window.viveraDocs = { stepTargets: stepTargets, sanitizeSvg: sanitizeSvg, heroSrc: heroSrc };
 
   function init() {
     wrapTables();

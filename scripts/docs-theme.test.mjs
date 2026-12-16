@@ -114,6 +114,25 @@ describe('dark diagram source in docs.js', () => {
     expect(d.source.getAttribute('media')).toBe('all');
   });
 
+  test('the stepper takes the light file while currentSrc still names the dark one', () => {
+    const source = element({ media: 'not all', srcset: '/dark.svg' });
+    const picture = { querySelectorAll: () => [source] };
+    const win = { matchMedia: (query) => ({ matches: query === 'all' }) };
+    const doc = Object.assign(element(), {
+      readyState: 'complete',
+      baseURI: 'https://example.com/docs/',
+      documentElement: element(),
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: () => null,
+    });
+    new Function('window', 'document', read('apps/docs/assets/docs.js'))(win, doc);
+    const img = { currentSrc: 'https://example.com/dark.svg', src: 'https://example.com/light.svg' };
+    expect(win.viveraDocs.heroSrc(picture, img)).toBe('https://example.com/light.svg');
+    source.setAttribute('media', 'all');
+    expect(win.viveraDocs.heroSrc(picture, img)).toBe('https://example.com/dark.svg');
+  });
+
   test('the sources are switched before the stepper reads them again', () => {
     const js = read('apps/docs/assets/docs.js');
     const init = js.slice(js.indexOf('function init()'));

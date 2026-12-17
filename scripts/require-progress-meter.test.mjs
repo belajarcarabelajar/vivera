@@ -3,72 +3,17 @@
 // The Stop hook that sends a turn-end message back when a plan checklist exists and the
 // message does not open with the progress meter. Unit cases go through check() with a real
 // transcript and plan on disk; the spawn cases feed the hook JSON on stdin the way Claude Code does.
-import { afterAll, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { checkMeter as check, countSteps, meterReason } from "../.claude/hooks/require-progress-meter.mjs";
 import { parse } from "yaml";
+import { BAR, input, PLAN, scratch, session, touch } from "./lib/meter-fixture.mjs";
 import { planStatus } from "./plan-status.mjs";
 
 const ROOT = path.join(import.meta.dir, "..");
 const HOOK = path.join(ROOT, ".claude", "hooks", "require-progress-meter.mjs");
 const MASTER = path.join(ROOT, "VIVERA.md");
-
-// Two of five task steps checked; a fenced example and a non-task box must not count.
-const PLAN = [
-  "---",
-  "schema: ultra-plan/v1",
-  "plan_id: 2026-11-27-demo",
-  "status: Approved",
-  "---",
-  "# Demo",
-  "- [ ] not a step: outside any Task section",
-  "```",
-  "- [ ] fenced example",
-  "```",
-  "### Task T1: Hook",
-  "- [x] Step 1 (RED)",
-  "- [x] Step 2 (GREEN)",
-  "### Task T2: Rule text",
-  "- [ ] Step 1: edit",
-  "- [ ] Step 2: validate",
-  "### Task T3: Pull request",
-  "- [ ] Step 1: open",
-  "## Approval",
-  "- [ ] Merge",
-  "",
-].join("\n");
-
-// Every scratch directory this file makes, removed when the file ends (they piled up by the hundred
-// in ~/.cache/tmp before, one per test per run).
-const made = [];
-const scratch = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "require-progress-meter-"));
-  made.push(dir);
-  return dir;
-};
-afterAll(() => {
-  for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
-});
-
-// A transcript line in Claude Code's JSONL shape: an assistant tool_use that touched a path.
-const touch = (p) => JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: p } }] } });
-
-function session({ plan = PLAN, planName = "2026-11-27-demo.md", lines } = {}) {
-  const dir = scratch();
-  const plans = path.join(dir, "docs", "code-plan", "plans");
-  fs.mkdirSync(plans, { recursive: true });
-  const planPath = path.join(plans, planName);
-  if (plan !== null) fs.writeFileSync(planPath, plan);
-  const transcript = path.join(dir, "transcript.jsonl");
-  fs.writeFileSync(transcript, (lines ?? [touch(planPath)]).join("\n") + "\n");
-  return { dir, planPath, transcript };
-}
-
-const input = (s, message, extra = {}) => ({ hook_event_name: "Stop", cwd: s.dir, transcript_path: s.transcript, last_assistant_message: message, ...extra });
-
-const BAR = "▰▰▰▰▱▱▱▱▱▱ 40% · 2/5 · Task T2: Rule text";
 
 describe("countSteps", () => {
   test("counts only boxes inside Task sections, outside code fences", () => {
@@ -334,69 +279,5 @@ describe("orchestrator frontmatter", () => {
     const s = session();
     const r = run(JSON.stringify(input(s, "Update without a meter.")), { HOME: scratch(), CLAUDE_PROJECT_DIR: scratch() });
     expect(r).toEqual({ code: 0, stdout: "", stderr: "" });
-  });
-});
-
-// Where a plan mention counts: the agent's own text and tool inputs, and the user's own messages.
-// Tool output (a `ps` line, an `ls`, a due list) and the hook's own feedback name plans the
-// session never worked from (2026-12-03: a `ps` line during a due-list run made a Complete-plan
-// session look like it worked from an open Snipset plan, and the feedback repeated the path).
-describe("plan source", () => {
-  const result = (text) => JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: text }] } });
-  const said = (text) => JSON.stringify({ type: "user", message: { role: "user", content: text } });
-
-  test("a plan named only in tool output asks for no meter", () => {
-    const s = session();
-    fs.writeFileSync(s.transcript, result(`4102337 bun plan-closeout.mjs --readiness ${s.planPath}`) + "\n");
-    expect(check(input(s, "Vivera is ready."))).toBeNull();
-  });
-
-  test("a plan named only in Stop hook feedback asks for no meter", () => {
-    const s = session();
-    fs.writeFileSync(s.transcript, said(`Stop hook feedback:\nThis session works from the plan ${s.planPath}`) + "\n");
-    expect(check(input(s, "Vivera is ready."))).toBeNull();
-  });
-
-  test("tool output naming another open plan does not take over from the plan in progress", () => {
-    const s = session();
-    const other = path.join(s.dir, "docs", "code-plan", "plans", "2026-11-11-other.md");
-    fs.writeFileSync(other, PLAN.replace("2/5", "").replace("- [x] Step 2 (GREEN)", "- [ ] Step 2 (GREEN)"));
-    fs.writeFileSync(s.transcript, [touch(s.planPath), result(`ps: bun plan-closeout.mjs --readiness ${other}`)].join("\n") + "\n");
-    expect(check(input(s, BAR))).toBeNull();
-  });
-
-  test("a plan the user names in their own message still counts", () => {
-    const s = session();
-    fs.writeFileSync(s.transcript, said(`continue ${s.planPath}`) + "\n");
-    expect(check(input(s, "Working on it."))).toContain(s.planPath);
-  });
-
-  test("transcript text that is not JSONL (the OpenCode plugin) is read whole", () => {
-    const s = session();
-    expect(meterReason({ transcript: JSON.stringify([{ text: s.planPath }]), cwd: s.dir, message: "Working on it." })).toContain(s.planPath);
-  });
-
-  test("a plan path that starts a line inside a multi-line tool input still counts", () => {
-    const s = session();
-    const run = JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Bash", input: { command: `cd x\n${s.planPath}` } }] } });
-    fs.writeFileSync(s.transcript, run + "\n");
-    expect(check(input(s, "Working on it."))).toContain(s.planPath);
-  });
-
-  test("a message the user queued mid-turn counts, a queued task notification does not", () => {
-    const s = session();
-    const queued = (prompt, commandMode) => JSON.stringify({ type: "attachment", attachment: { type: "queued_command", prompt, commandMode } });
-    fs.writeFileSync(s.transcript, queued(`<task-notification>${s.planPath}</task-notification>`, "task-notification") + "\n");
-    expect(check(input(s, "Working on it."))).toBeNull();
-    fs.writeFileSync(s.transcript, JSON.stringify({ type: "attachment", attachment: { type: "queued_command", commandMode: "prompt", isMeta: true, prompt: `<agent-message>${s.planPath}</agent-message>` } }) + "\n");
-    expect(check(input(s, "Working on it."))).toBeNull();
-    fs.writeFileSync(s.transcript, JSON.stringify({ type: "attachment", attachment: { type: "queued_command", commandMode: "prompt", reminderId: "r1", prompt: s.planPath } }) + "\n");
-    expect(check(input(s, "Working on it."))).toBeNull();
-    fs.writeFileSync(s.transcript, JSON.stringify({ type: "attachment", attachment: { type: "queued_command", commandMode: "prompt", isMeta: true, humanTurn: true, prompt: s.planPath } }) + "\n");
-    expect(check(input(s, "Working on it."))).toContain(s.planPath);
-    fs.writeFileSync(s.transcript, queued(`continue ${s.planPath}`, "prompt") + "\n");
-    expect(check(input(s, "Working on it."))).toContain(s.planPath);
-    fs.writeFileSync(s.transcript, queued([{ type: "image" }, { type: "text", text: `see ${s.planPath}` }], "prompt") + "\n");
-    expect(check(input(s, "Working on it."))).toContain(s.planPath);
   });
 });

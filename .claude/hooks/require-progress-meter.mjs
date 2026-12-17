@@ -8,11 +8,14 @@
 // (transcript scan, 2026-11-27); the rule then sat only in reference 06, which no status message loads.
 //
 // The plan is the last `docs/code-plan/plans/<name>.md` path in the transcript that exists on disk
-// (absolute, or relative to the session cwd). Only the agent's own text and tool inputs and the user's
-// own messages count: tool output and Stop hook feedback are skipped, because a `ps` line during a
-// due-list run once made a session whose plan was Complete look like it worked from an open Snipset
-// plan (2026-12-03), and the feedback then repeated that path. Text that is not JSONL (the OpenCode
-// plugin) is read whole. Its steps are counted the way plan-status.mjs counts
+// (absolute, or relative to the session cwd), counting only a plan the session works from: one it
+// wrote (an edit tool, plan-mark-done, ultra-plan-runner, `sed -i`, a redirect: planWrites) or one the
+// user named in their own message. Reading a plan is not working from it: an issue audit that read two
+// dozen plans was asked for the 0/61 bar of one of them once its own two plans closed (2026-12-18).
+// Tool output and Stop hook feedback are skipped too, because a `ps` line during a due-list run once
+// made a session whose plan was Complete look like it worked from an open Snipset plan (2026-12-03),
+// and the feedback then repeated that path. Text that is not JSONL (the OpenCode plugin, which filters
+// with the same planWrites) is read whole. Its steps are counted the way plan-status.mjs counts
 // them: boxes inside `### Task` sections, outside code fences. The message passes when its first
 // non-empty line is a debt-sweep star line or a bar whose N/M, percent and filled segments match the
 // file. A block is {"decision":"block"} on stdout, so Claude rewrites the message once; a rewrite is
@@ -28,9 +31,10 @@
 //
 // Does not catch: a plan path the transcript only spells through a variable (`${dir}/docs/...`), so
 // no existing file matches; a removed plan whose repo is not the session cwd, or whose ticks are not on
-// origin/main yet (the ref is as fresh as the last fetch). Over-catches: a plain answer in a session
-// that has an open plan is asked for the meter too (one bounce at most), and a later mention of another
-// open plan takes over. `+1 item` may follow N/M or the item.
+// origin/main yet (the ref is as fresh as the last fetch); a resumed plan the user did not name by path,
+// until the session's first write to it; a write through another command (`cp`, `perl -pi`). Over-catches:
+// a plain answer in a session that has an open plan is asked for the meter too (one bounce at most), and
+// a later write to another open plan takes over. `+1 item` may follow N/M or the item.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -47,6 +51,11 @@ const BAR = /^`?([▰▱]{10})`?\s+(\d{1,3})%\s*·\s*(\d+)\/(\d+)\s*(?:\(?\+\d+ 
 const STARS = /^\`?[★☆]+(?:\`|\s|$)/;
 const CLOSED = /^\s*status:\s*(Complete|Abandoned|Superseded)\s*$/im;
 const GIT_READS = 3;
+const EDIT_TOOL = /^(?:edit|multiedit|write|notebookedit|patch|apply_patch)$/i;
+// A one-line value that is a plan path, or a patch header naming one.
+const PLAN_TARGET = /^(?:\*\*\* (?:Add|Update) File: )?(?:[~./\w-][^\n]*\/)?docs\/code-plan\/plans\/[\w.-]+\.md$/;
+// A command that writes the plan it names: the two plan scripts, an in-place edit, or a redirect into it.
+const PLAN_WRITER = /\bbun\s+(?:run\s+)?\S*(?:plan-mark-done|ultra-plan-runner)\.mjs\b|\bsed\s+(?:-\S+\s+)*(?:-\w*i|--in-place)|\b(?:sd|tee)\s|>\s*["']?(?=[^\s"'|&;]*docs\/code-plan\/plans\/)/;
 
 // Steps of the plan: boxes inside a Task section (which ends at the next level 2 or 3 heading),
 // outside code fences. `current` is the first Task section with an open box.
@@ -97,9 +106,19 @@ export function leafText(value, skip = new Set()) {
   return out.join("\n");
 }
 
-// The transcript text a plan mention may come from: assistant text and tool_use inputs, user messages
-// other than tool results and Stop hook feedback, and messages the user typed while a turn ran (queued
-// task notifications, agent relays and reminders are not the user's). Text that is not Claude Code JSONL is returned as it is.
+// The part of a tool call that writes a plan, or "": the target of an edit tool (never the text it
+// writes, which may only cite a plan), and each command of a shell script that writes the plan it names.
+export function planWrites(name, input) {
+  const text = leafText(input);
+  if (!text.includes(PLAN_DIR)) return "";
+  if (EDIT_TOOL.test(name ?? "")) return text.split("\n").filter((l) => PLAN_TARGET.test(l.trim())).join("\n");
+  return text.replace(/\\\r?\n/g, " ").split(/\r?\n|;|&&|\|\|| \| /).filter((c) => c.includes(PLAN_DIR) && PLAN_WRITER.test(c)).join("\n");
+}
+
+// The transcript text that says which plan the session works from: the plan writes of its tool calls,
+// user messages other than tool results, Stop hook feedback, injected messages and compaction summaries,
+// and messages the user typed while a turn ran (queued task notifications, agent relays and reminders
+// are not the user's). Text that is not Claude Code JSONL is returned as it is.
 export function ownText(transcript) {
   const lines = String(transcript).split(/\r?\n/);
   const first = lines.find((l) => l.trim() !== "");
@@ -129,15 +148,16 @@ export function ownText(transcript) {
       continue;
     }
     if (rec?.type !== "assistant" && rec?.type !== "user") continue;
+    if (rec.isCompactSummary || (rec.isMeta && rec.humanTurn !== true)) continue;
     const content = rec.message?.content;
     if (typeof content === "string") {
-      keep(content);
+      if (rec.type === "user") keep(content);
       continue;
     }
     if (!Array.isArray(content)) continue;
     for (const block of content) {
-      if (block?.type === "text") keep(block.text);
-      else if (block?.type === "tool_use" && rec.type === "assistant") out.push(leafText(block.input));
+      if (block?.type === "text" && rec.type === "user") keep(block.text);
+      else if (block?.type === "tool_use" && rec.type === "assistant") out.push(planWrites(block.name, block.input));
     }
   }
   return out.join("\n");

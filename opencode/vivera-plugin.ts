@@ -10,10 +10,10 @@
 // the session hook "experimental.idle" with {sessionID, background}. The plugin reads the session
 // context, and when the last assistant text claims a pass without "exit 0", it adds one synthetic
 // message with the rewrite request, which resumes the session. Only when that check has no reason, the
-// meter check runs on the session's own text (ownItemText): every string in the items, except that a
-// tool part (an object with type "tool", at any depth) gives only its input, and the meter and
-// exit-code nudges are left out, so a plan path only a command printed does not count (2026-12-03, the
-// Claude Code half). Tool part shape read from the local OpenCode 2.2.x database on 2026-12-03:
+// meter check runs on the text that says which plan the session works from (ownItemText): the user's
+// messages, and of each tool part (an object with type "tool", at any depth) only the plan it writes
+// (planWrites), so a plan the session only read or a command only printed does not count (2026-12-03 and
+// 2026-12-18, the Claude Code half). Tool part shape read from the local OpenCode 2.2.x database on 2026-12-03:
 // {type: "tool", name, state: {status, input, content, metadata}}, the output in state.content; a relative path resolves against process.cwd(), because no session
 // directory was found in the plugin API this file was written against. Each nudge carries its own
 // metadata.source (NUDGE_SOURCE, METER_SOURCE). The built-in GoalPlugin continues a
@@ -34,7 +34,7 @@
 // Revert: opencode plugin remove <the specifier you added>.
 
 import { check } from "../.claude/hooks/require-exit-code.mjs"
-import { leafText, meterReason } from "../.claude/hooks/require-progress-meter.mjs"
+import { leafText, meterReason, planWrites } from "../.claude/hooks/require-progress-meter.mjs"
 
 export const NUDGE_SOURCE = "vivera-exit-code"
 export const METER_SOURCE = "vivera-progress-meter"
@@ -66,21 +66,18 @@ export function decideNudge(input: Input): { messageID: string; reason: string }
   return answer && reason ? { messageID: answer.id, reason } : null
 }
 
-// A value with every tool part replaced by its input (state.input, or input in older shapes).
-function withoutToolOutput(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(withoutToolOutput)
-  if (!v || typeof v !== "object") return v
-  const o = v as { type?: string; input?: unknown; state?: { input?: unknown } }
-  if (o.type === "tool") return o.state?.input ?? o.input ?? null
-  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, withoutToolOutput(x)]))
+// The plan writes of every tool part inside a value, at any depth (state.input, or input in older shapes).
+function toolWrites(v: unknown): string[] {
+  if (Array.isArray(v)) return v.flatMap(toolWrites)
+  if (!v || typeof v !== "object") return []
+  const o = v as { type?: string; name?: string; tool?: string; input?: unknown; state?: { input?: unknown } }
+  if (o.type === "tool") return [planWrites(o.name ?? o.tool, o.state?.input ?? o.input ?? null)]
+  return Object.values(o).flatMap(toolWrites)
 }
 
-// The text a plan mention may come from: no nudge of ours, and only the input of each tool part.
+// The text that says which plan the session works from: the user's own messages, and the plan writes of tool parts.
 export function ownItemText(items: Item[]): string {
-  return items
-    .filter((i) => !(i.type === "synthetic" && SOURCES.includes(i.metadata?.source ?? "")))
-    .map((i) => leafText(withoutToolOutput(i)))
-    .join("\n")
+  return items.flatMap((i) => (i.type === "user" ? [leafText(i)] : toolWrites(i))).join("\n")
 }
 
 export function decideMeterNudge(input: Input & { cwd: string }): { messageID: string; reason: string } | null {

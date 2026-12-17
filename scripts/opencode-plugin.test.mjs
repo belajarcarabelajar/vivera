@@ -137,37 +137,37 @@ describe("progress meter", () => {
     writeFileSync(planPath, PLAN);
     return { dir, planPath };
   }
-  const read = (p) => ({ id: "t1", type: "tool", tool: "read", input: { filePath: p } });
+  const wrote = (p) => ({ id: "t1", type: "tool", tool: "edit", input: { filePath: p } });
 
   test("nudges an answer without the meter while the session's plan is open", () => {
     const { dir, planPath } = planDir();
-    const verdict = decideMeterNudge({ ...base, cwd: dir, items: [skill, user, read(planPath), assistant("a1", "T1 step 1 done.")] });
+    const verdict = decideMeterNudge({ ...base, cwd: dir, items: [skill, user, wrote(planPath), assistant("a1", "T1 step 1 done.")] });
     expect(verdict?.messageID).toBe("a1");
     expect(verdict?.reason).toContain(BAR);
     expect(verdict?.reason).toContain(planPath);
   });
   test("lets an answer that opens with the matching meter through", () => {
     const { dir, planPath } = planDir();
-    expect(decideMeterNudge({ ...base, cwd: dir, items: [skill, user, read(planPath), assistant("a1", `${BAR}\n\nStep 1 done.`)] })).toBeNull();
+    expect(decideMeterNudge({ ...base, cwd: dir, items: [skill, user, wrote(planPath), assistant("a1", `${BAR}\n\nStep 1 done.`)] })).toBeNull();
   });
   test("resolves a relative plan path against the given directory", () => {
     const { dir } = planDir();
-    const verdict = decideMeterNudge({ ...base, cwd: dir, items: [skill, user, read("docs/code-plan/plans/2026-11-27-demo.md"), assistant("a1", "Update.")] });
+    const verdict = decideMeterNudge({ ...base, cwd: dir, items: [skill, user, wrote("docs/code-plan/plans/2026-11-27-demo.md"), assistant("a1", "Update.")] });
     expect(verdict?.reason).toContain(BAR);
   });
   test("ignores a session where the vivera skill is not active", () => {
     const { dir, planPath } = planDir();
-    expect(decideMeterNudge({ ...base, cwd: dir, items: [user, read(planPath), assistant("a1", "Update.")] })).toBeNull();
+    expect(decideMeterNudge({ ...base, cwd: dir, items: [user, wrote(planPath), assistant("a1", "Update.")] })).toBeNull();
   });
   test("never nudges the same assistant message twice", () => {
     const { dir, planPath } = planDir();
-    expect(decideMeterNudge({ ...base, cwd: dir, nudged: new Set(["a1"]), items: [skill, user, read(planPath), assistant("a1", "Update.")] })).toBeNull();
+    expect(decideMeterNudge({ ...base, cwd: dir, nudged: new Set(["a1"]), items: [skill, user, wrote(planPath), assistant("a1", "Update.")] })).toBeNull();
   });
   test("never nudges the rewrite that answers a nudge from either source", () => {
     const { dir, planPath } = planDir();
     for (const source of [METER_SOURCE, NUDGE_SOURCE]) {
       const nudge = { id: "n1", type: "synthetic", text: "rewrite", metadata: { source } };
-      const items = [skill, user, read(planPath), assistant("a1", "Update."), nudge, assistant("a2", "Still no meter.")];
+      const items = [skill, user, wrote(planPath), assistant("a1", "Update."), nudge, assistant("a2", "Still no meter.")];
       expect(decideMeterNudge({ ...base, cwd: dir, items })).toBeNull();
     }
   });
@@ -185,6 +185,13 @@ describe("progress meter", () => {
     const part = { type: "tool", name: "bash", state: { status: "completed", input: { command: "ps" }, content: [{ type: "text", text: planPath }], metadata: { output: planPath } } };
     expect(decideMeterNudge({ ...base, cwd: dir, items: [skill, user, { id: "a0", type: "assistant", content: [part] }, assistant("a1", "Update.")] })).toBeNull();
   });
+  test("a plan the session only read, or only named in an answer, asks for no meter", () => {
+    const { dir, planPath } = planDir();
+    const readPart = { type: "tool", name: "read", state: { input: { filePath: planPath }, content: [] } };
+    const show = { id: "t5", type: "tool", tool: "bash", input: { command: `git show origin/main:docs/code-plan/plans/2026-11-27-demo.md` } };
+    const items = [skill, user, { id: "a0", type: "assistant", content: [readPart, { type: "text", text: `${planPath} is open.` }] }, show, assistant("a1", "Update.")];
+    expect(decideMeterNudge({ ...base, cwd: dir, items })).toBeNull();
+  });
   test("a tool part's input counts, whatever its field names", () => {
     const { dir, planPath } = planDir();
     const part = { type: "tool", name: "edit", state: { input: { result: planPath }, content: [] } };
@@ -194,7 +201,7 @@ describe("progress meter", () => {
   });
   test("a plan path that starts a line inside a multi-line tool input still counts", () => {
     const { dir, planPath } = planDir();
-    const run = { id: "t3", type: "tool", tool: "bash", input: { command: `cd x\n${planPath}` } };
+    const run = { id: "t3", type: "tool", tool: "bash", input: { command: `cd x\nbun scripts/plan-mark-done.mjs \\\n${planPath}` } };
     expect(decideMeterNudge({ ...base, cwd: dir, items: [skill, user, run, assistant("a1", "Update.")] })?.reason).toContain(planPath);
   });
 
@@ -213,7 +220,7 @@ describe("progress meter", () => {
   }
   test("the idle hook adds one meter nudge tagged with its own source, and none on the next idle", async () => {
     const { planPath } = planDir();
-    const { ctx, calls, fire } = wired([skill, user, read(planPath), assistant(crypto.randomUUID(), "Step 1 done.")]);
+    const { ctx, calls, fire } = wired([skill, user, wrote(planPath), assistant(crypto.randomUUID(), "Step 1 done.")]);
     await plugin.setup(ctx);
     await fire({ sessionID: "ses1", background: false });
     await fire({ sessionID: "ses1", background: false });
@@ -223,7 +230,7 @@ describe("progress meter", () => {
   });
   test("the idle hook sends only the exit-code nudge when both checks fail", async () => {
     const { planPath } = planDir();
-    const { ctx, calls, fire } = wired([skill, user, read(planPath), assistant(crypto.randomUUID(), "Done. 12 tests pass, 0 fail.")]);
+    const { ctx, calls, fire } = wired([skill, user, wrote(planPath), assistant(crypto.randomUUID(), "Done. 12 tests pass, 0 fail.")]);
     await plugin.setup(ctx);
     await fire({ sessionID: "ses1", background: false });
     expect(calls.synthetic).toHaveLength(1);

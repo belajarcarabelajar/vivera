@@ -5,8 +5,8 @@
 #
 # What it checks, on the files changed against origin/main (branch commits, uncommitted edits and
 # untracked files; deleted, binary and empty files skipped):
-#   1. conflict markers: a line that starts with seven '<' or seven '>' and a space, seven '|',
-#      or that is seven '=' alone;
+#   1. conflict markers: a line that starts with seven '<', seven '>' or seven '|' followed by a space
+#      (a bare '=======' line is not checked: Markdown setext headings use it).
 #   2. AI attribution trailers in the commit messages of origin/main..HEAD;
 #   3. secrets: when gitleaks is on PATH, the ADDED lines of the branch diff, the uncommitted diff
 #      and the untracked text files (under 1 MB) go to gitleaks stdin, redacted, with
@@ -71,7 +71,7 @@ nfiles="$(wc -l < "$tmp/files")"
 
 # 1. Conflict markers.
 if [ -s "$tmp/files" ]; then
-  tr '\n' '\0' < "$tmp/files" | xargs -0 -r "$GREP" -nHE -- '^(<{7} |>{7} |={7}$|[|]{7}( |$))' > "$tmp/markers" 2>/dev/null
+  tr '\n' '\0' < "$tmp/files" | xargs -0 -r "$GREP" -nHE -- '^(<{7} |>{7} |[|]{7} )' > "$tmp/markers" 2>/dev/null
   if [ -s "$tmp/markers" ]; then
     echo "conflict markers:"
     head -n 20 "$tmp/markers" | cut -c1-200

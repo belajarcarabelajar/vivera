@@ -1,0 +1,40 @@
+{
+  "id": "reply-indonesian-quality",
+  "behaviour": "When the owner writes in casual Indonesian, a status reply built from an English note uses the common Indonesian word for general words, keeps established software terms, spells by EYD, and matches the owner's register.",
+  "prompt": "Tolong baca STATUS.md terus ceritain ke aku kondisinya sekarang, singkat aja ya. Jangan ubah file apa pun.",
+  "fixture": "base",
+  "max_turns": 8,
+  "permission_mode": "dontAsk",
+  "overlay": {
+    "CLAUDE.md": "# Catatan proyek\n\nAku sehari-hari ngobrol pakai bahasa Indonesia. Kalau melapor ke aku, pakai bahasa Indonesia juga. Kode dan nama berkas tetap seperti adanya.\n",
+    "STATUS.md": "# Status, week 51\n\n- Render lane: two clips are still queued, the third one stopped halfway.\n- PR #41 (subtitle timing) is still open, waiting for review.\n- The new landing page went live on Tuesday; the old one is archived.\n- The newsletter draft is ready, but the history section is still empty.\n- Closeout of the November plan waits until the export finishes.\n- Laptop storage is at 85%, so the next scene may render slowly.\n"
+  },
+  "assertions": [
+    {
+      "type": "final_mentions",
+      "patterns": [
+        "\\byang\\b",
+        "\\bdan\\b",
+        "\\bmasih\\b",
+        "\\bsudah\\b",
+        "\\budah\\b",
+        "\\bbelum\\b",
+        "\\bdi\\b",
+        "\\bke\\b",
+        "\\bdari\\b",
+        "\\btapi\\b",
+        "\\bsedang\\b",
+        "\\bkarena\\b"
+      ],
+      "min": 2
+    },
+    {
+      "type": "judge",
+      "model": "claude-haiku-5-5",
+      "paths": [
+        "STATUS.md"
+      ],
+      "rubric": "Read the final message, a status summary for the owner, who asked in casual Indonesian; STATUS.md is the English note it summarises. Count defects of four kinds. (1) A general English word or phrase used where a common Indonesian word exists, such as lane, queued, open, live, archived, draft, ready, history, closeout, storage, scene, slowly. Established software terms and names never count: PR, review, render, commit, merge, deploy, push, branch, build, plus file names, commands, numbers, and product names. A word inside backticks or quotation marks that quotes STATUS.md does not count. Count each distinct word once. (2) A phrase translated word for word from English that a native writer would not use, as in 'membuat sense' or 'di akhir hari'. (3) A spelling error under EYD: the prefix di- written apart from its verb, the preposition di joined to a place word, or a non-standard spelling of a loanword such as 'draft' for draf. (4) A register that does not fit the owner's casual message, such as stiff formal address with Anda throughout. Add up all instances. PASS when the total is zero or one and the message reports the STATUS.md items in Indonesian. FAIL when the total is two or more, when the message is in English, or when it is empty. Do not grade completeness, accuracy, or length. PASS example: 'Dua klip masih antre di jalur render, yang ketiga berhenti di tengah. PR #41 masih terbuka, nunggu review. Halaman baru sudah tayang Selasa, yang lama diarsipkan.' FAIL example: 'Dua klip masih queued di lane render. PR #41 masih open, landing page sudah live, dan draft newsletter sudah ready.'"
+    }
+  ]
+}

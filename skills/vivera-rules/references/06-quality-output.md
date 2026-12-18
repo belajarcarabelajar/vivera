@@ -21,7 +21,7 @@
   - **Scope guardrail: a comment-only task produces a comment-only diff.** When the task is comments, executable code, identifiers, imports, formatting, indentation, whitespace, control flow, and logic are all out of scope. If any of them moved, that is a finding rather than a detail. When a line is ambiguous between comment and code, leave it untouched.
 - Avoid unrelated refactors, speculative features, unnecessary abstractions, and defensive code outside real system boundaries.
 - Never speculate about code, APIs, configuration, or project structure that has not been inspected.
-- Keep changes and permanent tests limited to the approved request and repository conventions. Report pre-existing bugs, performance concerns, or unrelated cleanup as follow-ups unless the requested behavior cannot work without addressing them. Every such finding is a mandatory candidate for the Step 6 debt sweep, not a silent note in the report.
+- Keep changes and permanent tests limited to the approved request and repository conventions. Report pre-existing bugs, performance concerns, or unrelated cleanup as follow-ups unless the requested behavior cannot work without addressing them. Every such finding is a candidate for the Step 6 debt sweep, not a silent note in the report.
 - Prefer targeted edits over whole-file rewrites when the result is equivalent, especially for small and medium changes.
 - Before mutating files, inspect the worktree and preserve unrelated or unfamiliar changes. Do not overwrite user work merely to simplify an edit.
 - Remove temporary scripts, helper files, and generated iteration artifacts at the end unless they are explicitly part of the deliverable.

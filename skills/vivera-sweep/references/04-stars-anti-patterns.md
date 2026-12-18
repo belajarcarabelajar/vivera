@@ -39,5 +39,5 @@ flowchart TD
     CloseGate -->|"No, Keep it open,\nor dismissed"| KeepOpen["Closeout status section:\nverdict, what remains, trigger"]
     Complete --> Graph["6.6 graphify update, then sync"]
     KeepOpen --> Graph
-    Graph --> Close(["Zero-debt session\nor documented deferral"])
+    Graph --> Close(["Session closed\nwith deferrals in the backlog"])
 ```

@@ -43,9 +43,9 @@ In the list above and the checklist below, the description of the recommended op
 
 Banned from the batch: destructive, externally visible, credential-touching, or scope-expanding items (ask each on its own through the Confirmation Protocol, safe option first); already-completed items; cosmetic preferences with no code outcome.
 
-## 4. The Question (single batched multi-select call)
+## 4. The Question (one multi-select question)
 
-Present through the harness's structured question mechanism (the tool table is in the Confirmation Protocol) as one question-tool call placed after the final recap. Cap: multi-select questions of at most 4 options each, at most 4 questions per call, and the last option of the last group is `Nothing, close session`. If the runtime has no question tool, render the checkbox list below as the Confirmation Protocol fallback (the gate stays closed) and say plainly that the widget is missing.
+Present through the harness's structured question mechanism (the tool table is in the Confirmation Protocol) as one multi-select question placed after the final recap, in the same call as `Close plan`: at most 3 follow-ups plus `Nothing, close session`. Selecting nothing closes the session; the sweep is opt-in.
 
 The description of the recommended option begins with `Why:` and the ranking factor that put it first, then the usual one line naming the surface and the finish line.
 
@@ -94,11 +94,11 @@ Mandatory: readiness runs before the follow-ups call, the question rides in that
 ```mermaid
 flowchart TD
     accTitle: Debt sweep cycle for a finished plan
-    accDescr: Harvest debt candidates, classify and rank them, inject one question-tool call of multi-select groups together with the Close plan question (with a terminal task, Close plan is its own call after that task), execute the selected items through the full pipeline, then re-sweep once and write any new debt they created to the backlog. The readiness verdict then drives the Close plan gate, which marks the plan Complete or records a closeout status section.
+    accDescr: Harvest debt candidates, classify and rank them, offer one multi-select question together with the Close plan question (with a terminal task, Close plan is its own call after that task), execute the selected items through the full pipeline, then re-sweep once and write any new debt they created to the backlog. The readiness verdict then drives the Close plan gate, which marks the plan Complete or records a closeout status section.
     Gate["Plan Done 100%\nverification green"] --> Harvest["Harvest candidates from\nshortcuts, reviews, TODOs,\nmissing tests/docs, gaps"]
     Harvest --> Rank["Classify NOW/LATER\nrank by risk x blast radius x cost\nat most 3"]
     Rank --> First["Readiness verdict\nshown in the chat"]
-    First --> Ask["One call: multi-select groups\nplus the Close plan question\n(terminal task: Close plan after it)"]
+    First --> Ask["One call: one multi-select question\nplus the Close plan question\n(terminal task: Close plan after it)"]
     Ask -->|"User selects"| Reopen["Re-open plan to In Progress\nadd follow-up tasks"]
     Ask -->|"User declines"| Backlog["Write LATER items to backlog\nwith defer markers"]
     Reopen --> Exec["Chunk, fan out subagents,\nTDD, verify, diff audit, commit"]
@@ -109,7 +109,7 @@ flowchart TD
     Check -->|"No"| Ready["Re-run readiness\nafter follow-ups land"]
     Backlog --> Ready
     Ready --> Gate2{"Apply the Close plan answer:\nMark Complete and still READY?"}
-    Gate2 -->|"Yes"| Close(["Zero-debt session"])
+    Gate2 -->|"Yes"| Close(["Session closed"])
     Gate2 -->|"No or Keep it open"| Status["Closeout status section"]
     Status --> Close
 ```

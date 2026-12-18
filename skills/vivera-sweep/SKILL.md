@@ -21,12 +21,8 @@ The core rules in this file are always loaded; a reference file is read in full 
 | [07-closeout-loop.md](references/07-closeout-loop.md) | When `--due` or the session-start note lists plans to close. |
 | [05-memory-reorg.md](references/05-memory-reorg.md) | Before auditing the rule handbook (monthly, when a `docs/memory/` file passes about 12 KB, or on the owner's request) or retiring a rule ID. |
 
-## 6️⃣ Session-Close Debt Sweep & Follow-Up Injection (Mandatory)
-> **Closing stage: zero-debt session:** once the plan is `Done 100%` and the evidence gate is green, the agent mines everything it learned during planning and execution, turns it into a short list of concrete follow-ups that can be finished right now, and asks the user to pick them with a single tap. Reporting alone is a failed close: the deliverable of this stage is a question the user answers with a checkbox, not a paragraph they must retype.
-
-```
-A SESSION ENDS WITH ZERO UNEXAMINED CODING DEBT
-```
+## 6️⃣ Session-Close Debt Sweep & Follow-Up Injection (opt-in)
+Once the plan is `Done 100%` and the evidence gate is green, the agent harvests what the session noticed but did not close and offers it as one multi-select question in the same call as `Close plan`. The sweep is opt-in: selecting nothing closes the session, and a session with no `NOW` candidate asks only `Close plan`.
 
 ### 6.1 Preconditions: the plan must be finished first
 - The approved plan is `Done 100%` per the Plan Completion Saturation Rule. Every task carries fresh evidence; nothing sits at "mostly done". The sweep is the step *after* a finished plan, never a substitute for finishing it. Exception: a plan with a terminal task (marked `(terminal)`: render, deploy, publish) runs the sweep when every other task is done, and the terminal task runs once after the follow-ups land ([references/06-terminal-task.md](references/06-terminal-task.md)).
@@ -53,20 +49,19 @@ The ledger, the two gates, and the rule classification: [references/01-learning-
 
 - `KEEP` rules are written in-repo automatically. In a repository that keeps `docs/memory/` (as vivera does), each becomes a new row, with the next free ID (one above the highest there), in its topic file there, and its ID is added to that topic's row in the `MEMORY.md` index; in any other repository it is appended under a `Task Group:` header in `MEMORY.md`. A rule that recurs across projects on this machine may additionally be promoted to `~/AGENTS.md`, but global promotion is **per-item and requires explicit user approval**: each item is asked through the Confirmation Protocol (header `Promote`, first option `Keep in the repository only`). Promotion is never destructive or credential-touching, and always writes a revert note inside the edited file. Decline leaves the rule in the ledger only.
 
-### 6.3 Rank & Cap: default 3 to 5 questions
+### 6.3 Rank & Cap: one question, at most 4 options
 
 Ranking, the question cap, and NOW versus LATER: [references/02-rank-and-execute.md](references/02-rank-and-execute.md).
 
 - Banned from the batch: anything destructive, externally visible, credential-touching, or scope-expanding. Each such item is asked on its own, outside the sweep call, through the Confirmation Protocol with the safe option first, never as a quick-select chip.
 
-### 6.4 Inject: ask, do not narrate (mandatory)
+### 6.4 Inject: one question
 > Record the sweep with `templates/follow-up-injection-template.md` (candidates, ranking, the question, the execution record, the deferred backlog).
 - Use the harness's own structured question mechanism. Find it through the tool table in the Confirmation Protocol and read its schema before the first call. Present the follow-ups as **multi-select checkboxes** so the user answers by tapping, never by typing.
 - Batch every follow-up into **one single question-set call**, never one call per item, and place it after the final recap so the user first sees what was delivered, then decides what to finish.
-- The Follow-ups and Close plan questions are asked in one call (with a terminal task, `Close plan` is asked after it instead, reference 06): at most three multi-select groups plus the `Close plan` question (6.5.5 steps 1 to 4 run first, so its verdict is in the chat). Its answer applies after the selected follow-ups land; if a selected follow-up fails, the plan stays open.
+- The Follow-ups and Close plan questions are asked in one call (with a terminal task, `Close plan` is asked after it instead, reference 06): one multi-select group (at most 3 follow-ups plus `Nothing, close session`) plus the `Close plan` question (6.5.5 steps 1 to 4 run first, so its verdict is in the chat). Its answer applies after the selected follow-ups land; if a selected follow-up fails, the plan stays open.
 - Each option carries a short label plus a one-line description naming the file or surface it touches and the check that proves it closed. Label the first option of each question as the recommended default where one exists.
 - The description of the recommended option begins with `Why:` and the ranking factor that put it first (leftover risk, blast radius, or cheapness to close), and says `Why: my judgment` when the ranking was not measured. The usual one line naming the surface and the check that closes it follows.
-- Ask even when the list is short, even when the session looked clean, and even when the user seemed satisfied. A quiet session is exactly where unnoticed debt accumulates; the sweep is not a courtesy, it is the closing gate.
 - If no structured question tool exists in the runtime, use the Confirmation Protocol fallback: a numbered list in the final message with an explicit instruction to reply with the item numbers to execute, and state plainly that the runtime lacks a prompt widget. The gate stays closed. Never silently skip the ask because the widget was missing. An unattended run (`vivera-overnight`) asks nothing: it executes the eligible follow-ups itself (section 5 there).
 - If the user selects nothing, picks `Nothing, close session`, or dismisses the question, accept it in one line, keep the items in the plan's backlog with their `defer:` markers, sync it (reference 02), and close. Never re-ask the same question in the same session, and never treat a declined follow-up as a reason to re-open the completed plan.
 
@@ -91,16 +86,7 @@ This step is mandatory, including when the user picked `Nothing, close session`.
 
 Across sessions, `plan-closeout.mjs --audit` lists landed plans that are not `Complete` (reference 07); each gets the same `Close plan` question.
 
-### 6.6 Sync Session Artifacts to Graphify: local, no model, mandatory (a repo without a graph is offered registration)
-> **Closing stage: the documents you generated are part of the deliverable, so they belong in the knowledge graph.** A plan, batch manifest, spike report, handoff, progress log or learning ledger that only exists on disk is invisible to `graphify query`, `path` and `explain`. `graphify update .` cannot fix this: its help reads "re-extract code files and update the graph (no LLM needed)" and it parses code, so Markdown is never ingested by it.
-
-```
-RUN `graphify update .` FIRST, THEN THE SYNC WITH `--root "$(pwd)"`, IN THAT ORDER
-```
-
-Order, commands, idempotency, and how to prove the documents reached the graph: [references/03-graphify-sync.md](references/03-graphify-sync.md).
-
-- **It also runs automatically at commit time, in the right order, but ONLY inside the vivera repository.** `install.sh` sets `core.hooksPath=.githooks` (at tier standard or full, when the checkout has its own `.git`), and vivera's `.githooks/pre-commit` runs the pair: when the commit touched code it runs `graphify update .` first, then `bun run graphify:sync`, so the structural document layer is the last writer and survives. A Markdown-only commit skips the code rebuild and runs the sync alone. The graphify part never blocks, because a failed refresh of derived state must never block a commit, and `GRAPHIFY_SYNC_SKIP=1 git commit ...` disables it for one commit. The hook's two blocking gates run first and are separate: the secret gate refuses a staged credential, private name or personal path, then the file size gate (`bun run size:check`) refuses a staged file over 5,000 tokens.
-- **A missing graph is not a reason to skip silently, and not a reason to build silently. Offer registration.** If `graphify-out/graph.json` does not exist, the repository was never registered, which does not block the step. Ask through the question tool (Confirmation Protocol) with the options `Register now` (Recommended), `Not now`, `Never for this repository`. `Register now` runs `bun <vivera>/scripts/graphify-register.mjs <root>`, which works offline, builds the code graph, and keeps `graphify-out/` ignored (it adds the graph to the global graph only with `--global`); then run the sync command above. `Not now` or `Never for this repository` skips the sync and records one line saying so; `Never for this repository` also runs the register command with `--never`, so later sessions do not ask again. An unattended run does not ask: it records the missing graph in one line. Skipping without asking is the single most common way this step silently never happens, and it looks exactly like compliance because the skip prints a line and exits 0. The other cases that are "record one line and move on": `graphify` not installed at all, or an *existing* graph whose refresh **failed**. In every case never hand-write a `graph.json` to make the step look done; the graph is derived state and a hand-authored one is a second source of truth.
+### 6.6 Graphify sync
+Run `graphify update .`, then `bun <vivera>/scripts/graphify-sync.mjs --root "$(pwd)"`, in that order; vivera's pre-commit hook runs the pair inside vivera only (after its blocking secret gate and file size gate), and a repository without a graph is offered registration: [references/03-graphify-sync.md](references/03-graphify-sync.md).
 
 Progress stars, the anti-pattern list, and the sweep flow diagram: [references/04-stars-anti-patterns.md](references/04-stars-anti-patterns.md).

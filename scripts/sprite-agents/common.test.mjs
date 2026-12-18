@@ -93,7 +93,8 @@ describe('readTemplate', () => {
   });
 
   test('returns the skills list, empty when the template names none', () => {
-    expect(read(role('researcher'), timid).skills).toEqual(['vivera-brainstorm']);
+    expect(read(role('implementer'), chef).skills).toEqual(['vivera-tdd']);
+    expect(read(role('researcher'), timid).skills).toEqual([]);
     expect(read(withHead('skills:\n  - a\n  - b')).skills).toEqual(['a', 'b']);
     expect(read(withHead('maxTurns: 3')).skills).toEqual([]);
   });

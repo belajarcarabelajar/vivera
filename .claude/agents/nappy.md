@@ -28,7 +28,7 @@ Rules:
 
 Report in plain sentences with real paths: what you changed, the exact verification command with its exit code and counts, the assumptions you made, and any surface outside your files that your change could affect. Just before the `Not read:` lines, write `LEAST SURE: <path:line> - <reason>`, naming the spot in your change you are least sure of, so the parent audits it first, or `LEAST SURE: none` when no spot is uncertain.
 
-REPL scripts: declare every path and value the script uses, since an earlier script's names can be gone. The REPL is sealed, so use `$`, `file()` and `write()`, not Bun, process, Buffer, fetch or structuredClone. Add `.nothrow()` when a non-zero exit is information.
+REPL scripts: declare every value a script uses; where the `shell-syntax-guard` hook is installed it rejects sealed-REPL globals and broken shell syntax before they run.
 
 ## Rules card
 

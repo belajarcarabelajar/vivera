@@ -1,6 +1,6 @@
 ---
 name: vivera-brainstorm
-description: Phase skill for vivera Step 2 (path process). Covers the Spike, Bounded, and Architectural brainstorm paths, the reasoning lenses, task-to-mode routing, and the deep research workflow with graphify and TinyFish. Load only from vivera, after Step 1 classification.
+description: Phase skill for vivera Step 2 (path process). Covers the Spike, Bounded, and Architectural brainstorm paths, the reasoning lenses, and the deep research workflow with graphify and TinyFish. Load only from vivera, after Step 1 classification.
 ---
 
 # Brainstorming and Research
@@ -21,18 +21,6 @@ Activate only the reasoning lenses relevant to the task. Always use the core len
 
 Core lenses, computational thinking, conditional lenses, and Design It Twice: [references/01-reasoning-lenses.md](references/01-reasoning-lenses.md).
 
-### Task-to-Mode Routing
-
-| Task path | Activate first |
-|---|---|
-| Spike | Intent, investigative, critical, computational when logic is involved, evidence |
-| Bug fix | Investigative, computational, failure-oriented, behavioral/test-first, verification |
-| Bounded change | Intent, investigative, analytical, computational when applicable, test-first, verification |
-| Architectural change | All core lenses plus creative, systems, trade-off, and applicable security/compatibility/operations lenses |
-| UI/UX change | Intent, investigative, user-centered/accessibility, systems for stateful flows, test-first, verification |
-| API/data change | Computational, systems/contract, compatibility/migration, security/privacy, test-first, verification |
-| Production change | Investigative, critical, security/privacy, operational/recovery, reproducibility, verification |
-
 Deep research workflow, graphify preflight, and TinyFish web evidence: [references/02-deep-research.md](references/02-deep-research.md).
 
 ## Step 2 — Path Process
@@ -48,10 +36,10 @@ Treat unknown elements according to their epistemic nature before asking the use
    - Formulate focused questions offering 2–4 mutually exclusive options plus an explicit recommended default.
    - The recommended default states its basis in one line (`Why:`), as the Confirmation Protocol requires, and says `Why: my judgment` when there is no verified basis.
    - If unanswered or ambiguous, proceed with the recommended default and record it as an explicit assumption in the plan. This applies to a clarifying preference question, never to a catalog gate.
-   - Frontier grilling: model the open decisions as a design tree, where settling one decision opens the ones that depend on it. The frontier is every open decision whose prerequisites are settled. Ask the whole frontier each round through the question tool, at most 4 questions per call and several calls in the same round when the frontier is larger. A round of 2 or more questions is preceded by the advisor consult in `vivera-rules` (Execution Floor).
+   - Frontier grilling: model the open decisions as a design tree, where settling one decision opens the ones that depend on it. The frontier is every open decision whose prerequisites are settled. Ask the whole frontier each round through the question tool, at most 4 questions per call and several calls in the same round when the frontier is larger. Grilling stops after 2 rounds: a decision still open then takes its recommended default, recorded as an assumption in the plan. A round of 2 or more questions is preceded by the advisor consult in `vivera-rules` (Execution Floor).
    - A question whose answer depends on another open question waits for the next round. After each round, recompute the frontier from the answers.
    - Facts the frontier needs go to fact-finding subagents. Only the questions downstream of a pending lookup wait for it; the rest of the frontier is asked now.
-   - The session is done when the frontier is empty and nothing is silently assumed: a default taken is recorded as an assumption, so it is not silent.
+   - The session is done when the frontier is empty or the second round is answered, and nothing is silently assumed: a default taken is recorded as an assumption, so it is not silent.
    - Interactive Elicitation Protocol: Use structured options when understanding user preferences, constraints, or goals before providing advice or plans. Each question offers 2–4 concise, mutually exclusive options, and the frontier rule above sets how many questions a round asks. Negative Triggers (when NOT to offer structured options): (1) user asks "A or B" (requires AI analysis/recommendation, not options echoed back); (2) user already provided concrete constraints or detailed prompt (proceed with constraints and state assumptions inline); (3) factual questions, emotional processing, or code review prose; (4) answer is already present in conversation history or discoverable in code ("Homework First" invariant). These options are asked through the Confirmation Protocol (the harness question tool, never plain chat text).
 3. **Visual & Artifact Specifications (Render, Don't Describe)**:
    - Specification Triggers: When the user provides a specification—a noun phrase describing a visual or structural artifact (e.g. "comparison table of REST vs GraphQL", "state machine for order lifecycle", "contact form layout")—the spec is the request. Render the artifact directly rather than describing it in prose.
@@ -95,7 +83,7 @@ Treat unknown elements according to their epistemic nature before asking the use
 ### Architectural: Brainstorming → Design
 1. Phase 1 — Ground in Environment: Non-mutating exploration of project context, configs, dependencies, and architecture before asking questions.
 2. Phase 2 — Intent Chat: Clarify goal, success criteria, constraints, and tradeoffs using the Two Kinds of Unknowns protocol.
-   Ask in frontier rounds until the frontier is empty, and apply Project Glossary and ADRs as terms come up.
+   Ask in frontier rounds (at most 2), and apply Project Glossary and ADRs as terms come up.
    The phase closes with the intent-lock question (header `Intent`) asked through the Confirmation Protocol.
 3. Phase 3 — Implementation Chat: Detail decision-complete architecture (interfaces, data flow, failure modes, acceptance criteria). Must include at least one Mermaid diagram as visual companion (a `flowchart` showing tasks, dependencies, gates, and verification is MANDATORY; add `sequenceDiagram`, `stateDiagram-v2`, or `erDiagram` when they clarify interactions, lifecycle, or data).
 4. Propose 2-3 approaches — trade-offs, recommendation, YAGNI applied.

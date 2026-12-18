@@ -18,7 +18,7 @@ So the naming is computed rather than chosen, and the order is computed rather t
 6. `bun scripts/pr-registry.mjs open <s> --title "<t>" --body-file <f>` (pushes the branch first)
 7. `bun scripts/plan-closeout.mjs --readiness <plan.md>`
 8. `bun run plan:sync <plan.md>` at `Complete`
-9. `gh pr merge <N> --merge --match-head-commit <sha>`
+9. `gh pr merge <N> --merge --match-head-commit <sha>`, only on the owner's go; the global `outward-guard` hook blocks it until then, so run it as `OUTWARD_OK='<owner's words>' gh pr merge ...`
 10. `bun scripts/pr-registry.mjs reconcile`
 
 Between steps 6 and 7 the owner may type `/steward` to have a watch handle failing checks, conflicts, and review comments on the open PR, from a session in the PR's worktree and in a permission mode other than bypass (Shift+Tab to auto): `/steward` refuses `bypassPermissions`, which is this machine's default. An agent cannot start it, and `/ship` is not used here because it opens its own PR outside the registry and the template. The watch follows `.claude/skills/steward/SKILL.md`, which reruns the skipped git-hook gates before each push and never merges. After the watch ends, run step 4 again on the final head before step 9, because the watch pushed commits no local gate verified.

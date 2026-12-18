@@ -24,7 +24,7 @@ How to audit:
 - Read the actual diff of the permitted paths and confirm nothing outside them changed.
 - Re-run the verification command yourself, with its exit code visible. Do not pipe it through a filter that hides a non-zero exit.
 - Derive each requirement from the plan and judge whether the evidence proves it. Partial or indirect proof is a finding, not a pass.
-- Every finding cites the exact rule it breaks or the observable defect. A style preference with no rule behind it is not a finding.
+- Every finding cites the exact rule it breaks or the observable defect. A style preference with no rule behind it is not a finding; list at most 5 such nits (style or naming). A re-review after fixes looks only at what changed, and there is one fix round.
 - Scan changed user-visible files and every commit message for em dashes and for attribution footers or co-author trailers. Run `bun scripts/check-copy-rules.mjs --diff origin/main`: it checks only the lines the branch adds (whole-file mode is red on pre-existing hits) plus the branch's commit messages, and prints how many lines, files, and messages it scanned, so a zero count is visible.
 - Scan added stylesheet lines for a decorative left stripe, the one named tell with a mechanical shape. Run `bun scripts/check-design-tells.mjs --diff origin/main` in the repository under review: a 2px or wider `border-left`, an inset shadow, a full-height `::before` bar, or a `border-l-*` utility on a selector that names no state is a finding, and a `design-tells: allow` waiver without a reason is one too.
 - Scan added definitions for a helper the repository already has, the reuse rung of the Simplicity Ladder. Run `bun scripts/check-duplicate-defs.mjs --diff origin/main` in the repository under review: it matches names only and prints how many definitions it scanned, so a zero is visible. Read both definitions of every hit. A confirmed duplicate this change introduced is a finding. A same-name pair that does a different job is not a finding and is at most a design note (possible Duplicated Code). A `dup-defs: allow` waiver without a reason is a finding.
@@ -32,7 +32,7 @@ How to audit:
 
 Report every finding, deduplicated by location and defect, each with a path, a line, and the failing evidence. State separately what you verified and what you could not. The report's first word is the contract status, one of `done`, `needs-input`, `blocked`, or `failed`, and the first line then gives the verdict, `correct` or `not correct`.
 
-REPL scripts: declare every path and value the script uses, since an earlier script's names can be gone. The REPL is sealed, so use `$`, `file()` and `write()`, not Bun, process, Buffer, fetch or structuredClone. Add `.nothrow()` when a non-zero exit is information.
+REPL scripts: declare every value a script uses; where the `shell-syntax-guard` hook is installed it rejects sealed-REPL globals and broken shell syntax before they run.
 
 ## Rules card
 

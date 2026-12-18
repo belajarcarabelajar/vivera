@@ -1,6 +1,6 @@
 # Session-Close Debt Sweep & Follow-Up Injection — Template
 
-> Use after the approved plan is `Done 100%` and the verification gate is green. A terminal task (marked `(terminal)`: render, deploy, publish) is the exception: it stays open, and runs once after the selected follow-ups land (`vivera-sweep` reference 06). The output is a batched question-tool call of multi-select groups, not a report. Default 3-5 items.
+> Use after the approved plan is `Done 100%` and the verification gate is green. A terminal task (marked `(terminal)`: render, deploy, publish) is the exception: it stays open, and runs once after the selected follow-ups land (`vivera-sweep` reference 06). The output is one multi-select question in the `Close plan` call, not a report. At most 3 items; the sweep is opt-in.
 
 ---
 
@@ -31,7 +31,7 @@
 `NOW` = closes fully inside this session, no new approval, no destructive action, no external dependency.
 `LATER` = needs a new plan, an external dependency, or a genuine scope decision. Goes to the plan file's backlog section with a `defer: <ceiling>, <upgrade-trigger>` marker.
 
-## 3. Ranked Follow-Up Set (default 3-5, cap 5)
+## 3. Ranked Follow-Up Set (at most 3, one question)
 
 Rank by `leftover risk x blast radius x cheapness to close`. Everything below the cap goes to section 6, not to another question batch.
 
@@ -96,7 +96,7 @@ flowchart TD
     accTitle: Debt sweep cycle for a finished plan
     accDescr: Harvest debt candidates, classify and rank them, inject one question-tool call of multi-select groups together with the Close plan question (with a terminal task, Close plan is its own call after that task), execute the selected items through the full pipeline, then re-sweep once and write any new debt they created to the backlog. The readiness verdict then drives the Close plan gate, which marks the plan Complete or records a closeout status section.
     Gate["Plan Done 100%\nverification green"] --> Harvest["Harvest candidates from\nshortcuts, reviews, TODOs,\nmissing tests/docs, gaps"]
-    Harvest --> Rank["Classify NOW/LATER\nrank by risk x blast radius x cost\ndefault 3-5"]
+    Harvest --> Rank["Classify NOW/LATER\nrank by risk x blast radius x cost\nat most 3"]
     Rank --> First["Readiness verdict\nshown in the chat"]
     First --> Ask["One call: multi-select groups\nplus the Close plan question\n(terminal task: Close plan after it)"]
     Ask -->|"User selects"| Reopen["Re-open plan to In Progress\nadd follow-up tasks"]

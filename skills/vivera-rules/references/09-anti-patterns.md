@@ -14,7 +14,7 @@
 | "Plan says done, so the session is over" | Plan Completion Saturation: tasks reach `Done 100%` with evidence, and the Step 6 sweep runs before the `Close plan` gate decides whether the plan flips to `Complete`; a terminal task (render, deploy, publish) runs after the sweep, so it runs once |
 | "A finished plan left at Approved is harmless, the PR merged" | Plan closeout decision: the plan status drives the issue, so a merged plan nobody closed keeps its issue open and hides real open work. Step 6 first ticks the task steps from evidence (the runner's `--execute` log, then `plan-mark-done.mjs --from` it), then runs `plan-closeout.mjs --readiness` and asks the `Close plan` gate; keeping it open writes a `## Closeout status` section with what remains |
 | "I'll list the follow-ups at the end so you can read them" | Ask, don't narrate: one question-tool call of multi-select checkboxes, batched after the recap, so the user taps instead of retyping |
-| "Here are 8 follow-ups, pick the important ones" | Rank then cap: default 3-5 ranked follow-ups; the tail goes to the written backlog with `defer:` markers instead of a longer question list |
+| "Here are 8 follow-ups, pick the important ones" | Rank then cap: at most 3 ranked follow-ups in one question; the tail goes to the written backlog with `defer:` markers instead of a longer question list |
 | "You declined, so let me re-ask at the end" | A declined follow-up is closed. Record it in the backlog and finish; never re-ask the same question in one session |
 | "Ending the turn with a summary that announces the next step" | A turn with no tool call and checklist items still open is a report. With no blocker written, take the next step in the same message (see `vivera-overnight`, section 4) |
 | "Asking again for permission already granted" | Authorization Persistence: approval and preferences carry across turns; batch any genuinely new confirmation into one request, but a risky action is never part of the batch |
@@ -68,7 +68,7 @@
 | "Writing every trivial lesson into memory" | Minimum Signal NO-OP Gate: Only persist memory if a future agent will plausibly act differently and more effectively; otherwise no-op |
 | "Mutating code while in plan mode" | Strict Non-Mutation Invariant: Plan mode is strictly read-only; treat imperative user requests ("fix it") as instructions to plan the fix |
 | "Shrinking goal to fit turn limit" | Goal Continuation & Budget Limit: Maintain full objective across turns; wrap up cleanly with budget_limited state rather than redefining success down |
-| "Assuming end-state approval permits arbitrary risky actions" | User Authorization Scoring: Judge actions by material semantics; authorizing a goal does not authorize unreviewed destructive intermediate steps |
+| "Assuming end-state approval permits arbitrary risky actions" | Pre-Approval Specificity: authorizing a goal does not authorize unreviewed destructive intermediate steps |
 | "Repeating user's A/B choice as buttons" | Elicitation misuse: user requested recommendation, not options echoed back |
 | "Filing AI proposals as user stated preferences" | Provenance distortion: confusing AI option menu or unselected proposal with user commitment. Only tag direct user statements with [stated] |
 | "Storing moving task state in persistent memory" | Horizon test failure: today's bug or ephemeral task pollutes long-term memory. Retain only stable residue that matters in 30 days |

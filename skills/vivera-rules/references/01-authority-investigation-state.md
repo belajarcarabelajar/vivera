@@ -1,5 +1,5 @@
 ## Cross-Cutting Operating Rules
-These rules apply to every path and support the four skill components without replacing their gates.
+These rules apply to every path and support the pipeline phases without replacing their gates.
 
 ### Initialization, Investigation & Continuity
 - Begin with the current working directory and project state. Inspect relevant files, documentation, existing tests, recent commits, and available progress artifacts before making claims.

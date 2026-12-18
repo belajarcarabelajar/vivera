@@ -87,6 +87,6 @@ This step is mandatory, including when the user picked `Nothing, close session`.
 Across sessions, `plan-closeout.mjs --audit` lists landed plans that are not `Complete` (reference 07); each gets the same `Close plan` question.
 
 ### 6.6 Graphify sync
-Run `graphify update .`, then `bun <vivera>/scripts/graphify-sync.mjs --root "$(pwd)"`, in that order; vivera's pre-commit hook runs the pair inside vivera only, and a repository without a graph is offered registration: [references/03-graphify-sync.md](references/03-graphify-sync.md).
+Run `graphify update .`, then `bun <vivera>/scripts/graphify-sync.mjs --root "$(pwd)"`, in that order; vivera's pre-commit hook runs the pair inside vivera only (after its blocking secret gate and file size gate), and a repository without a graph is offered registration: [references/03-graphify-sync.md](references/03-graphify-sync.md).
 
 Progress stars, the anti-pattern list, and the sweep flow diagram: [references/04-stars-anti-patterns.md](references/04-stars-anti-patterns.md).

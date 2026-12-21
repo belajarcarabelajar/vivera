@@ -21,7 +21,7 @@ import { num, readTranscriptSignals } from './lib/session-signals.mjs';
 import { renderReports, reportsByType } from './lib/report-status.mjs';
 import { createHookFriction, mergeHookFriction, renderHookFriction } from './lib/hook-friction.mjs';
 
-// USD per million tokens: Anthropic list prices via the claude-api skill (model table cached 2026-11-09).
+// USD per million tokens: Anthropic list prices via the claude-api skill (model table cached 2026-12-10).
 const card = (input, output, cacheRead) => ({ input, output, cacheRead });
 export const PRICES = {
   'claude-fable-5-2': card(8, 40, 0.2),
@@ -30,18 +30,20 @@ export const PRICES = {
   'claude-mythos-5-1': card(10, 50, 0.25),
   'claude-fable-5': card(10, 50, 1),
   'claude-mythos-5': card(10, 50, 1),
+  'claude-opus-5-6': card(4, 20, 0.2),
   'claude-opus-5-5': card(4, 20, 0.2),
   'claude-opus-5': card(5, 25, 0.5),
   'claude-opus-4-8': card(5, 25, 0.5),
   'claude-opus-4-7': card(5, 25, 0.5),
   'claude-opus-4-6': card(5, 25, 0.5),
+  'claude-sonnet-5-6': card(2, 10, 0.1),
   'claude-sonnet-5-5': card(2, 10, 0.1),
   'claude-sonnet-5': card(2, 10, 0.2),
   'claude-sonnet-4-6': card(3, 15, 0.3),
   'claude-haiku-5-5': { ...card(0.1, 0.5, 0.01), long: { above: 100000, ...card(0.5, 2.5, 0.05) } },
   'claude-haiku-4-5': card(1, 5, 0.1),
 };
-export const PRICES_AS_OF = '2026-11-09';
+export const PRICES_AS_OF = '2026-12-10';
 const DAY_MS = 86400000;
 // Skill and agent names are printed, so anything that does not look like a name
 // is folded into one bucket rather than risk echoing free text.

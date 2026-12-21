@@ -83,6 +83,23 @@ describe('cache writes from the TTL split', () => {
   });
 });
 
+// Hand-worked from the 2026-12-10 list prices, USD per million tokens.
+describe('list-price rates by model', () => {
+  test('Fable 5.2 and Sonnet 5.5 use their 2026-12-10 input, output, and cache-read rates', () => {
+    // Fable 5.2: 1000*8 + 5000*0.2 + 200*40 = 17000 per million.
+    expect(callCostUsd('claude-fable-5-2', usage(1000, 0, 5000, 200))).toBeCloseTo(0.017, 12);
+    // Sonnet 5.5: 1000*2 + 5000*0.1 + 200*10 = 4500 per million.
+    expect(callCostUsd('claude-sonnet-5-5', usage(1000, 0, 5000, 200))).toBeCloseTo(0.0045, 12);
+  });
+
+  test('Opus 5.6 and Sonnet 5.6 are priced, not reported as unknown', () => {
+    // Opus 5.6: 1000*4 + 5000*0.2 + 200*20 = 9000 per million.
+    expect(callCostUsd('claude-opus-5-6', usage(1000, 0, 5000, 200))).toBeCloseTo(0.009, 12);
+    // Sonnet 5.6: 1000*2 + 5000*0.1 + 200*10 = 4500 per million.
+    expect(callCostUsd('claude-sonnet-5-6', usage(1000, 0, 5000, 200))).toBeCloseTo(0.0045, 12);
+  });
+});
+
 describe('session signals', () => {
   test('repeated tool-call runs and cache rebuild turns come from in-window mains only, as counts', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'session-metrics-signals-'));

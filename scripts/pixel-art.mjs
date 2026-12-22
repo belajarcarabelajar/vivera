@@ -12,6 +12,8 @@
 //   art/pictures.json  name -> { canvas, density, scale, layers, out, group }. A layer is
 //                      { src, at, details }: one or more drawings, smoothed together, then details
 //                      typed straight on the denser grid, as { "2": drawing, "4": drawing }.
+//                      A layer moves with frames: [{ src, details, ms }], which take turns, or with
+//                      rise: [[dense pixels, ms]]. rows: [from, to] keeps only those rows of it.
 //
 // Usage: bun scripts/pixel-art.mjs [--root <dir>] [--check] [<picture or group>... | all]
 // Exit:  0 painted or up to date, 1 bad source, stale or oversized picture, 2 unknown name.
@@ -78,14 +80,15 @@ function double(grid) {
   return out;
 }
 
-function paintLayer(root, base, [w, h], density, { src, at = [0, 0], details = {} }) {
+function paintLayer(root, base, [w, h], density, { src, at = [0, 0], details = {}, rows = [-at[1], h - at[1]] }) {
   let grid = blank(w, h);
   for (const one of [src].flat()) layDrawing(root, base, grid, one, at);
   for (let size = 2; size <= density; size *= 2) {
     grid = double(grid);
     for (const one of [details[size] ?? []].flat()) layDrawing(root, base, grid, one, [at[0] * size, at[1] * size]);
   }
-  return grid;
+  const [from, to] = rows.map((row) => (row + at[1]) * density);
+  return grid.map((row, y) => (y >= from && y < to ? row : row.map(() => null)));
 }
 
 function toPaths(grid) {
@@ -102,12 +105,57 @@ function toPaths(grid) {
 }
 
 // A dense picture is far smaller as an inner PNG than as paths, and a browser scales it evenly.
-const inner = (grid) => '<image width="' + grid[0].length + '" height="' + grid.length + '" href="data:image/png;base64,' + toPng(grid, 1).toString('base64') + '"/>';
+// The PNG holds only the box that has pixels.
+function inner(grid, attributes = '') {
+  const ys = grid.flatMap((row, y) => (row.some(Boolean) ? [y] : []));
+  if (!ys.length) return '';
+  const xs = grid[0].flatMap((_, x) => (grid.some((row) => row[x]) ? [x] : []));
+  const [x, y, w, h] = [xs[0], ys[0], xs.at(-1) - xs[0] + 1, ys.at(-1) - ys[0] + 1];
+  const box = grid.slice(y, y + h).map((row) => row.slice(x, x + w));
+  return '<image x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"' + attributes + ' href="data:image/png;base64,' + toPng(box, 1).toString('base64') + '"/>\n';
+}
 
-function toSvg(grid, scale, dense) {
+// One CSS animation that holds each [value, ms] step, then jumps to the next.
+function keyframes(name, property, steps) {
+  const total = steps.reduce((sum, [, ms]) => sum + ms, 0);
+  let at = 0;
+  const stops = steps.map(([value, ms]) => {
+    const stop = Number(((at / total) * 100).toFixed(3)) + '%{' + property + ':' + value + '}';
+    at += ms;
+    return stop;
+  });
+  return '@keyframes ' + name + '{' + stops.join('') + '}.' + name + '{animation:' + name + ' ' + total + 'ms step-end infinite}\n';
+}
+
+const stack = (grids) => grids.reduce((below, above) => below.map((row, y) => row.map((colour, x) => above[y][x] ?? colour)));
+
+// Layers that stand still are joined into one picture; a moving layer keeps its own.
+function toLayers(painted) {
+  let [css, body, still] = ['', '', []];
+  const flush = () => {
+    if (still.length) body += inner(stack(still));
+    still = [];
+  };
+  painted.forEach(({ frames, rise }, i) => {
+    if (frames.length === 1 && !rise) return void still.push(frames[0].grid);
+    flush();
+    const pictures = frames.map(({ grid }, j) => {
+      if (frames.length === 1) return inner(grid);
+      const name = 'f' + i + '-' + j;
+      css += keyframes(name, 'visibility', frames.map((frame, k) => [k === j ? 'visible' : 'hidden', frame.ms]));
+      return inner(grid, ' class="' + name + '"' + (j ? ' visibility="hidden"' : ''));
+    });
+    if (rise) css += keyframes('r' + i, 'transform', rise.map(([up, ms]) => ['translateY(' + -up + 'px)', ms]));
+    body += rise ? '<g class="r' + i + '">\n' + pictures.join('') + '</g>\n' : pictures.join('');
+  });
+  flush();
+  return (css && '<style>\n' + css + '@media (prefers-reduced-motion:reduce){*{animation:none!important}}\n</style>\n') + body;
+}
+
+function toSvg(grid, scale, painted) {
   const [w, h] = [grid[0].length, grid.length];
   const size = 'viewBox="0 0 ' + w + ' ' + h + '" width="' + w * scale + '" height="' + h * scale + '"';
-  return '<svg xmlns="http://www.w3.org/2000/svg" ' + size + (dense ? '>\n' + inner(grid) : ' shape-rendering="crispEdges">\n' + toPaths(grid)) + '\n</svg>\n';
+  return '<svg xmlns="http://www.w3.org/2000/svg" ' + size + (painted ? '>\n' + toLayers(painted) : ' shape-rendering="crispEdges">\n' + toPaths(grid) + '\n') + '</svg>\n';
 }
 
 function toPng(grid, scale) {
@@ -153,11 +201,12 @@ function isCurrent(file, wanted) {
 }
 
 function paint(root, base, { canvas: [w, h], density = 1, scale, layers, out }) {
-  const grid = blank(w * density, h * density);
-  for (const layer of layers) {
-    paintLayer(root, base, [w, h], density, layer).forEach((row, y) => row.forEach((colour, x) => colour && (grid[y][x] = colour)));
-  }
-  const files = { [out + '.svg']: Buffer.from(toSvg(grid, scale, density > 1)), [out + '.png']: toPng(grid, scale) };
+  const painted = layers.map((layer) => ({
+    rise: layer.rise,
+    frames: (layer.frames ?? [layer]).map((frame) => ({ ms: frame.ms, grid: paintLayer(root, base, [w, h], density, { ...layer, ...frame }) })),
+  }));
+  const grid = stack(painted.map(({ frames }) => frames[0].grid));
+  const files = { [out + '.svg']: Buffer.from(toSvg(grid, scale, density > 1 && painted)), [out + '.png']: toPng(grid, scale) };
   for (const [file, bytes] of Object.entries(files)) {
     if (bytes.length >= LIMIT) throw new SourceError(file + ': ' + bytes.length + ' bytes, the limit is 300 KB');
   }

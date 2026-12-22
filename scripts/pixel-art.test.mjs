@@ -93,6 +93,44 @@ test('the check compares the inner PNG by its pixels, not by how it was compress
   expect(swap(pixels)).toBe(1);
 });
 
+const moving = (layer) => {
+  put('art/dot.px', '0 0|RR\n1 0|RR\n');
+  put('art/wave.px', '0 0|G\n');
+  pictures({ dot: { canvas: [2, 2], density: 2, scale: 1, layers: [{ src: 'dot' }, layer], out: 'out/dot' } });
+  return run();
+};
+
+test('frames take turns for their own milliseconds, and the still picture is the first frame', () => {
+  expect(moving({ frames: [{ src: [], ms: 900 }, { src: 'wave', ms: 100 }] }).code).toBe(0);
+  expect(svg('out/dot')).toContain('1000ms step-end infinite');
+  expect(svg('out/dot')).toMatch(/90%\{visibility:visible\}/);
+  expect(svg('out/dot').match(/<image /g)).toHaveLength(2);
+  expect(pngPixel('out/dot', 0, 0)).toEqual([255, 0, 0, 255]);
+});
+
+test('reduced motion stops every animation and leaves only the first frame', () => {
+  moving({ frames: [{ src: 'wave', ms: 500 }, { src: 'dot', ms: 500 }] });
+  const text = svg('out/dot');
+  expect(text).toMatch(/@media \(prefers-reduced-motion:reduce\)\{\*\{animation:none!important\}\}/);
+  const [, first, second] = text.match(/<image [^>]*>/g);
+  expect(first).not.toContain('visibility="hidden"');
+  expect(second).toContain('visibility="hidden"');
+});
+
+test('a layer can rise in steps of one dense pixel', () => {
+  moving({ src: 'wave', rise: [[0, 600], [1, 400]] });
+  expect(svg('out/dot')).toContain('1000ms step-end infinite');
+  expect(svg('out/dot')).toMatch(/60%\{transform:translateY\(-1px\)\}/);
+});
+
+test('a layer can be cut to a range of its own rows', () => {
+  put('art/tall.px', '0 0|G\n1 0|G\n');
+  pictures({ dot: { canvas: [1, 2], density: 2, scale: 1, layers: [{ src: 'tall', rows: [0, 1] }], out: 'out/dot' } });
+  expect(run().code).toBe(0);
+  expect(pngPixel('out/dot', 0, 1)).toEqual([0, 255, 0, 255]);
+  expect(pngPixel('out/dot', 0, 2)).toEqual([0, 0, 0, 0]);
+});
+
 test('a letter with a count is a run of that letter', () => {
   put('art/dot.px', '0 0|R*2G\n');
   expect(run().code).toBe(0);

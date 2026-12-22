@@ -12,11 +12,11 @@ Y #fec700 scarf, the brand yellow
 y #ffe27a scarf light
 U #dd9c00 scarf shade
 u #a66a0a scarf deep shade
-S #edbd93 skin
-s #f9d9b8 skin light
-T #d59e72 skin shade
-t #b0744c skin deep shade
-P #e58c74 blush
+S #f3cca6 skin
+s #fce2c6 skin light
+T #dfae84 skin shade
+t #bd8259 skin deep shade
+P #ea9882 blush
 W #fffaf0 eye light
 E #6e3b1c iris
 e #b8703a iris light
@@ -27,9 +27,9 @@ c #dcc39b blouse shade
 A #8f4a36 lurik red brown
 a #dba76c lurik light stripe
 N #5a2c26 lurik dark stripe
-m #f4cda8 skin, between skin and light
-o #e2ae84 skin, between skin and shade
-p #eda68b soft blush
+m #f8d9b8 skin, between skin and light
+o #eabb95 skin, between skin and shade
+p #f2b39b soft blush
 j #90532f hair, between hair and light
 z #683a21 hair, between hair and shade
 f #ffd640 scarf, between yellow and light

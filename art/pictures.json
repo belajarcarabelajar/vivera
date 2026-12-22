@@ -39,7 +39,8 @@
         "src": [
           "vivera/portrait",
           "vivera/body",
-          "vivera/tails"
+          "vivera/tails",
+          "vivera/tail-end"
         ],
         "at": [
           3,
@@ -74,13 +75,40 @@
         "src": "vivera/hills"
       },
       {
+        "frames": [
+          {
+            "src": "vivera/smoke-1",
+            "ms": 900
+          },
+          {
+            "src": "vivera/smoke-2",
+            "ms": 900
+          },
+          {
+            "src": "vivera/smoke-3",
+            "ms": 900
+          }
+        ]
+      },
+      {
         "src": "vivera/field"
+      },
+      {
+        "frames": [
+          {
+            "src": "vivera/leaves-1",
+            "ms": 1600
+          },
+          {
+            "src": "vivera/leaves-2",
+            "ms": 1100
+          }
+        ]
       },
       {
         "src": [
           "vivera/portrait",
-          "vivera/body",
-          "vivera/tails"
+          "vivera/body"
         ],
         "at": [
           122,
@@ -96,6 +124,144 @@
             "vivera/body-4x"
           ]
         }
+      },
+      {
+        "src": [
+          "vivera/portrait",
+          "vivera/body"
+        ],
+        "at": [
+          122,
+          35
+        ],
+        "details": {
+          "2": [
+            "vivera/portrait-2x",
+            "vivera/body-2x"
+          ],
+          "4": [
+            "vivera/portrait-4x",
+            "vivera/body-4x"
+          ]
+        },
+        "rows": [
+          0,
+          68
+        ],
+        "rise": [
+          [
+            0,
+            1500
+          ],
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            1500
+          ],
+          [
+            1,
+            250
+          ]
+        ]
+      },
+      {
+        "at": [
+          122,
+          35
+        ],
+        "src": [],
+        "rise": [
+          [
+            0,
+            1500
+          ],
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            1500
+          ],
+          [
+            1,
+            250
+          ]
+        ],
+        "frames": [
+          {
+            "ms": 4300
+          },
+          {
+            "details": {
+              "4": "vivera/blink-half"
+            },
+            "ms": 60
+          },
+          {
+            "details": {
+              "4": "vivera/blink-closed"
+            },
+            "ms": 130
+          },
+          {
+            "details": {
+              "4": "vivera/blink-half"
+            },
+            "ms": 70
+          }
+        ]
+      },
+      {
+        "at": [
+          122,
+          35
+        ],
+        "rise": [
+          [
+            0,
+            1500
+          ],
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            1500
+          ],
+          [
+            1,
+            250
+          ]
+        ],
+        "frames": [
+          {
+            "src": [
+              "vivera/tails",
+              "vivera/tail-end"
+            ],
+            "ms": 800
+          },
+          {
+            "src": "vivera/tails-up",
+            "ms": 600
+          },
+          {
+            "src": [
+              "vivera/tails",
+              "vivera/tail-end"
+            ],
+            "ms": 500
+          },
+          {
+            "src": "vivera/tails-down",
+            "ms": 700
+          }
+        ]
       }
     ],
     "out": "docs/images/vivera/farm"

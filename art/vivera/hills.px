@@ -13,7 +13,6 @@ X #d9bf95 wall shade
 R #c0603f roof
 Q #96432f roof shade
 y #ffd66b window
-k #fff2df smoke
 f #c08d56 fence
 F #8a5a34 fence shade
 40 214|m*8
@@ -149,12 +148,6 @@ F #8a5a34 fence shade
 50 225|KXXK
 51 225|KXXK
 52 225|KKKK
-45 227|kk
-44 228|kkk
-42 230|kkkk
-41 231|kkkk
-39 235|kkk
-38 236|kk
 73 5|ff  23|ff  41|ff  59|ff  77|ff  95|ff  113|ff  131|ff  149|ff  167|ff  185|ff  203|ff  221|ff  239|ff  257|ff  275|ff
 74 5|fF  23|fF  41|fF  59|fF  77|fF  95|fF  113|fF  131|fF  149|fF  167|fF  185|fF  203|fF  221|fF  239|fF  257|fF  275|fF
 75 0|f*280
@@ -162,3 +155,5 @@ F #8a5a34 fence shade
 77 0|F*280
 78 5|fF  23|fF  41|fF  59|fF  77|fF  95|fF  113|fF  131|fF  149|fF  167|fF  185|fF  203|fF  221|fF  239|fF  257|fF  275|fF
 79 5|FF  23|FF  41|FF  59|FF  77|FF  95|FF  113|FF  131|FF  149|FF  167|FF  185|FF  203|FF  221|FF  239|FF  257|FF  275|FF
+80 0|N*280
+81 0|N*280

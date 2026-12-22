@@ -94,14 +94,111 @@
         "src": "vivera/field"
       },
       {
+        "src": "vivera/crops-middle",
+        "details": {
+          "2": "vivera/crops-middle-2x"
+        }
+      },
+      {
         "frames": [
           {
-            "src": "vivera/leaves-1",
+            "src": "vivera/crops-front-1",
             "ms": 1600
           },
           {
-            "src": "vivera/leaves-2",
+            "src": "vivera/crops-front-2",
             "ms": 1100
+          }
+        ],
+        "details": {
+          "2": "vivera/crops-front-2x"
+        }
+      },
+      {
+        "frames": [
+          {
+            "src": "vivera/hen-1",
+            "ms": 2600
+          },
+          {
+            "src": "vivera/hen-2",
+            "ms": 300
+          },
+          {
+            "src": "vivera/hen-1",
+            "ms": 250
+          },
+          {
+            "src": "vivera/hen-2",
+            "ms": 450
+          }
+        ]
+      },
+      {
+        "frames": [
+          {
+            "src": "vivera/butterfly-1",
+            "at": [
+              50,
+              4
+            ],
+            "ms": 180
+          },
+          {
+            "src": "vivera/butterfly-2",
+            "at": [
+              51,
+              3
+            ],
+            "ms": 180
+          },
+          {
+            "src": "vivera/butterfly-1",
+            "at": [
+              53,
+              3
+            ],
+            "ms": 180
+          },
+          {
+            "src": "vivera/butterfly-2",
+            "at": [
+              54,
+              4
+            ],
+            "ms": 180
+          },
+          {
+            "src": "vivera/butterfly-1",
+            "at": [
+              55,
+              5
+            ],
+            "ms": 180
+          },
+          {
+            "src": "vivera/butterfly-2",
+            "at": [
+              54,
+              6
+            ],
+            "ms": 180
+          },
+          {
+            "src": "vivera/butterfly-1",
+            "at": [
+              52,
+              6
+            ],
+            "ms": 180
+          },
+          {
+            "src": "vivera/butterfly-2",
+            "at": [
+              51,
+              5
+            ],
+            "ms": 180
           }
         ]
       },
@@ -265,5 +362,233 @@
       }
     ],
     "out": "docs/images/vivera/farm"
+  },
+  "chef": {
+    "group": "sprites",
+    "canvas": [
+      44,
+      52
+    ],
+    "density": 4,
+    "scale": 2,
+    "layers": [
+      {
+        "src": "sprites/chef",
+        "details": {
+          "2": "sprites/chef-2x",
+          "4": "sprites/chef-4x"
+        }
+      }
+    ],
+    "out": "docs/images/sprites/chef"
+  },
+  "nappy": {
+    "group": "sprites",
+    "canvas": [
+      44,
+      52
+    ],
+    "density": 4,
+    "scale": 2,
+    "layers": [
+      {
+        "src": "sprites/nappy",
+        "details": {
+          "2": "sprites/nappy-2x",
+          "4": "sprites/nappy-4x"
+        }
+      }
+    ],
+    "out": "docs/images/sprites/nappy"
+  },
+  "hoggy": {
+    "group": "sprites",
+    "canvas": [
+      44,
+      52
+    ],
+    "density": 4,
+    "scale": 2,
+    "layers": [
+      {
+        "src": "sprites/hoggy",
+        "details": {
+          "2": "sprites/hoggy-2x",
+          "4": "sprites/hoggy-4x"
+        }
+      }
+    ],
+    "out": "docs/images/sprites/hoggy"
+  },
+  "timid": {
+    "group": "sprites",
+    "canvas": [
+      44,
+      52
+    ],
+    "density": 4,
+    "scale": 2,
+    "layers": [
+      {
+        "src": "sprites/timid",
+        "details": {
+          "2": "sprites/timid-2x",
+          "4": "sprites/timid-4x"
+        }
+      }
+    ],
+    "out": "docs/images/sprites/timid"
+  },
+  "aqua": {
+    "group": "sprites",
+    "canvas": [
+      44,
+      52
+    ],
+    "density": 4,
+    "scale": 2,
+    "layers": [
+      {
+        "src": "sprites/aqua",
+        "details": {
+          "2": "sprites/aqua-2x",
+          "4": "sprites/aqua-4x"
+        }
+      }
+    ],
+    "out": "docs/images/sprites/aqua"
+  },
+  "staid": {
+    "group": "sprites",
+    "canvas": [
+      44,
+      52
+    ],
+    "density": 4,
+    "scale": 2,
+    "layers": [
+      {
+        "src": "sprites/staid",
+        "details": {
+          "2": "sprites/staid-2x",
+          "4": "sprites/staid-4x"
+        }
+      }
+    ],
+    "out": "docs/images/sprites/staid"
+  },
+  "bold": {
+    "group": "sprites",
+    "canvas": [
+      44,
+      52
+    ],
+    "density": 4,
+    "scale": 2,
+    "layers": [
+      {
+        "src": "sprites/bold",
+        "details": {
+          "2": "sprites/bold-2x",
+          "4": "sprites/bold-4x"
+        }
+      }
+    ],
+    "out": "docs/images/sprites/bold"
+  },
+  "crew": {
+    "group": "sprites",
+    "canvas": [
+      320,
+      90
+    ],
+    "density": 4,
+    "scale": 2,
+    "layers": [
+      {
+        "src": "sprites/meadow"
+      },
+      {
+        "src": "sprites/meadow-plants"
+      },
+      {
+        "src": "sprites/chef",
+        "at": [
+          2,
+          34
+        ],
+        "details": {
+          "2": "sprites/chef-2x",
+          "4": "sprites/chef-4x"
+        }
+      },
+      {
+        "src": "sprites/nappy",
+        "at": [
+          47,
+          34
+        ],
+        "details": {
+          "2": "sprites/nappy-2x",
+          "4": "sprites/nappy-4x"
+        }
+      },
+      {
+        "src": "sprites/hoggy",
+        "at": [
+          92,
+          34
+        ],
+        "details": {
+          "2": "sprites/hoggy-2x",
+          "4": "sprites/hoggy-4x"
+        }
+      },
+      {
+        "src": "sprites/timid",
+        "at": [
+          137,
+          34
+        ],
+        "details": {
+          "2": "sprites/timid-2x",
+          "4": "sprites/timid-4x"
+        }
+      },
+      {
+        "src": "sprites/aqua",
+        "at": [
+          182,
+          34
+        ],
+        "details": {
+          "2": "sprites/aqua-2x",
+          "4": "sprites/aqua-4x"
+        }
+      },
+      {
+        "src": "sprites/staid",
+        "at": [
+          227,
+          34
+        ],
+        "details": {
+          "2": "sprites/staid-2x",
+          "4": "sprites/staid-4x"
+        }
+      },
+      {
+        "src": "sprites/bold",
+        "at": [
+          272,
+          34
+        ],
+        "details": {
+          "2": "sprites/bold-2x",
+          "4": "sprites/bold-4x"
+        }
+      }
+    ],
+    "out": "docs/images/sprites/crew"
   }
 }

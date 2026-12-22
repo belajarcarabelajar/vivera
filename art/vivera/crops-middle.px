@@ -1,0 +1,39 @@
+L #5f9a3a leaf
+l #97c95a leaf light
+D #3b6a2a leaf vein
+w #e6d8f3 potato flower
+r #dc4a35 strawberry
+R #b0302a strawberry shade
+E #c9e89a cabbage light
+e #9ccc68 cabbage
+V #c0668a turnip top
+v #e39ab4 turnip top light
+X #f7efe2 turnip
+x #d8c3bd turnip shade
+f #c99a62 stake
+g #3f8040 cucumber
+z #5b3724 wet soil
+P #6f4529 shade
+80 6|f  42|f  78|f  114|f  200|f  236|f  272|f
+81 5|lfL  41|lfL  77|lfL  113|lfL  199|lfL  235|lfL  271|lfL
+82 4|lLfLL  40|YLfLl  76|lLfLL  112|lLfLY  198|YLfLl  234|lLfLL  270|lLfLY
+83 4|LgfLLl  39|lLLfgL  76|LgfLLl  112|LgfLLl  197|lLLfgL  234|LgfLLl  270|LgfLLl
+84 3|lLgLLgL  39|LgLLgLL  75|lLgLLgL  111|lLgLLgL  197|LgLLgLL  233|lLgLLgL  269|lLgLLgL
+85 3|LLgfLgLL  38|LLgLfgLl  75|LLgfLgLL  111|LLgfLgLL  196|LLgLfgLl  233|LLgfLgLL  269|LLgfLgLL
+86 4|LlfLgl  39|LgLfLL  76|LlfLgl  112|LlfLgl  197|LgLfLL  234|LlfLgl  270|LlfLgl
+87 3|YLLfgLL  39|lLLfLgL  75|lLLfgLL  111|YLLfgLL  197|lLLfLgL  233|YLLfgLL  269|lLLfgLL
+88 2|LLgLLgLLl  38|lLLLLLgLL  74|LLgLLgLLl  110|LLgLLgLLl  196|lLLLLLgLL  232|LLgLLgLLl  268|LLgLLgLLl
+89 3|LgLfgLL  39|LgLfLgLY  75|LgLfgLL  111|LgLfgLL  197|LgLfLgLY  233|LgLfgLL  269|LgLfgLL
+90 4|gLfLLl  39|LgLfLLl  76|gLfLLl  112|gLfLLl  197|LgLfLLl  234|gLfLLl  270|gLfLLl
+91 3|lLLfLDD  39|LLDfDLL  75|lLLfLDD  111|lLLfLDD  197|LLDfDLL  233|lLLfLDD  269|lLLfLDD
+92 4|DDfDD  40|DDfDD  76|DDfDD  112|DDfDD  198|DDfDD  234|DDfDD  270|DDfDD
+93 4|zzfzz  40|zzfzz  76|zzfzz  112|zzfzz  198|zzfzz  234|zzfzz  270|zzfzz
+90 20|LLDLLLLDLLL  56|LLDLLLLLLDLL  94|LLDLLLLDLLL  177|LLDLLLLLLDLL  214|LLDLLLLDLLL  250|LLDLLLLLLDLL
+91 20|LDLLDDLLLDL  57|LLLDDLLDLL  94|LDLLDDLLLDL  178|LLLDDLLDLL  214|LDLLDDLLLDL  251|LLLDDLLDLL
+92 21|DLDDDDLDD  57|DDLDDDDLDD  95|DLDDDDLDD  178|DDLDDDDLDD  215|DLDDDDLDD  251|DDLDDDDLDD
+93 21|zzzzzzzzz  58|zzzzzzzz  95|zzzzzzzzz  179|zzzzzzzz  215|zzzzzzzzz  252|zzzzzzzz
+85 24|w  62|w  98|w  183|w  218|w  256|w
+86 23|wYw  29|w  58|w  61|wYw  97|wYw  103|w  179|w  182|wYw  217|wYw  223|w  252|w  255|wYw
+87 21|w  24|w  28|wYw  57|wYw  62|w  65|w  95|w  98|w  102|wYw  178|wYw  183|w  186|w  215|w  218|w  222|wYw  251|wYw  256|w  259|w
+88 20|wYwLLLlLLwL  57|LwlLLLLwYw  94|wYwLLLlLLwL  178|LwlLLLLwYw  214|wYwLLLlLLwL  251|LwlLLLLwYw
+89 20|lwLLLDLLLLl  56|lLLLDLLLLwLl  94|lwLLLDLLLLl  177|lLLLDLLLLwLl  214|lwLLLDLLLLl  250|lLLLDLLLLwLl

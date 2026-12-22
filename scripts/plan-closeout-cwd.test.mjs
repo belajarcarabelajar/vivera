@@ -127,6 +127,44 @@ describe('readiness runs in the session worktree', () => {
     assert.equal(r.exitCode, 0);
   });
 
+  test('a skip_if that enters a merged session worktree that is gone runs in that session repository', () => {
+    const gone = path.join(tempDir('plan-closeout-gone-'), 'wt', 'demo');
+    const { root, plan } = checkout(`cd ${gone} && test -f marker && test ! -e ${gone}-two`);
+    writeFileSync(path.join(root, 'marker'), '');
+    const merged = { ...session('s-merged', gone, 'merged', 1), repo: root };
+    const r = cli(['--readiness', plan, '--registry', registry([merged]), '--timeout-s', '10'], currentIssueEnv(root, plan));
+    const out = r.stdout.toString();
+    assert.match(out, /^T1\tDONE\tcd /m);
+    assert.ok(out.includes(`readiness worktree gone: ${gone} -> ${root}`), out);
+    assert.equal(r.exitCode, 0, out);
+  });
+
+  test('a named test file is looked for in that repository too, so a missing one stays OPEN', () => {
+    const gone = path.join(tempDir('plan-closeout-gone-'), 'demo');
+    const { root, plan } = checkout(`cd ${gone} && bun test ./absent.test.mjs`);
+    const merged = { ...session('s-merged', gone, 'merged', 1), repo: root };
+    const r = cli(['--readiness', plan, '--registry', registry([merged]), '--timeout-s', '10']);
+    assert.match(r.stdout.toString(), /^T1\tOPEN\t.*missing: \.\/absent\.test\.mjs$/m);
+  });
+
+  test('an unfinished session, an existing worktree and another plan are never redirected', () => {
+    const gone = path.join(tempDir('plan-closeout-gone-'), 'demo');
+    const { root, plan } = checkout(`cd ${gone} && test -f marker`);
+    writeFileSync(path.join(root, 'marker'), '');
+    for (const s of [
+      { ...session('s-open', gone, 'open', 1), repo: root },
+      { ...session('s-other', gone, 'merged', 1, 'other-plan'), repo: root },
+    ]) {
+      const r = cli(['--readiness', plan, '--registry', registry([s]), '--timeout-s', '10']);
+      assert.match(r.stdout.toString(), /^T1\tOPEN\t/m, s.session);
+    }
+    const present = worktree(false);
+    const two = checkout(`cd ${present} && test -f marker`);
+    writeFileSync(path.join(two.root, 'marker'), '');
+    const r = cli(['--readiness', two.plan, '--registry', registry([{ ...session('s-merged', present, 'merged', 1), repo: two.root }]), '--timeout-s', '10']);
+    assert.match(r.stdout.toString(), /^T1\tOPEN\t/m, 'the worktree still exists, so it is what the probe reads');
+  });
+
   test('when every session of the plan is merged or closed, readiness keeps the default', () => {
     const { root, plan } = checkout('test -f marker');
     writeFileSync(path.join(root, 'marker'), '');

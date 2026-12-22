@@ -26,7 +26,7 @@ import { planFileOf, planMissingOf, withChildPlans } from './lib/registry-plan-f
 import { planFreshness } from './plan-publish.mjs';
 import { extractFrontmatter, reapGroup } from './ultra-plan-runner.mjs';
 import { runPlanCommand } from './lib/remote-runner.mjs';
-import { defaultCwd, rereadAtMain } from './lib/readiness-main.mjs';
+import { defaultCwd, landedPaths, redirectPaths, rereadAtMain } from './lib/readiness-main.mjs';
 import {
   BOXES_SHOWN, tickCommand, openStepBoxes, otherOpenBoxes, readinessVerdict, taskReadiness, openNowRows, evidenceLog,
 } from './lib/plan-readiness.mjs';
@@ -313,7 +313,11 @@ function readinessCli(opts) {
     }
   }
   const onOutput = logDir ? (id, r) => writeTaskLog(logDir, id, r) : undefined;
-  const tasks = rereadAtMain(taskReadiness(text, { run: bashRunner, cwd, timeoutMs, onOutput }), { sessions: reg?.sessions, planId: path.basename(planFile, '.md'), cwd, run: bashRunner, timeoutMs });
+  const planId = path.basename(planFile, '.md');
+  const gone = landedPaths(reg?.sessions, planId);
+  for (const [from, to] of gone) if (text.includes(from)) console.log(`readiness worktree gone: ${from} -> ${to} (merged session)`);
+  const redirect = (c) => redirectPaths(c, gone);
+  const tasks = rereadAtMain(taskReadiness(text, { run: bashRunner, cwd, timeoutMs, onOutput, redirect }), { sessions: reg?.sessions, planId, cwd, run: bashRunner, timeoutMs });
   const openNow = openNowRows(extractFrontmatter(text).body);
   for (const t of tasks) {
     console.log(`${t.id}\t${t.state}\t${t.skipIf}${t.missing ? `\tmissing: ${t.missing.join(', ')}` : ''}`);

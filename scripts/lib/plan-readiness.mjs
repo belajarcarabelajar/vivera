@@ -89,7 +89,8 @@ export function outputTail({ stdout, stderr }) {
   return lines.slice(-TAIL_LINES).map((l) => (l.length > TAIL_COLS ? `${l.slice(0, TAIL_COLS)}…` : l));
 }
 
-export function taskReadiness(planText, { run, cwd, timeoutMs, onOutput }) {
+// redirect rewrites the command that runs (readiness-main.mjs); the row keeps the plan's own text.
+export function taskReadiness(planText, { run, cwd, timeoutMs, onOutput, redirect = (c) => c }) {
   const { frontmatter } = extractFrontmatter(planText);
   const { tasks } = parseUltraPlanYaml(frontmatter);
   const lines = planText.split('\n');
@@ -99,9 +100,10 @@ export function taskReadiness(planText, { run, cwd, timeoutMs, onOutput }) {
     // No command means no machine proof, so only fully ticked step boxes stand in for it, labelled as asserted.
     if (kind === 'empty' || kind === 'sentinel') return { id: t.id, state: assertedState(lines, t.id), skipIf };
     // bun test exits 0 when a named file is missing, which would read an unmerged task as DONE.
-    const missing = missingTestPaths(skipIf, cwd);
+    const cmd = redirect(skipIf);
+    const missing = missingTestPaths(cmd, cwd);
     if (missing.length) return { id: t.id, state: 'OPEN', skipIf, missing, tail: ['not run: a named test file is missing'] };
-    const r = run(skipIf, { cwd, timeoutMs });
+    const r = run(cmd, { cwd, timeoutMs });
     const state = r.timedOut ? 'UNREAD' : r.exit === 0 ? 'DONE' : 'OPEN';
     if (onOutput) onOutput(t.id, r);
     return { id: t.id, state, skipIf, tail: outputTail(r) };

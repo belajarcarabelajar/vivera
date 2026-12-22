@@ -5,7 +5,7 @@ category: getting-started
 slug: repository-structure
 order: 2
 source: docs/guide/getting-started-repository-structure-1.md
-source_hash: "4975db7f378b"
+source_hash: "bc4d89a24147"
 ---
 
 <a id="repository-structure"></a>
@@ -37,7 +37,7 @@ vivera/
 ├── agents/
 │   ├── roles/                                   # Four role templates: researcher, implementer, debugger, reviewer
 │   └── crew.json                                # Assigns each Harvest Sprite a role and a color
-├── art/                                         # Pixel sources typed as text, painted into docs/images by scripts/pixel-art.mjs
+├── art/                                         # Pixel sources typed as text
 ├── mods/                                        # Claude Code mods, a local marketplace (vivera-mods)
 │   ├── lan-claude/                              # Phone control of local sessions over the LAN (not in the marketplace)
 │   ├── sprite-model-router/                     # PreToolUse hook on Agent: under an Opus parent, read-only sprites on Sonnet, Explore on Haiku
@@ -76,8 +76,7 @@ vivera/
 ├── scripts/
 │   ├── sync.sh                                  # Bidirectional sync (~/.config/ai <-> repo)
 │   ├── render-diagrams.sh                       # Render all mermaid blocks to SVG
-│   ├── pixel-art.mjs                            # Paint the pictures in art/ to SVG and PNG; --check fails when one is stale
-│   ├── pixel-art.test.mjs                       # Source format, density, layers, animation, and check mode tests
+│   ├── pixel-art.mjs                            # Paint art/ to SVG and PNG; --check finds a stale picture
 │   ├── validate-skill.mjs                       # Frontmatter, link, token, mermaid & a11y lint
 │   ├── check-runner-contract.mjs                # Fast structural check for runner frontmatter keys
 │   ├── check-duplicate-defs.mjs                 # Diff-scoped gate: a definition a branch adds whose name already exists elsewhere

@@ -220,3 +220,8 @@ test('an unknown picture name is a usage error', () => {
   expect(r.code).toBe(2);
   expect(r.text).toContain('moon');
 });
+
+test('the committed pictures match art/pictures.json and its sources', () => {
+  const r = spawnSync('bun', [SCRIPT, '--check', 'all'], { cwd: path.resolve(import.meta.dir, '..'), encoding: 'utf8' });
+  expect([r.status, r.stderr]).toEqual([0, '']);
+});

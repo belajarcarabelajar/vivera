@@ -69,10 +69,10 @@ const CATEGORIES = [
   },
 ];
 
-const RECOGNIZED_DIRS = ['scripts/', 'skills/', 'templates/', 'examples/', 'agents/', '.claude/agents/', 'snippets/', 'docs/', 'diagrams/', 'vault-index/', 'apps/', 'evals/'];
+const RECOGNIZED_DIRS = ['scripts/', 'skills/', 'templates/', 'examples/', 'agents/', '.claude/agents/', 'snippets/', 'docs/', 'diagrams/', 'vault-index/', 'apps/', 'evals/', 'art/'];
 const RECOGNIZED_FILES = [
   'snippets.manifest.json', 'README.md', 'AGENTS.md', 'CLAUDE.md', 'MEMORY.md', 'GLOSSARY.md', 'VIVERA.md',
-  'LICENSE', 'THIRD-PARTY-NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.gitignore', '.graphifyignore', 'puppeteer-config.json',
+  'LICENSE', 'THIRD-PARTY-NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.gitignore', '.gitattributes', '.graphifyignore', 'puppeteer-config.json',
 ];
 const CODE_EXT = /\.(?:mjs|cjs|js|sh|py)$/;
 // Path-like tokens: imports, spawn arguments, path.join segments, shell paths.

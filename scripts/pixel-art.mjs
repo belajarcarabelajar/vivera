@@ -59,13 +59,13 @@ function layDrawing(root, base, grid, src, at) {
   }
 }
 
-const blank = (w, h) => Array.from({ length: h }, () => Array(w).fill(null));
+const emptyGrid = (w, h) => Array.from({ length: h }, () => Array(w).fill(null));
 
 // Doubles a grid. A corner takes the colour of its two neighbours when they agree and the
 // opposite sides differ (the Scale2x rule), which turns a stair step into a slope. Nothing
 // changes at the edge of the canvas, where a neighbour is undefined.
 function double(grid) {
-  const out = blank(grid[0].length * 2, grid.length * 2);
+  const out = emptyGrid(grid[0].length * 2, grid.length * 2);
   grid.forEach((row, y) =>
     row.forEach((own, x) => {
       const [up, down, left, right] = [grid[y - 1]?.[x], grid[y + 1]?.[x], row[x - 1], row[x + 1]];
@@ -81,7 +81,7 @@ function double(grid) {
 }
 
 function paintLayer(root, base, [w, h], density, { src, at = [0, 0], details = {}, rows = [-at[1], h - at[1]] }) {
-  let grid = blank(w, h);
+  let grid = emptyGrid(w, h);
   for (const one of [src].flat()) layDrawing(root, base, grid, one, at);
   for (let size = 2; size <= density; size *= 2) {
     grid = double(grid);

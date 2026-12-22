@@ -12,8 +12,46 @@
           3,
           8
         ]
+      },
+      {
+        "src": "vivera/tails",
+        "at": [
+          3,
+          8
+        ]
       }
     ],
     "out": "docs/images/vivera/icon"
+  },
+  "body": {
+    "canvas": [
+      56,
+      98
+    ],
+    "scale": 10,
+    "layers": [
+      {
+        "src": "vivera/portrait",
+        "at": [
+          3,
+          -1
+        ]
+      },
+      {
+        "src": "vivera/body",
+        "at": [
+          3,
+          -1
+        ]
+      },
+      {
+        "src": "vivera/tails",
+        "at": [
+          3,
+          -1
+        ]
+      }
+    ],
+    "out": "docs/images/vivera/vivera"
   }
 }

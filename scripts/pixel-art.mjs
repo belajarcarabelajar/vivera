@@ -1,0 +1,162 @@
+#!/usr/bin/env bun
+// scripts/pixel-art.mjs
+//
+// Paints the hand-typed drawings under art/ into SVG and PNG. It only paints: every pixel is a
+// letter somebody typed, and nothing here draws, mirrors or fills.
+//
+//   art/palette.txt    "K #3b2218 outline": one letter, its colour, what it is for.
+//   art/**/*.px        "12 8|KyyK": row 12, from column 8, one letter per pixel. A dot or a gap is
+//                      empty. Two spaces separate pieces of one row. A colour line overrides the palette.
+//   art/pictures.json  name -> { canvas, scale, layers: [{ src, at }], out, group }
+//
+// Usage: bun scripts/pixel-art.mjs [--root <dir>] [--check] [<picture or group>... | all]
+// Exit:  0 painted or up to date, 1 bad source, stale or oversized picture, 2 unknown name.
+import fs from 'node:fs';
+import path from 'node:path';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
+
+const LIMIT = 300 * 1024;
+const COLOUR = /^(\S) (#[0-9a-f]{6})(\s|$)/;
+
+class SourceError extends Error {}
+
+function readColours(text, into = {}) {
+  for (const line of text.split('\n')) {
+    const m = line.match(COLOUR);
+    if (m) into[m[1]] = m[2];
+  }
+  return into;
+}
+
+// Lays one drawing over the grid, whose cells hold a colour or null.
+function layDrawing(root, base, grid, { src, at = [0, 0] }) {
+  const name = src + '.px';
+  const text = fs.readFileSync(path.join(root, 'art', name), 'utf8');
+  const colours = readColours(text, { ...base });
+  for (const line of text.split('\n')) {
+    if (line.trim() === '' || COLOUR.test(line)) continue;
+    const row = line.match(/^(\d+) +(\d+\|.*)$/);
+    if (!row) throw new SourceError(name + ': cannot read "' + line + '"');
+    const y = Number(row[1]) + at[1];
+    for (const piece of row[2].trim().split(/ {2,}/)) {
+      const [col, pixels] = piece.split('|');
+      const x = Number(col) + at[0];
+      if (!grid[y] || !(x >= 0) || x + pixels.length > grid[y].length) throw new SourceError(name + ': row ' + row[1] + ' leaves the canvas');
+      [...pixels].forEach((letter, i) => {
+        if (letter === '.') return;
+        if (!colours[letter]) throw new SourceError(name + ': row ' + row[1] + ' uses "' + letter + '", which has no colour');
+        grid[y][x + i] = colours[letter];
+      });
+    }
+  }
+}
+
+function toPaths(grid) {
+  const byColour = new Map();
+  grid.forEach((row, y) => {
+    for (let x = 0; x < row.length; ) {
+      let n = 1;
+      while (x + n < row.length && row[x + n] === row[x]) n++;
+      if (row[x]) byColour.set(row[x], (byColour.get(row[x]) ?? '') + 'M' + x + ' ' + y + 'h' + n + 'v1h-' + n + 'z');
+      x += n;
+    }
+  });
+  return [...byColour].map(([fill, d]) => '<path fill="' + fill + '" d="' + d + '"/>').join('\n');
+}
+
+function toSvg(grid, scale) {
+  const [w, h] = [grid[0].length, grid.length];
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w * scale + '" height="' + h * scale + '" shape-rendering="crispEdges">\n' + toPaths(grid) + '\n</svg>\n';
+}
+
+function toPng(grid, scale) {
+  const [w, h] = [grid[0].length * scale, grid.length * scale];
+  const raw = Buffer.alloc(h * (w * 4 + 1));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const colour = grid[Math.floor(y / scale)][Math.floor(x / scale)];
+      if (colour) raw.writeUInt32BE(parseInt(colour.slice(1) + 'ff', 16), y * (w * 4 + 1) + 1 + x * 4);
+    }
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    size.writeUInt32BE(data.length);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([size, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(w, 0);
+  header.writeUInt32BE(h, 4);
+  header.set([8, 6], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
+
+// Header and unpacked pixels: compressed bytes can differ between zlib versions, pixels cannot.
+function pngPixels(file) {
+  const at = file.indexOf('IDAT');
+  return Buffer.concat([file.subarray(0, 33), inflateSync(file.subarray(at + 4, at + 4 + file.readUInt32BE(at - 4)))]);
+}
+
+function isCurrent(file, wanted) {
+  if (!fs.existsSync(file)) return false;
+  const found = fs.readFileSync(file);
+  if (found.equals(wanted)) return true;
+  if (!file.endsWith('.png')) return false;
+  try {
+    return pngPixels(found).equals(pngPixels(wanted));
+  } catch {
+    return false;
+  }
+}
+
+function paint(root, base, { canvas: [w, h], scale, layers, out }) {
+  const grid = Array.from({ length: h }, () => Array(w).fill(null));
+  for (const layer of layers) layDrawing(root, base, grid, layer);
+  const files = { [out + '.svg']: Buffer.from(toSvg(grid, scale)), [out + '.png']: toPng(grid, scale) };
+  for (const [file, bytes] of Object.entries(files)) {
+    if (bytes.length >= LIMIT) throw new SourceError(file + ': ' + bytes.length + ' bytes, the limit is 300 KB');
+  }
+  return files;
+}
+
+function main(argv) {
+  const args = [...argv];
+  const rootAt = args.indexOf('--root');
+  const root = rootAt < 0 ? path.resolve(import.meta.dir, '..') : args.splice(rootAt, 2)[1];
+  const check = args.includes('--check');
+  const names = args.filter((a) => a !== '--check' && a !== 'all');
+  const pictures = JSON.parse(fs.readFileSync(path.join(root, 'art/pictures.json'), 'utf8'));
+  const unknown = names.filter((n) => !Object.entries(pictures).some(([key, p]) => key === n || p.group === n));
+  if (unknown.length) {
+    console.error('no picture or group named ' + unknown.join(', ') + ' in art/pictures.json');
+    return 2;
+  }
+  const base = readColours(fs.readFileSync(path.join(root, 'art/palette.txt'), 'utf8'));
+  let failed = 0;
+  for (const [key, picture] of Object.entries(pictures)) {
+    if (names.length && !names.includes(key) && !names.includes(picture.group)) continue;
+    try {
+      for (const [file, bytes] of Object.entries(paint(root, base, picture))) {
+        const target = path.join(root, file);
+        if (check) {
+          if (isCurrent(target, bytes)) continue;
+          failed = 1;
+          console.error(file + ': does not match its source, run bun scripts/pixel-art.mjs ' + key);
+        } else {
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.writeFileSync(target, bytes);
+          console.log(file + ': ' + bytes.length + ' bytes');
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof SourceError)) throw error;
+      failed = 1;
+      console.error(error.message);
+    }
+  }
+  if (!failed && check) console.log('pictures match their sources');
+  return failed;
+}
+
+process.exit(main(process.argv.slice(2)));

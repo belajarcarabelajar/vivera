@@ -1,0 +1,19 @@
+{
+  "icon": {
+    "canvas": [
+      56,
+      56
+    ],
+    "scale": 10,
+    "layers": [
+      {
+        "src": "vivera/portrait",
+        "at": [
+          3,
+          8
+        ]
+      }
+    ],
+    "out": "docs/images/vivera/icon"
+  }
+}

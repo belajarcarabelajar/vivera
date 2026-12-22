@@ -1,0 +1,28 @@
+One letter, one colour. A drawing can add its own letters or change these for itself.
+Skin, hair, scarf and cloth were approved with Vivera's portrait on 2026-12-22.
+
+K #3b2218 outline
+k #6b4029 soft outline, brows
+H #7d4627 hair
+h #a3623a hair light
+i #cf9058 hair shine
+J #55301c hair shade
+Y #fec700 scarf, the brand yellow
+y #ffe27a scarf light
+U #dd9c00 scarf shade
+u #a66a0a scarf deep shade
+S #e2a676 skin
+s #f0bf94 skin light
+T #c98557 skin shade
+t #a5633c skin deep shade
+P #d9775c blush
+W #fffaf0 eye light
+E #6e3b1c iris
+e #b8703a iris light
+B #2b1712 pupil
+M #a8483c mouth
+C #fbeed3 blouse
+c #dcc39b blouse shade
+A #8f4a36 lurik red brown
+a #dba76c lurik light stripe
+N #5a2c26 lurik dark stripe

@@ -6,7 +6,8 @@
 //
 //   art/palette.txt    "K #3b2218 outline": one letter, its colour, what it is for.
 //   art/**/*.px        "12 8|KyyK": row 12, from column 8, one letter per pixel. A dot or a gap is
-//                      empty. Two spaces separate pieces of one row. A colour line overrides the palette.
+//                      empty. Two spaces separate pieces of one row. "A*40" is a run of forty A, for flat
+//                      sky and soil. A colour line overrides the palette.
 //   art/pictures.json  name -> { canvas, scale, layers: [{ src, at }], out, group }
 //
 // Usage: bun scripts/pixel-art.mjs [--root <dir>] [--check] [<picture or group>... | all]
@@ -39,7 +40,8 @@ function layDrawing(root, base, grid, { src, at = [0, 0] }) {
     if (!row) throw new SourceError(name + ': cannot read "' + line + '"');
     const y = Number(row[1]) + at[1];
     for (const piece of row[2].trim().split(/ {2,}/)) {
-      const [col, pixels] = piece.split('|');
+      const [col, typed] = piece.split('|');
+      const pixels = typed.replace(/(\S)\*(\d+)/g, (_, letter, count) => letter.repeat(Number(count)));
       const x = Number(col) + at[0];
       if (!grid[y] || !(x >= 0) || x + pixels.length > grid[y].length) throw new SourceError(name + ': row ' + row[1] + ' leaves the canvas');
       [...pixels].forEach((letter, i) => {

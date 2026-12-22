@@ -53,5 +53,45 @@
       }
     ],
     "out": "docs/images/vivera/vivera"
+  },
+  "scene": {
+    "canvas": [
+      280,
+      140
+    ],
+    "scale": 4,
+    "layers": [
+      {
+        "src": "vivera/sky"
+      },
+      {
+        "src": "vivera/hills"
+      },
+      {
+        "src": "vivera/field"
+      },
+      {
+        "src": "vivera/portrait",
+        "at": [
+          122,
+          35
+        ]
+      },
+      {
+        "src": "vivera/body",
+        "at": [
+          122,
+          35
+        ]
+      },
+      {
+        "src": "vivera/tails",
+        "at": [
+          122,
+          35
+        ]
+      }
+    ],
+    "out": "docs/images/vivera/farm"
   }
 }

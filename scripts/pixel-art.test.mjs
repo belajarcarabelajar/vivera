@@ -58,6 +58,13 @@ test('a later layer covers an earlier one at its own position', () => {
   expect(pngPixel('out/dot', 1, 1)).toEqual([255, 0, 0, 255]);
 });
 
+test('a letter with a count is a run of that letter', () => {
+  put('art/dot.px', '0 0|R*2G\n');
+  expect(run().code).toBe(0);
+  expect(pngPixel('out/dot', 3, 0)).toEqual([255, 0, 0, 255]);
+  expect(pngPixel('out/dot', 4, 0)).toEqual([0, 255, 0, 255]);
+});
+
 test('a drawing can name colours of its own', () => {
   put('art/dot.px', 'R #0000ff blue here\n0 1|R\n');
   expect(run().code).toBe(0);

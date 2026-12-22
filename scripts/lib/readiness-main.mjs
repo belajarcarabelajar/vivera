@@ -8,9 +8,14 @@
 // OPEN there is then read again in a temporary detached worktree at origin/main
 // of the same repository; only a pass there changes its row. Offline: origin/main
 // is read as it is, never fetched.
+//
+// A skip_if written during the work often starts with `cd <session worktree>`.
+// The worktree is removed after the merge, so that probe failed forever and the
+// plan never read READY (4 vivera plans on 2026-12-23). landedPaths names those
+// worktrees, and the probe then runs in the repository of the merged session.
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { missingTestPaths } from './test-paths.mjs';
@@ -27,6 +32,23 @@ const gitExit = (cwd, ...args) => spawnSync('git', ['-C', cwd, ...args], { stdio
 export function planLanded(sessions, planId) {
   const own = sessions.filter((s) => s.plan === planId);
   return own.some((s) => s.state === 'merged') && own.every((s) => s.state === 'merged' || s.state === 'closed');
+}
+
+// Pairs [gone worktree, repository] of the plan's merged sessions. An unfinished session's gone worktree is
+// left alone: its work may exist nowhere else.
+export function landedPaths(sessions = [], planId) {
+  return sessions
+    .filter((s) => s.plan === planId && s.state === 'merged' && s.worktree && s.repo && !existsSync(s.worktree) && existsSync(s.repo))
+    .map((s) => [s.worktree, s.repo]);
+}
+
+// Replaces a path only where it ends, so /wt/demo never rewrites /wt/demo-two.
+export function redirectPaths(cmd, pairs) {
+  let out = cmd;
+  for (const [from, to] of pairs) {
+    out = out.split(from).reduce((a, rest) => a + (/^[\w.-]/.test(rest) ? from : to) + rest);
+  }
+  return out;
 }
 
 export function rereadAtMain(rows, { sessions = [], planId, cwd, run, timeoutMs, log = console.log }) {

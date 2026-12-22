@@ -153,6 +153,68 @@ describe('planSync', () => {
   });
 });
 
+describe('planSync over a graph that graphify already filled with Markdown', () => {
+  /** What `graphify update .` (0.9.77) writes for docs/handoff.md: a page and its headings, tagged `_origin: 'ast'`. */
+  function graphWithIndexedNote() {
+    const base = { file_type: 'document', source_file: 'docs/handoff.md', _origin: 'ast' };
+    return {
+      ...previousGraph(),
+      nodes: [
+        { id: 'code_foo', label: 'foo', file_type: 'code', source_file: 'scripts/x.mjs', _origin: 'ast' },
+        { ...base, id: 'graphify_page', label: 'handoff.md', node_kind: 'page', source_location: 'L1' },
+        { ...base, id: 'graphify_h1', label: 'Session handoff', node_kind: 'heading', source_location: 'L5' },
+        { ...base, id: 'graphify_h2', label: 'Next action', node_kind: 'heading', source_location: 'L7' },
+      ],
+      links: [
+        { source: 'graphify_page', target: 'graphify_h1', relation: 'contains' },
+        { source: 'graphify_h1', target: 'graphify_h2', relation: 'contains' },
+      ],
+    };
+  }
+
+  test('adds no second copy of a file graphify indexed, and keeps its ids', () => {
+    const root = fixture({ 'docs/handoff.md': NOTE });
+    try {
+      const previous = graphWithIndexedNote();
+      const { graph, alreadyIndexed } = planSync({ root, files: ['docs/handoff.md'], previous });
+      expect(graph.nodes.map((n) => n.id).sort()).toEqual(['code_foo', 'graphify_h1', 'graphify_h2', 'graphify_page']);
+      expect(graph.links.length).toBe(2);
+      expect(alreadyIndexed).toBe(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('still adds a file graphify did not index', () => {
+    const root = fixture({ 'docs/handoff.md': NOTE, 'docs/other.md': OTHER });
+    try {
+      const { graph, alreadyIndexed } = planSync({
+        root,
+        files: ['docs/handoff.md', 'docs/other.md'],
+        previous: graphWithIndexedNote(),
+      });
+      expect(graph.nodes.filter((n) => n.source_file === 'docs/handoff.md').length).toBe(3);
+      expect(graph.nodes.filter((n) => n.source_file === 'docs/other.md').map((n) => n.node_kind).sort()).toEqual(['document', 'heading']);
+      expect(alreadyIndexed).toBe(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('a code or concept node citing a Markdown file does not count as indexed', () => {
+    const root = fixture({ 'docs/other.md': OTHER });
+    try {
+      const previous = graphWithIndexedNote();
+      previous.nodes.push({ id: 'c', label: 'A claim', file_type: 'concept', source_file: 'docs/other.md', _origin: 'ast' });
+      const { graph, alreadyIndexed } = planSync({ root, files: ['docs/other.md'], previous });
+      expect(graph.nodes.some((n) => n.node_kind === 'heading' && n.source_file === 'docs/other.md')).toBe(true);
+      expect(alreadyIndexed).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('gateVerdict', () => {
   test('passes when the union grows or holds', () => {
     expect(gateVerdict({ nodes: [{ id: 'a' }, { id: 'b' }] }, { nodes: [{ id: 'a' }] }).pass).toBe(true);

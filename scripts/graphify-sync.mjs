@@ -5,13 +5,14 @@
 //
 // THE GAP THIS CLOSES.
 //
-// `graphify update .` cannot index Markdown. Its help reads "re-extract code
-// files and update the graph (no LLM needed)" and its implementation calls
-// `_rebuild_code`; it parses code. A session that produces a plan, a batch
-// manifest, a spike report, a handoff, a progress log or a learning ledger
-// therefore leaves `graphify-out/graph.json` describing only the code it wrote,
-// not the documents it generated — and `graphify query` answers questions about
-// a repository that, as far as it knows, never wrote anything down.
+// This script was written when `graphify update .` parsed code only. graphify
+// 0.9.77 indexes Markdown itself: a `page` node per file, its headings and its
+// links, tagged `_origin: 'ast'`. What is left for this script is the Markdown
+// graphify did not index, for example a document written after the last update.
+// A file graphify already indexed is skipped, because this layer names headings
+// differently: measured in bcb on 2026-12-23, it added a second copy of 13,000
+// headings, and the next `graphify update .` dropped them, saw 59,560 nodes
+// fall to 46,587, and refused to write the graph.
 //
 // The fix is the deterministic half of the vault-index pipeline. A note's
 // structure — its frontmatter title, its ATX headings, its wikilinks — is
@@ -120,6 +121,25 @@ export function buildDocIdBySourceFile(chunks) {
 }
 
 /**
+ * The files whose Markdown graphify indexed itself.
+ *
+ * Only an `_origin: 'ast'` document node counts (its page or a heading). A
+ * concept or code node may cite a Markdown file that was never indexed.
+ *
+ * @param {{nodes?: object[]}} previous
+ * @returns {Set<string>} source_file values
+ */
+export function filesIndexedByGraphify(previous) {
+  const indexed = new Set();
+  for (const node of previous?.nodes ?? []) {
+    if (node?._origin === 'ast' && node.file_type === 'document' && filled(node.source_file) !== null) {
+      indexed.add(node.source_file);
+    }
+  }
+  return indexed;
+}
+
+/**
  * Build the merged graph, in memory. No filesystem writes.
  *
  * Split from the CLI so the interesting behaviour is testable without a real
@@ -129,13 +149,17 @@ export function buildDocIdBySourceFile(chunks) {
  * @param {{root: string, files: string[], previous: object,
  *   ghostPolicy?: 'drop'|'reattribute'}} opts
  * @returns {{graph: object, idBySourceFile: Map<string, string>,
- *   structuralReport: object, normalization: object, mergeReport: object}}
+ *   structuralReport: object, normalization: object, mergeReport: object,
+ *   alreadyIndexed: number}} alreadyIndexed counts the files skipped because
+ *   graphify indexed them
  */
 export function planSync({ root, files, previous, ghostPolicy = 'reattribute' }) {
   if (typeof root !== 'string' || root === '') throw new TypeError(`root must be a non-empty path, got ${JSON.stringify(root)}`);
   if (!Array.isArray(files)) throw new TypeError(`files must be an array, got ${typeof files}`);
 
-  const { chunk, report: structuralReport } = structural(root, files, { knownPaths: files });
+  const indexed = filesIndexedByGraphify(previous);
+  const pending = files.filter((f) => !indexed.has(f));
+  const { chunk, report: structuralReport } = structural(root, pending, { knownPaths: files });
   const idBySourceFile = buildDocIdBySourceFile([{ name: STRUCTURAL_CHUNK_NAME, chunk }]);
   const { previous: normalized, report: normalization } = normalizePreviousIds(previous, idBySourceFile);
   const { graph, report: mergeReport } = merge([{ name: STRUCTURAL_CHUNK_NAME, chunk }], {
@@ -143,7 +167,7 @@ export function planSync({ root, files, previous, ghostPolicy = 'reattribute' })
     ghostPolicy,
   });
 
-  return { graph, idBySourceFile, structuralReport, normalization, mergeReport };
+  return { graph, idBySourceFile, structuralReport, normalization, mergeReport, alreadyIndexed: files.length - pending.length };
 }
 
 /**
@@ -305,8 +329,9 @@ function flagValue(argv, flag) {
 function usage() {
   console.log(`Usage: bun scripts/graphify-sync.mjs [options] [file.md ...]
 
-Registers this repository's Markdown in graphify-out/graph.json as structural
-chunk nodes (one document node per file, plus its headings and wikilinks).
+Registers the Markdown that \`graphify update .\` did not index in
+graphify-out/graph.json as structural chunk nodes (one document node per file,
+plus its headings and wikilinks). Files graphify indexed are skipped.
 
 Options:
   --dry-run        report what would change, write nothing
@@ -348,13 +373,14 @@ function main() {
 
   const files = positional.length > 0 ? positional.map((f) => f.trim()).filter(Boolean).sort() : repoDocPaths(root);
   const previous = readGraph(graphPath);
-  const { graph, structuralReport, normalization, mergeReport } = planSync({ root, files, previous });
+  const { graph, structuralReport, normalization, mergeReport, alreadyIndexed } = planSync({ root, files, previous });
   const gate = gateVerdict(graph, previous);
 
   console.log('--- graphify-sync ---');
   console.log(`  root:              ${root}`);
   console.log(`  graph:             ${graphPath}`);
   console.log(`  eligible docs:     ${files.length}`);
+  console.log(`  already indexed:   ${alreadyIndexed} (by graphify update, skipped)`);
   console.log(`  files read:        ${structuralReport.filesRead}`);
   console.log(`  files unreadable:  ${structuralReport.filesUnreadable}`);
   console.log(`  files outside:     ${structuralReport.filesOutsideRoot}`);

@@ -86,9 +86,9 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## Harvest Sprites artwork
 
-- Location in this repo: `docs/images/harvest-sprites-crew.png` and `docs/images/sprites/`.
-- The illustration and the seven portraits are original artwork drawn for this repository as SVG
-  (sources beside each PNG) and are covered by its MIT license. They replace, since 2026-10-27,
-  game artwork from the Harvest Moon Wiki that earlier commits carried. Only the sprite names and
+- Location in this repo: `docs/images/sprites/`, with the pixel sources in `art/sprites/`.
+- The banner and the seven portraits are original pixel art drawn for this repository and are covered by
+  its MIT license. No game artwork was traced, sampled, or copied. The first original set replaced, on
+  2026-10-27, game artwork from the Harvest Moon Wiki that earlier commits carried. Only the sprite names and
   their rainbow colors come from *Harvest Moon: Back to Nature*.
 - The game facts on the sprites page and their sources are listed in `docs/vivera-glossary.md`.

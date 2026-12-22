@@ -1,0 +1,33 @@
+L #5f9a3a leaf
+l #97c95a leaf light
+D #3b6a2a leaf vein
+w #fffaf0 flower
+v #e39ab4 pink flower
+V #c0668a turnip top
+X #f7efe2 turnip
+r #dc4a35 strawberry
+e #9ccc68 cabbage
+E #c9e89a cabbage light
+z #5b3724 wet soil
+58 42|l..l  87|l...l  132|l..l  177|l...l  222|l..l  267|l...l
+59 42|LllL  87|Ll.lL  132|LllL  177|Ll.lL  222|LllL  267|Ll.lL
+60 43|LL  88|LLL  133|LL  178|LLL  223|LL  268|LLL
+61 43|DD  89|D  133|DD  179|D  223|DD  269|D
+65 42|l.l.l  133|eee  224|l.l.l
+66 41|lLlLlLl  86|lLLLl  131|eEEEEe  177|lLLLl  223|lLlLlLl  267|lLLLl
+67 41|LLLDLLL  85|lLLwLLl  130|eEeeEEEe  176|lLLwLLl  223|LLLDLLL  266|lLLwLLl
+68 42|VVVVV  85|LLwYwLL  130|eEEeEeEe  176|LLwYwLL  224|VVVVV  266|LLwYwLL
+69 42|VVVVV  85|rLLwLrL  130|eEeEEeEe  176|rLLwLrL  224|VVVVV  266|rLLwLrL
+70 42|XXXXX  85|rrLrLrr  130|LeEEEeeL  176|rrLrLrr  224|XXXXX  266|rrLrLrr
+71 41|zzzzzzz  85|DrDrDrD  131|LLLLLL  176|DrDrDrD  223|zzzzzzz  266|DrDrDrD
+72 85|zzzzzzz  131|zzzzzz  176|zzzzzzz  266|zzzzzzz
+78 45|w  182|v  270|w
+79 44|wYw  91|v  134|w  181|vYv  227|w  269|wYw
+80 45|w  90|vYv  133|wYw  182|v  226|wYw  270|w
+81 45|D  91|v  134|w  182|D  227|w  270|D
+82 91|D  134|D  227|D
+78 3|w  315|v
+79 2|wYw  314|vYv
+80 3|w  315|v
+81 3|D  315|D
+88 30|l.l  98|l.l  160|l.l  214|l.l  292|l.l

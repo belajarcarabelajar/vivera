@@ -10,7 +10,9 @@ Technical terms of the pipeline. The Harvest Moon flavour terms live in `docs/vi
 - **First failure:** the earliest turn in a session where the pipeline went wrong; later symptoms of the same mistake are not noted.
 - **Hook block:** a tool call a PreToolUse hook refused, counted per hook from the hook's script name.
 - **Kept-open record:** the owner's "keep open" answer for a plan, stored with the plan's hash and a reason; it lapses when the plan text changes.
+- **Look-check:** the owner looks at a finished drawing and accepts it or asks for a change, before the next drawing starts.
 - **Owner label:** the owner's pass or fail verdict on one saved eval attempt, with a short reason, stored beside the scorer's verdict (`scripts/eval-label.mjs`).
+- **Pixel source:** a `.px` text file in `art/` that holds one drawing as typed rows of colour letters; `scripts/pixel-art.mjs` paints it.
 - **Retired rule ID:** a memory rule ID removed from its topic file and recorded in the `Retired:` line of `MEMORY.md`; never reused.
 - **Rule audit:** the read-only report that lists each memory rule with its age, missing cited paths, and linking eval scenarios.
 - **Same call again:** after a hook block, a later call, after the block result, in the same transcript with the same tool and input.

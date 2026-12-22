@@ -5,11 +5,11 @@ category: getting-started
 slug: introduction
 order: 1
 source: README.md
-source_hash: "3ecdc60ac8ff"
+source_hash: "0196157014b2"
 ---
 
 <p align="center">
-  <img alt="Vivera, maskot proyek ini: seorang gadis berambut pendek yang tersenyum, mengenakan kostum maid cyberpunk biru dengan celemek holografik, memegang tablet clipboard yang menyala di jalan kota neon yang diguyur hujan." src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/vivera.jpg" width="100%">
+  <img alt="Vivera, maskot proyek ini, dalam gambar piksel: perempuan muda berambut cokelat pendek dengan kerudung kepala kuning dan rok hijau bertepi lurik berdiri di kebun sayur saat matahari terbit sambil memegang lobak yang baru dipanen. Lobak, stroberi, kubis, timun, dan kentang tumbuh di belakangnya." src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/vivera/farm.svg" width="100%">
   <br>
   <em>Vivera, nama fiktif yang terinspirasi dari Elli dalam Harvest Moon: Back to Nature.</em>
 </p>
@@ -37,13 +37,13 @@ Jalankan `./install.sh --dry-run` lebih dulu untuk melihat apa yang akan dilakuk
 
 <table align="center">
   <tr>
-    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/chef.png" alt="Chef, Harvest Sprite merah" width="72"></a><br><b>Chef</b></td>
-    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/nappy.png" alt="Nappy, Harvest Sprite oranye" width="72"></a><br><b>Nappy</b></td>
-    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/hoggy.png" alt="Hoggy, Harvest Sprite kuning" width="72"></a><br><b>Hoggy</b></td>
-    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/timid.png" alt="Timid, Harvest Sprite hijau" width="72"></a><br><b>Timid</b></td>
-    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/aqua.png" alt="Aqua, Harvest Sprite biru muda" width="72"></a><br><b>Aqua</b></td>
-    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/staid.png" alt="Staid, Harvest Sprite biru tua" width="72"></a><br><b>Staid</b></td>
-    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/bold.png" alt="Bold, Harvest Sprite ungu" width="72"></a><br><b>Bold</b></td>
+    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/chef.png" alt="Chef, Harvest Sprite merah, tertawa, bertudung tomat, memegang cangkul" width="72"></a><br><b>Chef</b></td>
+    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/nappy.png" alt="Nappy, Harvest Sprite oranye, tersenyum, bertudung labu, memegang sekop kecil" width="72"></a><br><b>Nappy</b></td>
+    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/hoggy.png" alt="Hoggy, Harvest Sprite kuning, tertidur sambil berdiri, bertudung labu kuning, memegang garu" width="72"></a><br><b>Hoggy</b></td>
+    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/timid.png" alt="Timid, Harvest Sprite hijau, cemas, bertudung paprika, memegang kaca pembesar" width="72"></a><br><b>Timid</b></td>
+    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/aqua.png" alt="Aqua, Harvest Sprite biru muda, tenang, bertudung bunga biru dan berpita putih, memegang kaca pembesar" width="72"></a><br><b>Aqua</b></td>
+    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/staid.png" alt="Staid, Harvest Sprite biru tua, serius, bertudung bluberi dan berkacamata, memegang papan klip" width="72"></a><br><b>Staid</b></td>
+    <td align="center"><a href="/id/docs/reference/harvest-sprites/"><img src="https://raw.githubusercontent.com/belajarcarabelajar/vivera/main/docs/images/sprites/bold.png" alt="Bold, Harvest Sprite ungu, menyeringai, bertudung terung, memegang jaring serangga" width="72"></a><br><b>Bold</b></td>
   </tr>
 </table>
 

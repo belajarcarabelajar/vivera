@@ -1,0 +1,118 @@
++ #8fa653 skirt, between green and light
+- #6a7f3b skirt, between green and shade
+G #7b8f45 skirt
+F #596b30 skirt shade
+~ #eddbb8 blouse, between cream and shade
+^ #a34f74 turnip top shade
+% #8f5c36 boot, between brown and light
+@ #5f3920 boot shade
+& #4d8433 leaf, between green and vein
+L #5f9a3a leaf
+l #97c95a leaf light
+D #3b6a2a leaf vein
+v #e39ab4 turnip top light
+X #f7efe2 turnip
+x #d8c3bd turnip shade
+94 21|~
+95 21|~
+96 20|~~
+97 20|~~
+98 19|~~
+99 19|~~
+100 19|~~
+101 19|~~
+102 18|~~
+103 18|~~~
+104 17|~~~
+111 18|mmmmm
+112 18|mmmmmm
+113 19|mmmmmm
+114 20|mmmmmm
+115 21|mmmmmm
+116 23|mmmmm
+117 25|mmmm
+111 74|oooo
+112 73|oooo
+113 72|oooo
+114 71|oooo
+115 70|oooo
+116 68|oooo
+117 66|oooo
+92 35|&&  60|l
+93 36|&&  59|ll  66|&
+94 37|&&  58|l  65|&
+95 38|&&  64|&
+96 39|&&  63|&
+97 46|&  50|&
+98 46|&  50|&
+99 48|&  50|LLLLL
+100 48|&&DDLLLL
+101 47|&DDDDLLL
+102 46|&DDDDD&L
+103 45|&DDDDDD&
+109 54|^^^^
+110 55|^^^^^
+111 57|^^^^^
+112 57|^^^^
+113 58|^^^
+114 58|^^
+114 41|vv
+115 41|v
+116 47|xx
+118 39|xxxx
+121 45|xxxxx
+120 30|SSmSoKXXXXXXXXXXXXXXXXXXXxxxxxKoSSSS
+121 30|SSmmSoKXXXXXXXXxxxXXXXXXxxxxxKoSSSSo
+122 30|SSSmmSKXXXXXXXXXXXXXXXXXxxxxxKSSSSSo
+123 30|oSSmmSoKXXXXXXXXXXXXXXXxxxxxKoSSSSoo
+124 30|oSSSmmSKXXXXXXXXXXXXXXXxxxxxKSSSSooT
+125 30|ToSSSmSSKKXXXXXXXXXXXXxxxxKKSSSSSooT
+126 30|ToSSSSmSSSKKXXKKXXXXKKxxKKSSSSSSSooT
+127 30|KToSSSSSSKmSKKmSKXXKmSKKmSKSSSSSSooK
+128 30|KKToSSSSSKmSoKmSoKKmSoKmSoKSSSSSooKK
+129 30|FKKTooSSSTmSoTmSoKKmSoTmSoTSSSooTKKF
+130 30|FFKKTTooSTmSoTmSoKKmSoTmSoTSooTTKKFF
+131 30|FFFKKKTTToSSoTSSoKKSSoTSSoTTTTKKKFFF
+132 30|FFFFFKKKKTTooTTooKKTooTTooTTKKKKFFFF
+133 30|FFFFFFFFKKKKTTTTKKKKTTTTKKKKFFFFFFFF
+134 30|FFFFFFFFFFFKKKKKKKKKKKKKKFFFFFFFFFFF
+136 38|--  42|---  52|--  56|---
+138 38|--  42|+  52|--  56|+
+139 38|--  42|+  52|--  56|+
+140 26|-  30|+  38|--  42|++  52|--  56|++  67|-  71|+
+141 26|-  30|+  38|--  42|++  52|--  56|++  67|-  71|+
+142 26|-  30|+  38|--  42|++  52|--  56|++  67|-  71|+
+143 26|-  30|+  38|--  42|++  52|--  56|++  67|-  71|+
+144 26|-  30|+  38|--  42|++  52|--  56|++  67|-  71|+
+145 26|-  30|+  38|--  42|++  52|--  56|++  67|-  71|+
+146 26|-  30|+  38|--  42|++  52|--  56|++  67|-  71|+
+147 26|-  30|+  38|--  42|++  52|--  56|++  67|-  71|+
+148 25|-  30|+  38|--  42|++  52|--  56|++  67|-  72|+
+149 25|-  29|+  38|--  42|++  52|--  56|++  68|-  72|+
+150 24|-  29|+  38|--  42|++  52|--  56|++  68|-  73|+
+151 24|-  29|+  38|--  42|++  52|--  56|++  69|-  73|+
+152 23|-  28|++  38|--  42|++  52|--  56|++  69|-  74|+
+153 23|-  28|++  38|--  42|++  52|--  56|++  69|-  74|+
+154 23|-  28|++  38|--  42|+++  52|--  56|+++  69|-  74|+
+155 23|-  28|++  38|--  42|+++  52|--  56|+++  69|-  74|+
+156 23|-  28|++  38|--  42|+++  52|--  56|+++  69|-  74|+
+157 23|-  28|++  38|--  42|+++  52|--  56|+++  69|-  75|+
+158 22|-  28|++  38|--  42|+++  52|--  56|+++  70|-  76|+
+159 22|-  28|++  38|--  42|+++  52|--  56|+++  70|-  76|+
+164 10|AaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaA
+165 10|AaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaA
+166 10|AaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaA
+167 10|AaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaA
+168 10|AaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaA
+169 11|aaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaaANNAAAaa
+179 32|%%  41|@@@  54|%%  65|@@@
+180 31|%%  40|@@@@  54|%%  64|@@@@
+181 28|@@@@@@@@@@@@@@@@  52|@@@@@@@@@@@@@@@@
+182 30|%%%  41|@@@  54|%%  65|@@@
+183 30|%%%  41|@@@  54|%%  65|@@@
+184 30|%%%  41|@@@  54|%%  66|@@@
+185 29|%%%  41|@@@  54|%%  67|@@
+186 28|%%%  40|@@@@  54|%%  67|@@@
+187 27|%%%%  39|@@@@@  54|%%%  67|@@@@
+188 27|%%%%  37|@@@@@@@  54|%%%  65|@@@@@@
+189 26|@@@@@@@@@@@@@@@@@@  52|@@@@@@@@@@@@@@@@@@@@

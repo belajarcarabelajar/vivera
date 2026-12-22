@@ -1,0 +1,90 @@
+92 71|zzzzzzzzz  112|zzzzzzzzz
+93 66|zzzzzzzzzzzzzzzz  109|zzzzzzzzzzzzzzzz
+94 64|zzzzz......zzzzzzzz  108|zzzzzzz......zzzzzz
+95 81|zzz  109|zz  125|zzz
+96 66|TTTTTTTTTTTTT  113|TTTTTTTTTTTTT
+98 60|.........KKKKKKK........  108|........KKKKKKK.........
+99 60|......KKKKKKKKKKKKK.....  108|.....KKKKKKKKKKKKK......
+100 60|...KKKKKKKKKKKKKKKKKK...  108|...KKKKKKKKKKKKKKKKKK...
+101 60|K.KKKKKKBBBBBBBBKKKKKK..  108|..KKKKKKBBBBBBBBKKKKKK.K
+102 60|.KKKKKRBBBEEEEEEBBRKKKK.  108|.KKKKRBBEEEEEEBBBRKKKKK.
+103 60|..KKRRBBWWWWEEEEEBBRKKK.  108|.KKKRBBWWWWEEEEEBBRRKK..
+104 60|KKKRwBBWWWWWWEEEEEBBwKK.  108|.KKwBBWWWWWWEEEEEBBwRKKK
+105 60|.KKwwBEWWWWWWBBBEEEBwKK.  108|.KKwBEWWWWWWBBBEEEBwwKK.
+106 60|.KwwwBEWWWWWBBBBBEEBwKp.  108|.pKwBEWWWWWBBBBBEEBwwwK.
+107 60|.KwwwBEEWWWBBBBBBBEBw.p.  108|.p.wBEEWWWBBBBBBBEBwwwK.
+108 60|.KwwwBEEBBBBBBBBBBEBw...  108|...wBEEBBBBBBBBBBEBwwwK.
+109 60|..wwwBEEBBBBBBBBBBEBw...  108|...wBEEBBBBBBBBBBEBwww..
+110 60|..wwwBEeBBBBBBBBBBeBw...  108|...wBEeBBBBBBBBBBeBwww..
+111 60|..wwwBEeEBBBBBBBBEeBw...  108|...wBEeEBBBBBBBBEeBwww..
+112 60|..wwwBEeeBBBBBBBEeeBw...  108|...wBEeeBBBBBBBEeeBwww..
+113 60|..RwwBEeeEBBBBBEeeEBR...  108|...RBEeeEBBBBBEeeEBwwR..
+114 60|...RwBEeOeEEBBEeOeEBo...  108|....BEeOeEEBBEeOeEBwR...
+115 60|...RwBBeOOeeeeeOWWeBo...  108|....BBeOOeeeeeOWWeBwR...
+116 60|...owBBeeOOeOeOOWWBK....  108|....KBeeOOeOeOOWWBBwo...
+117 60|....obBBeeOOOOOOeBbo....  108|....obBeeOOOOOOeBBbo....
+118 60|.....obbBEeeOeeEBbo.....  108|.....obBEeeOeeEBbbo.....
+119 60|...b.b.obBBEEEBBbo......  108|......obBBEEEBBbo.b.b...
+120 60|......ookbBBBBBbko......  108|......okbBBBBBbkoo......
+121 60|........okkkkkko........  108|........okkkkkko........
+114 98|o
+115 98|o
+116 99|o
+117 99|o
+118 95|mm  99|o
+119 95|mm  99|oo
+120 94|mmm  100|o
+121 93|mmmm..oo
+122 93|mssm..oT
+123 92|ommm..oTT
+124 93|TT.oo.TT
+125 94|ooTTTo
+126 66|P..P..P  119|P..P..P
+127 65|P..P..P  118|P..P..P
+128 64|P..P..P  117|P..P..P
+130 95|oo
+131 95|oo
+132 84|oM....................Mo
+133 85|MMM................MMM
+134 87|rMMMM........MMMMr
+135 89|rrrMMMMMMMMrrr
+136 90|rrpppprrrrrr
+137 91|rrpprrrrrr
+138 93|oTTTTo
+140 91|oooooooooo
+66 99|ii
+67 97|ii
+68 95|ss
+69 93|ss
+70 91|ss
+71 89|ss
+72 88|ss
+73 87|s
+74 86|s
+75 85|i
+76 84|i
+78 82|i
+79 81|i
+70 82|z
+71 80|zz
+72 78|zz
+73 77|z
+74 76|z
+75 75|z
+76 74|z
+77 73|z
+78 72|z
+79 71|z
+80 70|z
+81 69|z
+82 68|z
+83 67|z
+84 90|z  102|z
+85 90|z  102|z
+86 89|z  103|z
+87 89|z  103|z
+88 88|z  103|z
+89 88|z  104|z
+90 87|z  104|z
+91 86|z  105|z
+92 86|z

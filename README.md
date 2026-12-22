@@ -1,7 +1,7 @@
 # Vivera: Ultimate All-in-One AI Coding Agent Pipeline
 
 <p align="center">
-  <img alt="Vivera, the project's mascot: a smiling short-haired girl in a blue cyberpunk maid outfit with a holographic apron, holding a glowing clipboard tablet in a rainy neon city street." src="docs/images/vivera.jpg" width="100%">
+  <img alt="Vivera, the project's mascot, in pixel art: a young woman with short brown hair, a yellow kerchief, and a green skirt with a striped hem stands in a vegetable field at sunrise and holds a freshly picked turnip. Turnips, strawberries, cabbages, cucumbers, and potatoes grow behind her." src="docs/images/vivera/farm.svg" width="100%">
   <br>
   <em>Vivera, a fictional name inspired by Elli from Harvest Moon: Back to Nature.</em>
 </p>
@@ -31,13 +31,13 @@ Run `./install.sh --dry-run` first to see what it would do without writing anyth
 
 <table align="center">
   <tr>
-    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/chef.png" alt="Chef, the red Harvest Sprite" width="72"></a><br><b>Chef</b></td>
-    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/nappy.png" alt="Nappy, the orange Harvest Sprite" width="72"></a><br><b>Nappy</b></td>
-    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/hoggy.png" alt="Hoggy, the yellow Harvest Sprite" width="72"></a><br><b>Hoggy</b></td>
-    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/timid.png" alt="Timid, the green Harvest Sprite" width="72"></a><br><b>Timid</b></td>
-    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/aqua.png" alt="Aqua, the light blue Harvest Sprite" width="72"></a><br><b>Aqua</b></td>
-    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/staid.png" alt="Staid, the dark blue Harvest Sprite" width="72"></a><br><b>Staid</b></td>
-    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/bold.png" alt="Bold, the purple Harvest Sprite" width="72"></a><br><b>Bold</b></td>
+    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/chef.png" alt="Chef, the red Harvest Sprite, laughing in a tomato hood and holding a hoe" width="72"></a><br><b>Chef</b></td>
+    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/nappy.png" alt="Nappy, the orange Harvest Sprite, smiling in a pumpkin hood and holding a trowel" width="72"></a><br><b>Nappy</b></td>
+    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/hoggy.png" alt="Hoggy, the yellow Harvest Sprite, asleep on its feet in a squash hood and holding a rake" width="72"></a><br><b>Hoggy</b></td>
+    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/timid.png" alt="Timid, the green Harvest Sprite, looking worried in a bell pepper hood and holding a magnifier" width="72"></a><br><b>Timid</b></td>
+    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/aqua.png" alt="Aqua, the light blue Harvest Sprite, calm in a blue flower hood and a white bow, holding a magnifier" width="72"></a><br><b>Aqua</b></td>
+    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/staid.png" alt="Staid, the dark blue Harvest Sprite, serious in a blueberry hood and glasses, holding a clipboard" width="72"></a><br><b>Staid</b></td>
+    <td align="center"><a href="docs/guide/reference-harvest-sprites.md"><img src="docs/images/sprites/bold.png" alt="Bold, the purple Harvest Sprite, grinning in an eggplant hood and holding a bug net" width="72"></a><br><b>Bold</b></td>
   </tr>
 </table>
 

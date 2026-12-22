@@ -102,3 +102,16 @@ test('the eval suite passes --budget-usd 20, so every flaky scenario gets its fi
   expect(cmd).toContain('--budget-usd');
   expect(cmd[cmd.indexOf('--budget-usd') + 1]).toBe('20');
 });
+
+test('a pixel source or its picture runs the picture check; .gitattributes keeps the full list', () => {
+  const sources = {
+    'scripts/pixel-art.test.mjs': fs.readFileSync(path.join(import.meta.dir, 'pixel-art.test.mjs'), 'utf8'),
+  };
+  const tests = (p) => {
+    const plan = planChecks([p], { sources });
+    return [plan.full, plan.suites.find((s) => s.name === 'tests')?.cmd.at(-1)];
+  };
+  expect(tests('art/vivera/portrait.px')).toEqual([false, './scripts/pixel-art.test.mjs']);
+  expect(tests('docs/images/sprites/chef.png')).toEqual([false, './scripts/pixel-art.test.mjs']);
+  expect(planChecks(['.gitattributes'], { sources }).full).toBe(true);
+});

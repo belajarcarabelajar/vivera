@@ -1,0 +1,115 @@
+40 47|oo  65|HH
+41 46|ooo  63|HHHH
+42 45|ooSoo  63|HHHH
+43 44|ooSSSoo  61|ooHHHHHH
+44 42|oooSSSSSo  61|ooHHHHHH
+45 40|ooooSSSSSSSoo  60|oSooHHHHH
+46 34|oooooooS*10ooooooooSSSooHHH
+47 34|oooS*26ooohH
+48 28|ooooS*32oTTT
+49 28|oS*36oTT
+50 28|oS*36oTT
+51 28|oS*36oTT
+52 28|oS*36oTT
+53 28|oS*36oTT
+54 28|oS*36oTT
+55 28|oS*36oTT
+56 28|oS*36oTT
+57 28|oS*36oTT
+58 28|oS*36oTT
+59 28|oS*36oTT
+60 28|oS*36oTT
+61 28|oSSSpppppS*21pppppSSSoT
+62 28|oSSppPPPppS*19ppPPPppSSoT
+63 30|SppPPPPpS*20pPPPPppS
+64 30|SppppppS*22ppppppS
+65 31|SpppS*26pppS
+66 32|oS*30oo
+67 33|oS*28oo
+68 33|ooS*26oo
+69 35|ooS*22oo
+70 36|oooS*18ooo
+71 38|oooS*14ooo
+72 41|ooooSSSSSSoooo
+74 40|t*16
+75 41|t*14
+76 42|t*12
+77 44|t*8
+31 47|zz  54|zz
+32 45|zz  56|zz  60|jj
+33 44|z  58|zz  61|hhj
+34 37|z  53|z  60|zz  63|hj
+35 35|zz  52|z  62|zz  65|j
+36 34|z  52|z  63|zz  66|j
+37 33|z  38|zz  52|z  64|z  67|j
+38 32|z  37|zz  51|z  65|z  68|j
+39 31|z  36|z  51|z  66|z  69|j
+40 30|z  35|zz  51|z  67|z  70|j
+41 29|z  34|z  52|z  68|z  71|j
+42 28|z  34|z  52|z  69|z
+43 27|z  33|z  53|z  69|z
+44 27|z  32|z  53|z  70|z
+45 26|z  31|zz  54|z  70|z
+46 25|j  30|zz  71|z
+47 23|j  29|z  72|z
+48 22|j  73|z
+49 21|jj  73|z
+50 21|j  25|j  74|z
+51 21|j  25|j  71|j  74|z
+52 20|j  25|j  71|j  74|z
+53 21|j  25|j  71|j  75|z
+54 20|jj  25|j  71|jj  75|z
+55 20|j  24|j  72|j  76|z
+56 19|j  24|j  72|jj  76|z
+57 18|jj  23|z  73|jj  77|z
+58 17|j  22|z  75|j  78|z
+59 16|j  22|z  75|jj  79|z
+60 16|j  21|z  76|j  80|z
+61 15|j  20|zz  77|jj  80|z
+62 14|jj  20|z  78|j  81|z
+63 14|j  19|z  79|jj  82|z
+64 13|jj  19|z  80|j  82|z
+65 13|j  18|zz  80|jj  83|z
+66 12|jj  18|z  81|j  83|z
+67 12|j  17|zz  82|j  84|z
+68 11|jj  17|z  82|jj  85|z
+69 11|j  16|zz  83|j
+70 10|jj  15|zz
+9 46|ff
+10 46|fff
+11 44|fff
+12 43|ff
+13 42|ff
+15 54|nnn
+16 56|nnn
+17 58|nnn
+18 60|nnn
+19 62|nnn
+20 65|nn
+21 67|nn
+22 69|nn
+38 16|UUU
+26 40|ffffffffff
+27 38|ffff  58|nnnn
+28 35|fff  60|nnn
+29 34|fff  62|nn
+30 32|ff  66|nn
+31 31|ff  67|nn
+32 29|ff  69|n
+33 28|ff  70|n
+40 63|HHH
+45 64|HHHHHH
+44 60|HHH
+43 60|HHH
+46 67|HH
+47 67|H
+48 28|JJ  66|JJ
+49 28|JJT  65|TJJ
+50 28|JJT  65|TJJ
+51 28|JJT  65|TJJ
+52 28|JJT  65|TJJ
+53 28|JT  66|TJ
+54 28|JT  66|TJ
+55 28|JT  66|TJ
+56 28|JT  66|TJ
+57 28|TT  66|TT

@@ -60,7 +60,7 @@ function run({ pubRc = 0, checkRc = 0, env = {} } = {}) {
 
 test('publishes stale Complete mirrors, then checks with --fetch', () => {
   const r = run();
-  assert.deepEqual(r.calls, ['scripts/plan-publish.mjs --all --complete-only', 'scripts/plan-publish.mjs --check --all --fetch']);
+  assert.deepEqual(r.calls, ['scripts/plan-publish.mjs --all --complete-only', 'scripts/plan-publish.mjs --check --all --complete-only --fetch']);
   assert.equal(r.status, 0);
 });
 
@@ -92,6 +92,6 @@ test('a failed publish fails the run even when the check passes', () => {
 
 test('PLAN_MIRROR_CHECK_ONLY=1 restores the check-only run', () => {
   const r = run({ env: { PLAN_MIRROR_CHECK_ONLY: '1' } });
-  assert.deepEqual(r.calls, ['scripts/plan-publish.mjs --check --all --fetch']);
+  assert.deepEqual(r.calls, ['scripts/plan-publish.mjs --check --all --complete-only --fetch']);
   assert.equal(r.status, 0);
 });

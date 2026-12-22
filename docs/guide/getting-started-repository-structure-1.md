@@ -26,6 +26,7 @@ vivera/
 ├── agents/
 │   ├── roles/                                   # Four role templates: researcher, implementer, debugger, reviewer
 │   └── crew.json                                # Assigns each Harvest Sprite a role and a color
+├── art/                                         # Pixel sources typed as text, painted into docs/images by scripts/pixel-art.mjs
 ├── mods/                                        # Claude Code mods, a local marketplace (vivera-mods)
 │   ├── lan-claude/                              # Phone control of local sessions over the LAN (not in the marketplace)
 │   ├── sprite-model-router/                     # PreToolUse hook on Agent: under an Opus parent, read-only sprites on Sonnet, Explore on Haiku
@@ -45,9 +46,8 @@ vivera/
 │   ├── diagrams-src/
 │   │   └── lifecycle.mmd                        # Mermaid source of the README hero diagram
 │   ├── images/
-│   │   ├── vivera.jpg                           # README mascot artwork
-│   │   ├── harvest-sprites-crew.png             # Harvest Sprites illustration, original (SVG source beside it)
-│   │   └── sprites/                             # Seven original sprite portraits (chef.png ... bold.png, SVG sources)
+│   │   ├── vivera/                              # Mascot: the README field scene, full body, and face icon (SVG and PNG)
+│   │   └── sprites/                             # Seven Harvest Sprite portraits and the crew banner (SVG and PNG)
 │   ├── graphify-integration.md                  # graphify setup, memory bounds, and runbook
 │   ├── graphify-indexed-session-artifacts.md    # One session's review report and ledger, kept visible to graphify query
 │   ├── graphify-indexed-install-methods.md      # The install-methods session: lock, plan, findings, kept visible to graphify query
@@ -65,6 +65,8 @@ vivera/
 ├── scripts/
 │   ├── sync.sh                                  # Bidirectional sync (~/.config/ai <-> repo)
 │   ├── render-diagrams.sh                       # Render all mermaid blocks to SVG
+│   ├── pixel-art.mjs                            # Paint the pictures in art/ to SVG and PNG; --check fails when one is stale
+│   ├── pixel-art.test.mjs                       # Source format, density, layers, animation, and check mode tests
 │   ├── validate-skill.mjs                       # Frontmatter, link, token, mermaid & a11y lint
 │   ├── check-runner-contract.mjs                # Fast structural check for runner frontmatter keys
 │   ├── check-duplicate-defs.mjs                 # Diff-scoped gate: a definition a branch adds whose name already exists elsewhere

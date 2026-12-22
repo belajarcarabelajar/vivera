@@ -69,8 +69,21 @@ describe('palette', () => {
   });
 });
 
-test('the mascot on the docs intro and the README stays under 300 KB', () => {
-  expect(fs.statSync(path.join(ROOT, 'docs/images/vivera.jpg')).size).toBeLessThan(300 * 1024);
+test('the README, the sprites page and their translations show the drawn pictures, each under 300 KB', () => {
+  const pictures = {
+    'docs/images/vivera/farm.svg': ['README.md', 'apps/docs/content/id/getting-started-introduction.md'],
+    'docs/images/sprites/crew.svg': ['docs/guide/reference-harvest-sprites.md', 'apps/docs/content/id/reference-harvest-sprites.md'],
+  };
+  for (const [picture, pages] of Object.entries(pictures)) {
+    expect(fs.statSync(path.join(ROOT, picture)).size).toBeLessThan(300 * 1024);
+    for (const page of pages) expect(fs.readFileSync(path.join(ROOT, page), 'utf8')).toContain(`${picture}"`);
+  }
+});
+
+test('the old mascot and crew pictures are gone', () => {
+  for (const old of ['vivera.jpg', 'harvest-sprites-crew.png', 'harvest-sprites-crew.svg']) {
+    expect(fs.existsSync(path.join(ROOT, 'docs/images', old))).toBe(false);
+  }
 });
 
 describe('heading font', () => {

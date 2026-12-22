@@ -103,15 +103,15 @@ test('the eval suite passes --budget-usd 20, so every flaky scenario gets its fi
   expect(cmd[cmd.indexOf('--budget-usd') + 1]).toBe('20');
 });
 
-test('a pixel source and .gitattributes run the tests that name them, not the full list', () => {
+test('a pixel source or its picture runs the picture check; .gitattributes keeps the full list', () => {
   const sources = {
-    'scripts/pixel-art.test.mjs': "const PICTURES = 'art/pictures.json';\n",
-    'scripts/attributes.test.mjs': "read('.gitattributes');\n",
+    'scripts/pixel-art.test.mjs': fs.readFileSync(path.join(import.meta.dir, 'pixel-art.test.mjs'), 'utf8'),
   };
   const tests = (p) => {
     const plan = planChecks([p], { sources });
     return [plan.full, plan.suites.find((s) => s.name === 'tests')?.cmd.at(-1)];
   };
   expect(tests('art/vivera/portrait.px')).toEqual([false, './scripts/pixel-art.test.mjs']);
-  expect(tests('.gitattributes')).toEqual([false, './scripts/attributes.test.mjs']);
+  expect(tests('docs/images/sprites/chef.png')).toEqual([false, './scripts/pixel-art.test.mjs']);
+  expect(planChecks(['.gitattributes'], { sources }).full).toBe(true);
 });

@@ -197,6 +197,9 @@ test.each([
   ['a row that runs past the canvas', '0 1|RRR\n', 'row 0'],
   ['a row below the canvas', '2 0|R\n', 'row 2'],
   ['a line that is neither a colour nor a row', 'hello\n', 'hello'],
+  ['a piece without a column', '0 0|R  GG\n', 'GG'],
+  ['a column that is not a whole number', '0 0|R  1.5|R\n', '1.5|R'],
+  ['a piece with two bars', '0 0|R|GG\n', 'R|GG'],
 ])('refuses %s', (_, source, named) => {
   put('art/dot.px', source);
   const r = run();
@@ -204,6 +207,23 @@ test.each([
   expect(r.text).toContain('dot.px');
   expect(r.text).toContain(named);
   expect(fs.existsSync(path.join(root, 'out/dot.svg'))).toBe(false);
+});
+
+test.each([
+  ['a density that doubling cannot reach', { density: 3 }, {}, 'density 3'],
+  ['details for a grid the picture does not have', { density: 2 }, { details: { 4: 'dot' } }, 'details for 4'],
+  ['a moving layer at density 1', {}, { rise: [[0, 100], [1, 100]] }, 'moves'],
+])('refuses %s', (_, picture, layer, named) => {
+  pictures({ dot: { canvas: [3, 2], scale: 2, ...picture, layers: [{ src: 'dot', ...layer }], out: 'out/dot' } });
+  const r = run();
+  expect([r.code, r.text]).toEqual([1, expect.stringContaining(named)]);
+  expect(r.text).toContain('out/dot');
+});
+
+test('a colour may be typed in capitals', () => {
+  put('art/palette.txt', 'R #FF0000 red\nG #00ff00 green\n');
+  expect(run().code).toBe(0);
+  expect(pngPixel('out/dot', 2, 0)).toEqual([255, 0, 0, 255]);
 });
 
 test('refuses a picture of 300 KB or more', () => {
@@ -222,6 +242,10 @@ test('an unknown picture name is a usage error', () => {
 });
 
 test('the committed pictures match art/pictures.json and its sources', () => {
-  const r = spawnSync('bun', [SCRIPT, '--check', 'all'], { cwd: path.resolve(import.meta.dir, '..'), encoding: 'utf8' });
+  const repo = path.resolve(import.meta.dir, '..');
+  const r = spawnSync('bun', [SCRIPT, '--check', 'all'], { cwd: repo, encoding: 'utf8' });
   expect([r.status, r.stderr]).toEqual([0, '']);
+  const listed = Object.values(JSON.parse(fs.readFileSync(path.join(repo, 'art/pictures.json'), 'utf8'))).flatMap((p) => [p.out + '.png', p.out + '.svg']);
+  const kept = ['docs/images/vivera', 'docs/images/sprites'].flatMap((dir) => fs.readdirSync(path.join(repo, dir)).map((name) => dir + '/' + name));
+  expect(kept.sort()).toEqual(listed.sort());
 });

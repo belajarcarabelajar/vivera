@@ -22,7 +22,7 @@ import path from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 
 const LIMIT = 300 * 1024;
-const COLOUR = /^(\S) (#[0-9a-f]{6})(\s|$)/;
+const COLOUR = /^(\S) (#[0-9a-f]{6})(\s|$)/i;
 
 class SourceError extends Error {}
 
@@ -45,10 +45,11 @@ function layDrawing(root, base, grid, src, at) {
     if (!row) throw new SourceError(name + ': cannot read "' + line + '"');
     const y = Number(row[1]) + at[1];
     for (const piece of row[2].trim().split(/ {2,}/)) {
-      const [col, typed] = piece.split('|');
+      const [, col, typed] = piece.match(/^(\d+)\|([^|]+)$/) ?? [];
+      if (!typed) throw new SourceError(name + ': row ' + row[1] + ': cannot read "' + piece + '"');
       const pixels = typed.replace(/(\S)\*(\d+)/g, (_, letter, count) => letter.repeat(Number(count)));
       const x = Number(col) + at[0];
-      if (!grid[y] || !(x >= 0) || x + pixels.length > grid[y].length) throw new SourceError(name + ': row ' + row[1] + ' leaves the canvas');
+      if (!grid[y] || x < 0 || x + pixels.length > grid[y].length) throw new SourceError(name + ': row ' + row[1] + ' leaves the canvas');
       [...pixels].forEach((letter, i) => {
         if (letter === '.') return;
         if (letter === '_') return void (grid[y][x + i] = null);
@@ -200,7 +201,20 @@ function isCurrent(file, wanted) {
   }
 }
 
-function paint(root, base, { canvas: [w, h], density = 1, scale, layers, out }) {
+// A picture description that would paint something other than what it says is refused.
+function checkPicture({ density = 1, layers, out }) {
+  const grids = [2, 4, 8].filter((size) => size <= density);
+  if (density !== 1 && grids.at(-1) !== density) throw new SourceError(out + ': density ' + density + ' is not 1, 2, 4 or 8');
+  for (const { details, frames = [], rise } of layers) {
+    if (density === 1 && (rise || frames.length > 1)) throw new SourceError(out + ': a layer moves, which needs density 2 or more');
+    const lost = [details, ...frames.map((frame) => frame.details)].flatMap((d) => Object.keys(d ?? {})).find((size) => !grids.includes(Number(size)));
+    if (lost) throw new SourceError(out + ': details for ' + lost + ', but density is ' + density);
+  }
+}
+
+function paint(root, base, picture) {
+  checkPicture(picture);
+  const { canvas: [w, h], density = 1, scale, layers, out } = picture;
   const painted = layers.map((layer) => ({
     rise: layer.rise,
     frames: (layer.frames ?? [layer]).map((frame) => ({ ms: frame.ms, grid: paintLayer(root, base, [w, h], density, { ...layer, ...frame }) })),

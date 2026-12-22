@@ -83,6 +83,7 @@ const USAGE = [
   '  bun scripts/plan-publish.mjs --all --complete-only  # only plans with status: Complete',
   '  bun scripts/plan-publish.mjs --check [--all]   # exit 1 on drift or missing mirror',
   '  bun scripts/plan-publish.mjs --check --all --fetch  # also: plans behind the upstream',
+  '  … --check --all --complete-only   # unfinished plans: note only',
   '  bun scripts/plan-publish.mjs --status          # table, always exit 0',
 ].join('\n');
 
@@ -614,7 +615,7 @@ function validateArgs(opts) {
     throw new UsageError(`--all is not meaningful with --${opts.mode}`);
   }
   if (opts.dryRun && opts.mode) throw new UsageError(`--dry-run is a publish option, not a ${opts.mode} option`);
-  if (opts.completeOnly && (opts.mode || !opts.all)) throw new UsageError('--complete-only is a bulk publish option: use it with --all and no mode');
+  if (opts.completeOnly && !opts.all) throw new UsageError('--complete-only needs --all');
   if (opts.fetch && !(opts.mode === 'check' && opts.all)) throw new UsageError('--fetch is a check option: use it with --check --all');
   // Mutually exclusive, and a usage error rather than a silent preference: the
   // two spell a different SET of plans, and a bulk run that quietly published
@@ -655,7 +656,7 @@ function main(argv) {
     }
 
     if (action === 'status') return runStatus(registry);
-    if (action === 'check') return runCheck(registry, opts.plans, { all: opts.all, fetch: opts.fetch }, checkOne);
+    if (action === 'check') return runCheck(registry, opts.plans, opts, checkOne);
     if (action === PUBLISH_ALL) return runPublishAll(registry, opts);
 
     let failed = 0;

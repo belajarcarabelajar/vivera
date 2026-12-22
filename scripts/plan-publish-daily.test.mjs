@@ -2,6 +2,8 @@
 //
 // The two publisher options the daily drift job uses (2026-12-14, Iwan):
 //   --all --complete-only   publish only plans whose status is Complete
+//   --check --all --complete-only   (2026-12-23) drift on an unfinished plan is a note,
+//                           not a failure
 //   --check --all --fetch   also report plans whose local checkout is behind
 //                           its upstream, as BEHIND, instead of calling them clean
 
@@ -115,10 +117,61 @@ test('without --complete-only, --all still publishes every plan', () => {
   } finally { rmSync(f.base, { recursive: true, force: true }); }
 });
 
-test('--complete-only is a bulk publish option: with --check it is a usage error', () => {
+test('--check --all --complete-only notes drift on unfinished plans and exits 0', () => {
+  const f = fixture('note');
+  try {
+    f.write('2026-12-01-done.md', plan('Complete'));
+    f.write('2026-12-02-wip.md', plan('Approved'));
+    assert.equal(run(f, ['--all']).code, 0);
+    f.write('2026-12-02-wip.md', plan('Approved', 'Edited'));
+    f.write('2026-12-02-wip.evidence.md', plan(null, 'Evidence'));
+    const r = run(f, ['--check', '--all', '--complete-only']);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /📝 2026-12-02-wip\.md: DRIFT .*unfinished/);
+    assert.match(r.out, /📝 2026-12-02-wip\.evidence\.md: MISSING .*unfinished/);
+    assert.match(r.out, /1\/3 mirror\(s\) match their source, 2 of unfinished plans differ/);
+    assert.doesNotMatch(r.out, /All 3 mirror/, 'the summary never claims a match that is not there');
+    assert.equal(run(f, ['--check', '--all']).code, 1, 'without the option it still fails');
+  } finally { rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('--check --all --complete-only still fails on a Complete plan, and on a file with no status and no parent', () => {
+  const f = fixture('note-fail');
+  try {
+    f.write('2026-12-02-wip.md', plan('Approved'));
+    f.write('2026-12-01-done.md', plan('Complete'));
+    let r = run(f, ['--check', '--all', '--complete-only']);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /❌ 2026-12-01-done\.md: MISSING/);
+    assert.match(r.out, /1\/2 mirror\(s\) drifted, missing or behind/);
+    rmSync(path.join(f.proj, PLANS, '2026-12-01-done.md'));
+    f.write('research-orphan.md', plan(null, 'Orphan'));
+    r = run(f, ['--check', '--all', '--complete-only']);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /❌ research-orphan\.md: MISSING/);
+  } finally { rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('--check --all --complete-only --fetch still fails when an unfinished plan is BEHIND', () => {
+  const f = fixture('note-behind');
+  try {
+    f.write('2026-12-02-wip.md', plan('Approved'));
+    f.commitPush();
+    assert.equal(run(f, ['--all']).code, 0);
+    const other = f.otherClone();
+    f.write('2026-12-02-wip.md', plan('Approved', 'Edited upstream'), other);
+    f.commitPush(other, 'edit upstream');
+    const r = run(f, ['--check', '--all', '--complete-only', '--fetch']);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /❌ 2026-12-02-wip\.md: BEHIND/);
+  } finally { rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('--complete-only without --all is a usage error', () => {
   const f = fixture('usage');
   try {
-    assert.equal(run(f, ['--check', '--all', '--complete-only']).code, 2);
+    assert.equal(run(f, ['--check', '--complete-only', 'x.md']).code, 2);
+    assert.equal(run(f, ['--complete-only', 'x.md']).code, 2);
     assert.equal(run(f, ['--all', '--fetch']).code, 2, '--fetch belongs to --check');
   } finally { rmSync(f.base, { recursive: true, force: true }); }
 });

@@ -1,7 +1,8 @@
 // scripts/lib/plan-publish-daily.mjs
 //
-// The two checks the daily drift job (scripts/plan-mirror-check.sh) adds to
-// plan-publish.mjs: which plans count as finished (--complete-only), and which
+// The checks the daily drift job (scripts/plan-mirror-check.sh) adds to
+// plan-publish.mjs: which plans count as finished (--complete-only, for the
+// publish and for which drift fails the check), and which
 // plans a checkout behind its upstream is missing (--check --all --fetch).
 // Split out of plan-publish.mjs to keep it under its size ceiling.
 
@@ -83,7 +84,20 @@ export function behindPlans(registry, { fetch }) {
 
 // --check: one row per plan, BEHIND rows first resolved from behindPlans().
 // checkOne is passed in so the freshness verdict stays in plan-publish.mjs.
-export function runCheck(registry, planPaths, { all, fetch = false }, checkOne) {
+//
+// completeOnly (2026-12-23, Iwan): the daily job never publishes an unfinished
+// plan, so its DRIFT or MISSING mirror is expected and failed the job every day
+// a plan was in progress. It is printed as a note instead. A file with no status
+// and no parent plan still fails, because nothing says it is in progress, and so
+// does every other state (BEHIND, REFUSED, ERROR).
+const NOTE_STATES = new Set(['DRIFT', 'MISSING']);
+
+function isInProgress(planPath) {
+  const status = planStatus(planPath);
+  return status !== null && status !== 'Complete';
+}
+
+export function runCheck(registry, planPaths, { all, fetch = false, completeOnly = false }, checkOne) {
   let plans;
   try {
     plans = all ? enumeratePlans(registry) : planPaths;
@@ -105,6 +119,7 @@ export function runCheck(registry, planPaths, { all, fetch = false }, checkOne) 
   const total = plans.length + upstreamOnly.length;
 
   let failed = 0;
+  let noted = 0;
   for (const p of [...plans, ...upstreamOnly]) {
     let row;
     try {
@@ -116,6 +131,9 @@ export function runCheck(registry, planPaths, { all, fetch = false }, checkOne) 
     }
     if (row.state === 'OK') {
       console.log(`✅ ${row.label} -> ${row.detail}`);
+    } else if (completeOnly && NOTE_STATES.has(row.state) && isInProgress(p)) {
+      noted++;
+      console.log(`📝 ${row.label}: ${row.state} — ${row.detail} (unfinished plan, not a failure)`);
     } else {
       failed++;
       console.error(`❌ ${row.label}: ${row.state} — ${row.detail}`);
@@ -123,7 +141,9 @@ export function runCheck(registry, planPaths, { all, fetch = false }, checkOne) 
   }
 
   if (failed === 0) {
-    console.log(`✅ All ${total} mirror(s) match their source.`);
+    console.log(noted === 0
+      ? `✅ All ${total} mirror(s) match their source.`
+      : `✅ ${total - noted}/${total} mirror(s) match their source, ${noted} of unfinished plans differ (📝 above).`);
     process.exit(0);
   }
   console.error(`   ${failed}/${total} mirror(s) drifted, missing or behind.`);

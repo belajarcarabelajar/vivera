@@ -85,7 +85,7 @@ The runbook section with the measurement details is §3.4.1 of
 `scripts/plan-mirror-check.sh` runs daily without supervision. Since 2026-12-14 (owner decision) it
 first runs `plan-publish.mjs --all --complete-only`, which rewrites only the mirrors of plans whose
 status is Complete (a sibling file without a status follows its parent plan) and whose source changed,
-and never writes a plan file. Then it runs `plan-publish.mjs --check --all --fetch`, which also fetches
+and never writes a plan file. Then it runs `plan-publish.mjs --check --all --complete-only --fetch`, which also fetches
 each project and reports a plan the upstream changed while the local checkout is behind as BEHIND. Drift kept coming back while the script only checked
 (189 of 1349 mirrors on 2026-12-14): plan files change on the local main checkouts after their last
 publish, and a `git pull` alone drifts a mirror. `PLAN_MIRROR_CHECK_ONLY=1` restores the check-only run.
@@ -94,7 +94,7 @@ publish, and a `git pull` alone drifts a mirror. `PLAN_MIRROR_CHECK_ONLY=1` rest
 |---|---|
 | Scheduling | A `systemd --user` timer, not a GitHub Actions workflow. A workflow on a runner can see neither the vault nor the sibling repositories, so it would either fail forever on a missing path or pass vacuously by enumerating zero plans. |
 | Vacuous pass | Reported as a distinct verdict rather than hidden. A gate that passes because it found nothing is worse than no gate, because it manufactures confidence. |
-| Publish step | Writes only vault mirrors of Complete plans whose `source_hash` differs; the log keeps its tally line (with `skipped-unfinished`) and the journal its non-skipped lines. A failed publish fails the run even when the check passes. An unfinished plan is never published by the job, and its drift still fails the check. |
+| Publish step | Writes only vault mirrors of Complete plans whose `source_hash` differs; the log keeps its tally line (with `skipped-unfinished`) and the journal its non-skipped lines. A failed publish fails the run even when the check passes. An unfinished plan is never published by the job, and since 2026-12-23 (`--check --complete-only`) its missing or stale mirror is a 📝 note instead of a failure. A Complete plan, a file with no status and no parent plan, and a BEHIND plan still fail the check. |
 | Behind the upstream | A checkout behind its upstream used to report clean. `--fetch` runs `git fetch` per project (60 s each, a failed fetch is a warning) and every plan the upstream changed is reported as BEHIND. |
 | Exit status | Propagated on purpose, so a failed run shows up in `systemctl --user --failed`. Swallowing it would make the script a log-dumper instead of a watchdog. |
 | Missing runtime | `exit 127` when `bun` is absent from both `PATH` and `$HOME/.bun/bin/bun`, because systemd starts services with a minimal environment. |

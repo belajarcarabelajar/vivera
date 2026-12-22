@@ -22,7 +22,9 @@
 # Only finished plans, and behind the upstream is drift (2026-12-14, Iwan)
 #   --complete-only publishes only plans whose status is Complete (a sibling
 #   file without a status follows its parent plan); an unfinished plan's mirror
-#   stays the one published by hand, and its drift still fails the check.
+#   stays the one published by hand. Since 2026-12-23 (Iwan) the check also runs
+#   with --complete-only: drift on an unfinished plan is a 📝 note in the journal,
+#   not a failure, because the job failed every day a plan was in progress.
 #   --fetch makes the check run `git fetch` per project and report every plan
 #   the upstream changed while the local checkout is behind as BEHIND, so a
 #   stale checkout no longer reads as clean.
@@ -44,8 +46,8 @@
 #   machine, and a systemd --user timer is the honest place to put it.
 #
 # Contract
-#   exit 0  every mirror matches its source after the publish
-#   exit 1  at least one mirror is missing or stale after the publish, a plan
+#   exit 0  every mirror of a finished plan matches its source after the publish
+#   exit 1  at least one such mirror is missing or stale after the publish, a plan
 #           is behind its upstream, or the publish itself failed
 #   exit 127  the check could not be run at all (bun missing, repo gone)
 #   The check's status is propagated on purpose. Swallowing it would make this
@@ -115,7 +117,7 @@ fi
 # Run the check from the repository root. `--all` because we want the whole
 # vault, not one plan. Capturing combined output lets us record the publisher's
 # own summary line, which is the one line worth keeping in the log.
-run_output="$(cd "$REPO_DIR" && "$BUN_BIN" scripts/plan-publish.mjs --check --all --fetch 2>&1)" && status=0 || status=$?
+run_output="$(cd "$REPO_DIR" && "$BUN_BIN" scripts/plan-publish.mjs --check --all --complete-only --fetch 2>&1)" && status=0 || status=$?
 
 # The publisher prints its verdict as "All N mirror(s) match their source." or
 # "N/M mirror(s) drifted, missing or behind."; both land on stderr, hence 2>&1 above.

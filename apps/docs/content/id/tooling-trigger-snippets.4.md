@@ -90,7 +90,7 @@ Bagian runbook dengan detail pengukurannya adalah §3.4.1 dari
 `scripts/plan-mirror-check.sh` berjalan harian tanpa pengawasan. Sejak 2026-12-14 (keputusan pemilik) skrip itu
 menjalankan `plan-publish.mjs --all --complete-only` dulu, yang menulis ulang hanya mirror plan berstatus Complete
 (file pendamping tanpa status mengikuti plan induknya) yang sumbernya berubah, dan tidak pernah menulis file plan.
-Lalu `plan-publish.mjs --check --all --fetch`, yang juga mengambil (fetch) tiap proyek dan melaporkan plan yang diubah
+Lalu `plan-publish.mjs --check --all --complete-only --fetch`, yang juga mengambil (fetch) tiap proyek dan melaporkan plan yang diubah
 di upstream selagi checkout lokal tertinggal sebagai BEHIND. Selama skrip hanya mengecek, drift terus kembali (189 dari 1349 mirror
 pada 2026-12-14): file plan berubah di checkout main lokal setelah publish terakhirnya, dan `git pull` saja sudah
 membuat mirror drift. `PLAN_MIRROR_CHECK_ONLY=1` mengembalikan run yang hanya mengecek.
@@ -99,7 +99,7 @@ membuat mirror drift. `PLAN_MIRROR_CHECK_ONLY=1` mengembalikan run yang hanya me
 |---|---|
 | Penjadwalan | Timer `systemd --user`, bukan workflow GitHub Actions. Workflow di runner tidak bisa melihat vault maupun repositori saudara, sehingga ia akan gagal selamanya karena path yang hilang atau lolos secara hampa karena mengenumerasi nol plan. |
 | Lolos hampa | Dilaporkan sebagai vonis tersendiri alih-alih disembunyikan. Gate yang lolos karena tidak menemukan apa pun lebih buruk daripada tidak ada gate sama sekali, karena ia menciptakan keyakinan tanpa dasar. |
-| Langkah publish | Hanya menulis mirror vault plan berstatus Complete yang `source_hash`-nya berbeda; log menyimpan baris tally-nya (dengan `skipped-unfinished`) dan journal menyimpan baris yang tidak dilewati. Publish yang gagal menggagalkan run walau cek lolos. Plan yang belum selesai tidak pernah dipublish oleh job ini, dan drift-nya tetap menggagalkan cek. |
+| Langkah publish | Hanya menulis mirror vault plan berstatus Complete yang `source_hash`-nya berbeda; log menyimpan baris tally-nya (dengan `skipped-unfinished`) dan journal menyimpan baris yang tidak dilewati. Publish yang gagal menggagalkan run walau cek lolos. Plan yang belum selesai tidak pernah dipublish oleh job ini, dan sejak 2026-12-23 (`--check --complete-only`) mirror-nya yang belum ada atau usang hanya jadi catatan 📝, bukan kegagalan. Plan berstatus Complete, file tanpa status dan tanpa plan induk, dan plan yang BEHIND tetap menggagalkan cek. |
 | Tertinggal dari upstream | Checkout yang tertinggal dari upstream dulu dilaporkan bersih. `--fetch` menjalankan `git fetch` per proyek (60 detik per proyek, fetch gagal hanya peringatan) dan setiap plan yang diubah upstream dilaporkan sebagai BEHIND. |
 | Status exit | Sengaja diteruskan, sehingga run yang gagal muncul di `systemctl --user --failed`. Menelannya akan membuat skrip ini sekadar pembuang log, bukan watchdog. |
 | Runtime tidak ada | `exit 127` bila `bun` tidak ada baik di `PATH` maupun di `$HOME/.bun/bin/bun`, karena systemd memulai service dengan environment minimal. |

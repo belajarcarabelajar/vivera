@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { inflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 const SCRIPT = path.resolve(import.meta.dir, 'pixel-art.mjs');
 let root;
@@ -23,8 +23,8 @@ const run = (...args) => {
 const svg = (name) => fs.readFileSync(path.join(root, name + '.svg'), 'utf8');
 
 // Reads one pixel of an unfiltered 8-bit RGBA PNG.
-function pngPixel(name, x, y) {
-  const file = fs.readFileSync(path.join(root, name + '.png'));
+const pngPixel = (name, x, y) => pixelOf(fs.readFileSync(path.join(root, name + '.png')), x, y);
+function pixelOf(file, x, y) {
   const width = file.readUInt32BE(16);
   const at = file.indexOf('IDAT');
   const raw = inflateSync(file.subarray(at + 4, at + 4 + file.readUInt32BE(at - 4)));
@@ -58,11 +58,73 @@ test('a later layer covers an earlier one at its own position', () => {
   expect(pngPixel('out/dot', 1, 1)).toEqual([255, 0, 0, 255]);
 });
 
+const DATA = /data:image\/png;base64,([^"]+)/;
+const dense = () => {
+  put('art/dot.px', '0 0|R\n1 1|R\n');
+  pictures({ dot: { canvas: [2, 2], density: 2, scale: 1, layers: [{ src: 'dot' }], out: 'out/dot' } });
+  run();
+};
+
+test('a dense SVG carries its pixels as one inner PNG', () => {
+  dense();
+  expect(svg('out/dot')).toContain('viewBox="0 0 4 4"');
+  const inner = Buffer.from(svg('out/dot').match(DATA)[1], 'base64');
+  expect(pixelOf(inner, 1, 1)).toEqual([255, 0, 0, 255]);
+  expect(pixelOf(inner, 3, 0)).toEqual([0, 0, 0, 0]);
+});
+
+test('the check compares the inner PNG by its pixels, not by how it was compressed', () => {
+  dense();
+  const text = svg('out/dot');
+  const inner = Buffer.from(text.match(DATA)[1], 'base64');
+  const at = inner.indexOf('IDAT');
+  const end = at + 4 + inner.readUInt32BE(at - 4);
+  const swap = (pixels) => {
+    const data = deflateSync(pixels, { level: 0 });
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(data.length);
+    const png = Buffer.concat([inner.subarray(0, at - 4), size, Buffer.from('IDAT'), data, inner.subarray(end)]);
+    put('out/dot.svg', text.replace(DATA, 'data:image/png;base64,' + png.toString('base64')));
+    return run('--check', 'dot').code;
+  };
+  const pixels = inflateSync(inner.subarray(at + 4, end));
+  expect(swap(pixels)).toBe(0);
+  pixels[1] = 9;
+  expect(swap(pixels)).toBe(1);
+});
+
 test('a letter with a count is a run of that letter', () => {
   put('art/dot.px', '0 0|R*2G\n');
   expect(run().code).toBe(0);
   expect(pngPixel('out/dot', 3, 0)).toEqual([255, 0, 0, 255]);
   expect(pngPixel('out/dot', 4, 0)).toEqual([0, 255, 0, 255]);
+});
+
+test('density 2 fills the stair steps of a diagonal', () => {
+  put('art/dot.px', '0 0|R\n1 1|R\n');
+  pictures({ dot: { canvas: [2, 2], density: 2, scale: 1, layers: [{ src: 'dot' }], out: 'out/dot' } });
+  expect(run().code).toBe(0);
+  const drawn = [0, 1, 2, 3].map((y) => [0, 1, 2, 3].map((x) => (pngPixel('out/dot', x, y)[3] ? 'R' : '.')).join(''));
+  expect(drawn).toEqual(['RR..', 'RRR.', '.RRR', '..RR']);
+});
+
+test('a layer is smoothed on its own, not against the layer below', () => {
+  put('art/dot.px', '0 0|GG\n1 0|GG\n');
+  put('art/top.px', '0 0|R\n1 1|R\n');
+  pictures({ dot: { canvas: [2, 2], density: 2, scale: 1, layers: [{ src: 'dot' }, { src: 'top' }], out: 'out/dot' } });
+  run();
+  expect(pngPixel('out/dot', 2, 1)).toEqual([255, 0, 0, 255]);
+  expect(pngPixel('out/dot', 3, 0)).toEqual([0, 255, 0, 255]);
+});
+
+test('sources of one layer join, and details are typed on the denser grid, where _ clears a pixel', () => {
+  put('art/more.px', '0 0|GG\n');
+  put('art/fine.px', '0 1|_  5|R\n');
+  pictures({ dot: { canvas: [4, 2], density: 2, scale: 1, layers: [{ src: ['dot', 'more'], at: [1, 0], details: { 2: 'fine' } }], out: 'out/dot' } });
+  expect(run().code).toBe(0);
+  expect(pngPixel('out/dot', 2, 0)).toEqual([0, 255, 0, 255]);
+  expect(pngPixel('out/dot', 3, 0)).toEqual([0, 0, 0, 0]);
+  expect(pngPixel('out/dot', 7, 0)).toEqual([255, 0, 0, 255]);
 });
 
 test('a drawing can name colours of its own', () => {

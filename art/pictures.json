@@ -4,21 +4,25 @@
       56,
       56
     ],
-    "scale": 10,
+    "density": 4,
+    "scale": 3,
     "layers": [
       {
-        "src": "vivera/portrait",
+        "src": [
+          "vivera/portrait",
+          "vivera/tails"
+        ],
         "at": [
           3,
           8
-        ]
-      },
-      {
-        "src": "vivera/tails",
-        "at": [
-          3,
-          8
-        ]
+        ],
+        "details": {
+          "2": [
+            "vivera/portrait-2x",
+            "vivera/icon-2x"
+          ],
+          "4": "vivera/portrait-4x"
+        }
       }
     ],
     "out": "docs/images/vivera/icon"
@@ -28,28 +32,29 @@
       56,
       98
     ],
-    "scale": 10,
+    "density": 4,
+    "scale": 5,
     "layers": [
       {
-        "src": "vivera/portrait",
+        "src": [
+          "vivera/portrait",
+          "vivera/body",
+          "vivera/tails"
+        ],
         "at": [
           3,
           -1
-        ]
-      },
-      {
-        "src": "vivera/body",
-        "at": [
-          3,
-          -1
-        ]
-      },
-      {
-        "src": "vivera/tails",
-        "at": [
-          3,
-          -1
-        ]
+        ],
+        "details": {
+          "2": [
+            "vivera/portrait-2x",
+            "vivera/body-2x"
+          ],
+          "4": [
+            "vivera/portrait-4x",
+            "vivera/body-4x"
+          ]
+        }
       }
     ],
     "out": "docs/images/vivera/vivera"
@@ -59,7 +64,8 @@
       280,
       140
     ],
-    "scale": 4,
+    "density": 4,
+    "scale": 1,
     "layers": [
       {
         "src": "vivera/sky"
@@ -71,25 +77,25 @@
         "src": "vivera/field"
       },
       {
-        "src": "vivera/portrait",
+        "src": [
+          "vivera/portrait",
+          "vivera/body",
+          "vivera/tails"
+        ],
         "at": [
           122,
           35
-        ]
-      },
-      {
-        "src": "vivera/body",
-        "at": [
-          122,
-          35
-        ]
-      },
-      {
-        "src": "vivera/tails",
-        "at": [
-          122,
-          35
-        ]
+        ],
+        "details": {
+          "2": [
+            "vivera/portrait-2x",
+            "vivera/body-2x"
+          ],
+          "4": [
+            "vivera/portrait-4x",
+            "vivera/body-4x"
+          ]
+        }
       }
     ],
     "out": "docs/images/vivera/farm"

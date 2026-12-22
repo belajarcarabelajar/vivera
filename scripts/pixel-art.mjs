@@ -1,14 +1,17 @@
 #!/usr/bin/env bun
 // scripts/pixel-art.mjs
 //
-// Paints the hand-typed drawings under art/ into SVG and PNG. It only paints: every pixel is a
-// letter somebody typed, and nothing here draws, mirrors or fills.
+// Paints the hand-typed drawings under art/ into SVG and PNG. It invents nothing: every shape is
+// typed, and at a higher density one fixed rule fills the corners of the typed stair steps.
 //
 //   art/palette.txt    "K #3b2218 outline": one letter, its colour, what it is for.
 //   art/**/*.px        "12 8|KyyK": row 12, from column 8, one letter per pixel. A dot or a gap is
 //                      empty. Two spaces separate pieces of one row. "A*40" is a run of forty A, for flat
 //                      sky and soil. A colour line overrides the palette.
-//   art/pictures.json  name -> { canvas, scale, layers: [{ src, at }], out, group }
+//                      "_" clears a pixel.
+//   art/pictures.json  name -> { canvas, density, scale, layers, out, group }. A layer is
+//                      { src, at, details }: one or more drawings, smoothed together, then details
+//                      typed straight on the denser grid, as { "2": drawing, "4": drawing }.
 //
 // Usage: bun scripts/pixel-art.mjs [--root <dir>] [--check] [<picture or group>... | all]
 // Exit:  0 painted or up to date, 1 bad source, stale or oversized picture, 2 unknown name.
@@ -30,7 +33,7 @@ function readColours(text, into = {}) {
 }
 
 // Lays one drawing over the grid, whose cells hold a colour or null.
-function layDrawing(root, base, grid, { src, at = [0, 0] }) {
+function layDrawing(root, base, grid, src, at) {
   const name = src + '.px';
   const text = fs.readFileSync(path.join(root, 'art', name), 'utf8');
   const colours = readColours(text, { ...base });
@@ -46,11 +49,43 @@ function layDrawing(root, base, grid, { src, at = [0, 0] }) {
       if (!grid[y] || !(x >= 0) || x + pixels.length > grid[y].length) throw new SourceError(name + ': row ' + row[1] + ' leaves the canvas');
       [...pixels].forEach((letter, i) => {
         if (letter === '.') return;
+        if (letter === '_') return void (grid[y][x + i] = null);
         if (!colours[letter]) throw new SourceError(name + ': row ' + row[1] + ' uses "' + letter + '", which has no colour');
         grid[y][x + i] = colours[letter];
       });
     }
   }
+}
+
+const blank = (w, h) => Array.from({ length: h }, () => Array(w).fill(null));
+
+// Doubles a grid. A corner takes the colour of its two neighbours when they agree and the
+// opposite sides differ (the Scale2x rule), which turns a stair step into a slope. Nothing
+// changes at the edge of the canvas, where a neighbour is undefined.
+function double(grid) {
+  const out = blank(grid[0].length * 2, grid.length * 2);
+  grid.forEach((row, y) =>
+    row.forEach((own, x) => {
+      const [up, down, left, right] = [grid[y - 1]?.[x], grid[y + 1]?.[x], row[x - 1], row[x + 1]];
+      const slope = (up ?? null) !== (down ?? null) && (left ?? null) !== (right ?? null);
+      const corner = (a, b) => (slope && a !== undefined && a === b ? a : own);
+      out[2 * y][2 * x] = corner(left, up);
+      out[2 * y][2 * x + 1] = corner(up, right);
+      out[2 * y + 1][2 * x] = corner(left, down);
+      out[2 * y + 1][2 * x + 1] = corner(down, right);
+    }),
+  );
+  return out;
+}
+
+function paintLayer(root, base, [w, h], density, { src, at = [0, 0], details = {} }) {
+  let grid = blank(w, h);
+  for (const one of [src].flat()) layDrawing(root, base, grid, one, at);
+  for (let size = 2; size <= density; size *= 2) {
+    grid = double(grid);
+    for (const one of [details[size] ?? []].flat()) layDrawing(root, base, grid, one, [at[0] * size, at[1] * size]);
+  }
+  return grid;
 }
 
 function toPaths(grid) {
@@ -66,9 +101,13 @@ function toPaths(grid) {
   return [...byColour].map(([fill, d]) => '<path fill="' + fill + '" d="' + d + '"/>').join('\n');
 }
 
-function toSvg(grid, scale) {
+// A dense picture is far smaller as an inner PNG than as paths, and a browser scales it evenly.
+const inner = (grid) => '<image width="' + grid[0].length + '" height="' + grid.length + '" href="data:image/png;base64,' + toPng(grid, 1).toString('base64') + '"/>';
+
+function toSvg(grid, scale, dense) {
   const [w, h] = [grid[0].length, grid.length];
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w * scale + '" height="' + h * scale + '" shape-rendering="crispEdges">\n' + toPaths(grid) + '\n</svg>\n';
+  const size = 'viewBox="0 0 ' + w + ' ' + h + '" width="' + w * scale + '" height="' + h * scale + '"';
+  return '<svg xmlns="http://www.w3.org/2000/svg" ' + size + (dense ? '>\n' + inner(grid) : ' shape-rendering="crispEdges">\n' + toPaths(grid)) + '\n</svg>\n';
 }
 
 function toPng(grid, scale) {
@@ -100,22 +139,25 @@ function pngPixels(file) {
   return Buffer.concat([file.subarray(0, 33), inflateSync(file.subarray(at + 4, at + 4 + file.readUInt32BE(at - 4)))]);
 }
 
+const unpackInner = (svg) => String(svg).replace(/data:image\/png;base64,([^"]+)/g, (_, data) => pngPixels(Buffer.from(data, 'base64')).toString('base64'));
+
 function isCurrent(file, wanted) {
   if (!fs.existsSync(file)) return false;
   const found = fs.readFileSync(file);
   if (found.equals(wanted)) return true;
-  if (!file.endsWith('.png')) return false;
   try {
-    return pngPixels(found).equals(pngPixels(wanted));
+    return file.endsWith('.png') ? pngPixels(found).equals(pngPixels(wanted)) : unpackInner(found) === unpackInner(wanted);
   } catch {
     return false;
   }
 }
 
-function paint(root, base, { canvas: [w, h], scale, layers, out }) {
-  const grid = Array.from({ length: h }, () => Array(w).fill(null));
-  for (const layer of layers) layDrawing(root, base, grid, layer);
-  const files = { [out + '.svg']: Buffer.from(toSvg(grid, scale)), [out + '.png']: toPng(grid, scale) };
+function paint(root, base, { canvas: [w, h], density = 1, scale, layers, out }) {
+  const grid = blank(w * density, h * density);
+  for (const layer of layers) {
+    paintLayer(root, base, [w, h], density, layer).forEach((row, y) => row.forEach((colour, x) => colour && (grid[y][x] = colour)));
+  }
+  const files = { [out + '.svg']: Buffer.from(toSvg(grid, scale, density > 1)), [out + '.png']: toPng(grid, scale) };
   for (const [file, bytes] of Object.entries(files)) {
     if (bytes.length >= LIMIT) throw new SourceError(file + ': ' + bytes.length + ' bytes, the limit is 300 KB');
   }

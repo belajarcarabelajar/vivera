@@ -26,3 +26,15 @@ c #dcc39b blouse shade
 A #8f4a36 lurik red brown
 a #dba76c lurik light stripe
 N #5a2c26 lurik dark stripe
+m #ebb78c skin, between skin and light
+o #d69868 skin, between skin and shade
+p #e0906b soft blush
+j #90532f hair, between hair and light
+z #683a21 hair, between hair and shade
+f #ffd640 scarf, between yellow and light
+n #efb300 scarf, between yellow and shade
+O #d8954c iris gold
+w #f6ead9 white of the eye
+R #d9c3ad white of the eye in shade
+b #4a2618 lower lash
+r #c9685a lip light

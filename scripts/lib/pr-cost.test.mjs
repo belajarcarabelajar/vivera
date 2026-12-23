@@ -33,6 +33,17 @@ describe('addSessionLinks', () => {
     ['state', `${REG} state 'alpha' merged`],
     ['a chained command', `cd /x && FOO='a b' timeout 60 bun /x/vivera/scripts/pr-registry.mjs state alpha open | tail -3`],
     ['a line continuation', `${REG} claim \\\n  --plan x \\\n  --session alpha`],
+    ['a loop body', `for i in 1 2; do ${REG} state alpha open; done`],
+    ['a condition', `if ! ${REG} state alpha open; then echo no; fi`],
+    ['a subshell', `(cd /x && ${REG} state alpha open)`],
+    ['a quoted command substitution', `echo "got $(${REG} state alpha open) now"`],
+    ['a command after a heredoc', `cat > b.md <<'EOF'\nit's "text\n${REG} state beta open\nEOF\n${REG} open alpha --body-file b.md`],
+    ['a command on the heredoc line', `cat > b.md <<EOF && ${REG} open alpha\n${REG} open beta\nEOF`],
+    ['a command after a comment that ends in a backslash', `ls # x \\\n${REG} state alpha open`],
+    ['a command after a comment', `ls # don't stop\n${REG} state alpha open`],
+    ['bun run with the script path', 'bun run scripts/pr-registry.mjs state alpha merged'],
+    ['bun run pr:claim', 'bun run pr:claim --plan p --session alpha'],
+    ['bun run pr:claim behind --', 'bun run pr:claim -- --plan p --session alpha'],
   ])('reads the slug from a Bash %s', (_, command) => {
     expect(linksOf(bash(command))).toEqual(['alpha']);
   });
@@ -45,6 +56,41 @@ describe('addSessionLinks', () => {
       "await tools.Bash({ command: 'bun scripts/pr-registry.mjs open epsilon' });",
     ].join('\n');
     expect(linksOf(repl(code))).toEqual(['alpha', 'beta', 'gamma', 'delta', 'epsilon']);
+  });
+
+  test('reads a REPL command with escapes, a nested template, and the other tool form', () => {
+    const code = [
+      "await $('cd /x\\nbun scripts/pr-registry.mjs state alpha open');",
+      'await $`cd ${dir ?? `/x`} && bun scripts/pr-registry.mjs state beta open`;',
+      'await tools.Bash({ description: "it runs", command: `bun scripts/pr-registry.mjs pr gamma --number 4` });',
+    ].join('\n');
+    expect(linksOf(repl(code))).toEqual(['alpha', 'beta', 'gamma']);
+  });
+
+  test.each([
+    ['quoted text after a separator', `echo "done; ${REG} state alpha merged"`],
+    ['an escaped substitution', `echo "\\$(${REG} state alpha merged)"`],
+    ['quoted text in brackets', `echo "run (${REG} state alpha merged)"`],
+    ['a search pattern', `rg "foo|${REG} open alpha" docs`],
+    ['a commit message', `git commit -m "fix: x\n\n${REG} state alpha merged\n"`],
+    ['a commit message from a heredoc', `git commit -m "$(cat <<'EOF'\nsay "hi\n${REG} state alpha merged\nEOF\n)"`],
+    ['a heredoc body', `cat > body.md <<'EOF'\n${REG} state alpha merged\nEOF`],
+    ['an indented heredoc body', `cat <<-EOF\n\t${REG} state alpha merged\n\tEOF`],
+    ['a comment', `ls # later: x; ${REG} state alpha merged`],
+    ['a printf text', `printf 'x\\n${REG} state alpha merged\\n'`],
+    ['a printf text with a real newline', `printf 'x\n${REG} state alpha merged\n'`],
+  ])('links nothing from %s', (_, command) => {
+    expect(linksOf(bash(command))).toEqual([]);
+  });
+
+  test('links nothing from REPL text that is never run', () => {
+    expect(linksOf(
+      repl('const next = `\nbun scripts/pr-registry.mjs state alpha merged\n`; next'),
+      repl("await write('n.md', 'x && bun scripts/pr-registry.mjs state alpha merged')"),
+      repl("const line = 'await $`bun scripts/pr-registry.mjs state alpha merged`';"),
+      repl('// await $`bun scripts/pr-registry.mjs state alpha merged`'),
+      repl("const hook = { command: 'bun scripts/pr-registry.mjs state alpha merged' };"),
+    )).toEqual([]);
   });
 
   test('a command that only mentions the registry, or names no slug, links nothing', () => {
@@ -113,6 +159,13 @@ describe('cost per merged PR', () => {
     expect(s.perMergedPr.costUsd).toBe(0.002);
   });
 
+  test('a record that repeats its own number in extra_prs counts that PR once', () => {
+    const extra_prs = [{ number: 1, state: 'merged', merged_at: '2026-10-01T00:00:00Z' }];
+    const s = sum([pr('alpha', 1, { extra_prs })], [main('a', ['alpha'], call(1000))]);
+    expect(s.mergedPrs).toBe(1);
+    expect(s.prCost).toMatchObject({ coveredPrs: 1, mergedPrs: 1 });
+  });
+
   test('only a PR merged inside the window is covered', () => {
     const s = sum([pr('alpha', 1), pr('beta', 2, { merged_at: '2026-11-01T00:00:00Z' })], [main('a', ['alpha'], call(1000)), main('b', ['beta'], call(1000))], [], { since: '2026-10-05', until: '2026-10-12' });
     expect(s.prCost).toMatchObject({ coveredPrs: 1, mergedPrs: 1, coveredSessions: 1, sessionsWithoutPr: 1 });
@@ -130,6 +183,24 @@ describe('cost per merged PR', () => {
     const original = main('a', ['alpha'], call(1000));
     const s = sum([pr('alpha', 1)], [original, { ...original, file: '/p/b.jsonl' }], [sub('b', call(1000)), sub('gone', call(1000))]);
     expect(s.prCost).toEqual({ coveredPrs: 1, mergedPrs: 1, coveredSessions: 1, coveredUsd: 0.008, sessionsWithoutPr: 0, usdWithoutPr: 0 });
+  });
+
+  test('transcripts that share a call are one session, whatever their file names', () => {
+    const [m1, m2, m3] = [call(1000), call(1000), call(1000)];
+    const costOf = (first, second, third) => sum([pr('alpha', 1)], [
+      main(first, [], m1), main(second, ['alpha'], m1, m2), main(third, [], m2, m3), main('unrelated', [], call(1000)),
+    ], [sub(first, call(1000))]).prCost;
+    // m1, m2, m3 and the subagent run: 4 calls of 0.004.
+    const expected = { coveredPrs: 1, mergedPrs: 1, coveredSessions: 1, coveredUsd: 0.016, sessionsWithoutPr: 1, usdWithoutPr: 0.004 };
+    expect(costOf('a', 'b', 'c')).toEqual(expected);
+    expect(costOf('z', 'b', 'a')).toEqual(expected);
+    expect(costOf('b', 'z', 'a')).toEqual(expected);
+  });
+
+  test('copies that no merged PR links to are one session without a PR', () => {
+    const m1 = call(1000);
+    const s = sum([pr('alpha', 1)], [main('a', [], m1), main('b', [], m1, call(1000))]);
+    expect(s.prCost).toMatchObject({ coveredSessions: 0, sessionsWithoutPr: 1, usdWithoutPr: 0.008 });
   });
 });
 

@@ -43,7 +43,8 @@ import { closeoutVerdict, resolveMergeRepo } from './lib/closeout-verdict.mjs';
 import { reconcile, setupWorktree, openPr } from './lib/registry-sync.mjs';
 import { slugify, branchFor, worktreeFor } from './lib/registry-names.mjs';
 import { planRepoAtClaim } from './lib/registry-plan-file.mjs';
-import { stepsAtClaim, tickCheck, refusalLines, mergedWarning } from './lib/registry-step-ticks.mjs';
+import { stepsAtClaim, tickCheck, mergedWarning } from './lib/registry-step-ticks.mjs';
+import { verifiedRefusal } from './lib/registry-evidence.mjs';
 import { mergeOrder, conflictSurface } from './lib/registry-order.mjs';
 
 export { mergeOrder, conflictSurface };
@@ -312,7 +313,7 @@ export function setPr(registry, sessionId, number) {
   });
 }
 
-export function setState(registry, sessionId, next, { noStepTicks = null } = {}) {
+export function setState(registry, sessionId, next, { noStepTicks = null, gateWaiver = null } = {}) {
   if (!SESSION_STATES.includes(next)) {
     throw new Error(`unknown session state ${JSON.stringify(next)}; expected one of ${SESSION_STATES.join(', ')}`);
   }
@@ -329,8 +330,8 @@ export function setState(registry, sessionId, next, { noStepTicks = null } = {})
     if (next === CLOSED_STATE) {
       return { ...s, state: next, closed_at: new Date().toISOString() };
     }
-    if (next === 'verified' && noStepTicks) return { ...s, state: next, no_step_ticks: noStepTicks };
-    return { ...s, state: next };
+    if (next !== 'verified') return { ...s, state: next };
+    return { ...s, state: next, ...(noStepTicks && { no_step_ticks: noStepTicks }), ...(gateWaiver && { gate_waiver: gateWaiver }) };
   });
 }
 
@@ -361,12 +362,12 @@ function usage(msg) {
   if (msg) console.error(`❌ ${msg}`);
   console.error('usage:');
   console.error('  bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> [--repo <path>] [--depends-on <slug,...>] [--worktree]');
-  console.error('  bun scripts/pr-registry.mjs open <session> --title <t> --body-file <f> [--draft]');
+  console.error('  bun scripts/pr-registry.mjs open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--draft]');
   console.error('  bun scripts/pr-registry.mjs pr <session> --number <N>');
   console.error('  bun scripts/pr-registry.mjs state <session> <' + SESSION_STATES.join('|') + '> [--repo <path>]');
   console.error('    (--repo applies to `merged` only: it warns when the plan is not closed out)');
-  console.error('  bun scripts/pr-registry.mjs state <session> verified [--no-step-ticks <reason>]');
-  console.error('    (verified is refused when the session ticked no plan task step since claim)');
+  console.error('  bun scripts/pr-registry.mjs state <session> verified [--no-step-ticks <reason>] [--gate-waiver <reason>]');
+  console.error('    (refused with no plan step ticked since claim, or no green gate receipt for HEAD)');
   console.error('  bun scripts/pr-registry.mjs order');
   console.error('  bun scripts/pr-registry.mjs surface <session>');
   console.error('  bun scripts/pr-registry.mjs status');
@@ -466,12 +467,12 @@ function main(argv) {
 
     if (command === 'state') {
       if (!positional[0] || !positional[1]) usage(`state needs <session> <${SESSION_STATES.join('|')}>`);
+      // An unknown or already-terminal session is left to `setState`, which
+      // owns those errors; the gates only speak for a session that can still move.
+      const target = slugify(positional[0], 'session id');
+      const session = loadRegistry(registryPath).sessions.find((s) => s.session === target && !TERMINAL_STATES.includes(s.state));
       if (positional[1] === TERMINAL_STATE) {
-        // An unknown or already-terminal session is left to `setState`, which
-        // owns those errors; the gate only speaks for a session that could merge.
-        const target = slugify(positional[0], 'session id');
-        const session = loadRegistry(registryPath).sessions.find((s) => s.session === target);
-        if (session && !TERMINAL_STATES.includes(session.state)) {
+        if (session) {
           const verdict = closeoutVerdict(session, {
             repoRoot: resolveMergeRepo(session, flags.repo),
             repoFromFlag: Boolean(flags.repo),
@@ -481,17 +482,15 @@ function main(argv) {
           if (!ticks.ticked) console.error(mergedWarning(session, ticks));
         }
       }
-      if (positional[1] === 'verified' && !flags['no-step-ticks']) {
-        const target = slugify(positional[0], 'session id');
-        const session = loadRegistry(registryPath).sessions.find((s) => s.session === target);
-        const ticks = session && !TERMINAL_STATES.includes(session.state) ? tickCheck(session) : { ticked: true };
-        if (!ticks.ticked) {
-          console.error(`❌ ${refusalLines(session, ticks).join('\n')}`);
+      if (positional[1] === 'verified') {
+        const lines = session && verifiedRefusal(session, flags);
+        if (lines) {
+          console.error(`❌ ${lines.join('\n')}`);
           return 1;
         }
       }
       const { result } = mutateRegistry(
-        (registry) => setState(registry, positional[0], positional[1], { noStepTicks: flags['no-step-ticks'] ?? null }),
+        (registry) => setState(registry, positional[0], positional[1], { noStepTicks: flags['no-step-ticks'], gateWaiver: flags['gate-waiver'] }),
         { registryPath },
       );
       console.log(`✅ ${result.session.session} -> ${result.session.state}`);

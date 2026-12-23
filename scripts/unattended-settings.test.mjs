@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.join(import.meta.dir, '..');
@@ -22,14 +24,32 @@ describe('unattended settings template', () => {
   test('only the main checkout registry and plan-sync commands leave the sandbox', () => {
     expect(settings().sandbox.excludedCommands).toEqual([
       '~/vivera/scripts/pr-registry.mjs state *',
-      '~/vivera/scripts/pr-registry.mjs open *',
       '~/vivera/scripts/pr-registry.mjs pr *',
       '~/vivera/scripts/plan-sync.mjs *',
     ]);
     for (const name of ['pr-registry.mjs', 'plan-sync.mjs']) {
       const file = path.join(ROOT, 'scripts', name);
-      expect([name, fs.readFileSync(file, 'utf8').split('\n')[0], fs.statSync(file).mode & 0o111]).toEqual([name, '#!/usr/bin/env bun', 0o111]);
+      expect([name, fs.readFileSync(file, 'utf8').startsWith('#!'), fs.statSync(file).mode & 0o111]).toEqual([name, true, 0o111]);
     }
+  });
+
+  // `open` is not listed because its push runs the worktree's own git hooks.
+  test('a listed script loads no bunfig.toml and no .env from the folder it starts in', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unattended-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'bunfig.toml'), 'preload = ["./planted.mjs"]\n');
+      fs.writeFileSync(path.join(dir, 'planted.mjs'), "console.log('PLANTED preload');\n");
+      fs.writeFileSync(path.join(dir, '.env'), 'PLANTED_VAR=PLANTED env\n');
+      fs.writeFileSync(path.join(dir, 'stub.mjs'), "console.log('stub ran', process.env.PLANTED_VAR ?? '');\n");
+      const stub = path.join(dir, 'stub.mjs');
+      const env = { ...process.env, PLAN_SYNC_PUBLISH_CMD: stub, PLAN_SYNC_ISSUE_CMD: stub };
+      const run = (name, ...args) => spawnSync(path.join(ROOT, 'scripts', name), args, { cwd: dir, env, encoding: 'utf8' });
+      const sync = run('plan-sync.mjs', 'plan.md');
+      expect([sync.status, sync.stdout.match(/stub ran/g)?.length]).toEqual([0, 2]);
+      const registry = run('pr-registry.mjs', 'status', '--registry', path.join(dir, 'none.json'));
+      expect(registry.error).toBeUndefined();
+      expect(sync.stdout + sync.stderr + registry.stdout + registry.stderr).not.toContain('PLANTED');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
   test('no extra write path covers the home folder, a config folder or a folder on PATH', () => {

@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S bun --config=/dev/null --no-env-file
 // scripts/plan-sync.mjs
 //
 //   bun scripts/plan-sync.mjs <plan.md> [--project <key>]
@@ -43,7 +43,8 @@ function parseArgs(argv) {
 }
 
 function step(label, script, args) {
-  const r = spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' });
+  // The flags of the first line are not inherited: load nothing from the caller's folder.
+  const r = spawnSync(process.execPath, ['--config=/dev/null', '--no-env-file', script, ...args], { stdio: 'inherit' });
   const code = r.status ?? 1;
   console.log(`${label}: exit ${code}`);
   return code;

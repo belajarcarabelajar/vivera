@@ -6,7 +6,6 @@
     "allowUnsandboxedCommands": false,
     "excludedCommands": [
       "~/vivera/scripts/pr-registry.mjs state *",
-      "~/vivera/scripts/pr-registry.mjs open *",
       "~/vivera/scripts/pr-registry.mjs pr *",
       "~/vivera/scripts/plan-sync.mjs *"
     ],

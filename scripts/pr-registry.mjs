@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S bun --config=/dev/null --no-env-file
 // scripts/pr-registry.mjs
 //
 // Slot allocator and merge-order resolver for the PR delivery stage.
@@ -7,7 +7,7 @@
 // instead of a commit on the working branch, and it explicitly supports running
 // twenty or more sessions at once across panes. Twenty agents that each invent
 // their own branch name and their own worktree path collide in three separate
-// ways, and none of the collisions raise an error:
+// ways, and none raises an error:
 //
 //   1. Two sessions pick the same branch name. The second `git push` either
 //      fast-forwards the first session's PR or is rejected, and the agent
@@ -18,7 +18,7 @@
 //   3. Two sessions merge in the order they happened to finish, so a session
 //      that depends on another lands first and conflicts with everything.
 //
-// A git-level guard cannot catch any of this, because each individual command
+// Git alone cannot catch any of this, because each command
 // is valid. So the naming is derived here instead of chosen by the agent, and
 // the merge order is computed from a recorded dependency graph rather than
 // from timestamps.

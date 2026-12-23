@@ -1,7 +1,7 @@
 // Scenario driver for test/audit-fixes.spec.ts (not a test file itself: no .spec/.test suffix).
 // Runs the real core (watch, launch, kill switch, permission board) in its own process with HOME in a
 // scratch dir, so no state of the live service is touched. Boundaries are faked through PATH: `tmux`
-// (a shell script that logs every call and prints canned output), `claude` (a renamed `sleep`, so
+// (a shell script that logs every call and prints canned output), `claude` (a renamed `bash`, so
 // /proc/<pid>/comm says "claude") and `alacritty` (a renamed `bash`, the parent of the fake tmux client).
 // Prints one JSON line with what every check observed; a check that throws records its error instead.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -36,7 +36,8 @@ const readQueues = () => {
 // One live session A in pane %1 of window @1.
 const sessionId = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 const key = sessionId.replace(/-/g, "").slice(0, 12);
-const claude = Bun.spawn([join(scratch, "bin/claude"), "120"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+// `read` on an open pipe waits. A renamed `sleep` dies where coreutils is one multi-call binary (Ubuntu 26.04).
+const claude = Bun.spawn([join(scratch, "bin/claude"), "-c", "read -r _"], { stdin: "pipe", stdout: "ignore", stderr: "ignore" });
 const sessDir = join(config.home, ".claude/sessions");
 mkdirSync(sessDir, { recursive: true });
 let ts = 1;

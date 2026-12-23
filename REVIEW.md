@@ -12,4 +12,4 @@ A gate, hook or check that passes when it should fail, so a broken change looks 
 - If a bug is part of a pattern, say so and name the other places it occurs.
 - Skip lockfiles, generated code, and anything CI or `scripts/check-cepat.sh` already checks.
 - Style and naming are a nit; report five at most.
-- A re-review looks only at what changed since the last review; one fix round.
+- A re-review looks only at what changed since the last review; 3 rounds by default.

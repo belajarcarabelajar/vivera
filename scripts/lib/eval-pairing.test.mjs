@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { advisorUsage, initModel, pairingMismatch } from './eval-pairing.mjs';
+import { advisorUsage, checkModelIds, initModel, pairingMismatch } from './eval-pairing.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(HERE, '..', 'eval-run.mjs');
@@ -87,6 +87,28 @@ describe('pairingMismatch', () => {
   test('matching pairings compare', () => {
     const baseline = new Map([['a', { model: 'sonnet', advisor: 'opus' }], ['b', { model: 'sonnet', advisor: 'opus' }]]);
     expect(pairingMismatch(baseline, scenarios, { model: 'sonnet', advisor: 'opus' })).toBeNull();
+  });
+});
+
+// The alias check passes for two default runs even when the default moved to another model between them.
+describe('checkModelIds', () => {
+  const scenarios = [{ id: 'a' }, { id: 'b' }];
+  const ids = (a, b) => new Map([['a', { model: null, model_id: a }], ['b', { model: null, model_id: b }]]);
+
+  test('the same model ID everywhere is neither refused nor warned about', () => {
+    expect(checkModelIds(ids('m-1', 'm-1'), scenarios, 'm-1')).toEqual({ refuse: null, warn: null });
+  });
+
+  test('another model ID on any selected entry is refused with both IDs', () => {
+    const { refuse } = checkModelIds(ids('m-2', 'm-1'), scenarios, 'm-2');
+    expect(refuse).toContain('1 scenario(s), first b: baseline m-1, this run m-2');
+    expect(checkModelIds(ids('m-2', 'm-1'), [{ id: 'a' }], 'm-2').refuse).toBeNull();
+  });
+
+  test('entries without a recorded model ID are named in one warning, not refused', () => {
+    const { refuse, warn } = checkModelIds(ids(null, null), scenarios, 'm-1');
+    expect(refuse).toBeNull();
+    expect(warn).toContain('a, b');
   });
 });
 
@@ -175,5 +197,28 @@ describe('eval-run --model and --advisor', () => {
     expect(r.code).toBe(2);
     expect(r.err).toContain('baseline model/advisor differs');
     expect(args(ctx)).toBe('');
+  });
+
+  // The stub stream reports claude-sonnet-5-5.
+  function withBaseline(modelIds) {
+    const ctx = setup();
+    const a = JSON.parse(fs.readFileSync(path.join(ctx.scenDir, 'gate-a.json'), 'utf8'));
+    fs.writeFileSync(path.join(ctx.scenDir, 'gate-b.json'), JSON.stringify({ ...a, id: 'gate-b' }));
+    const base = path.join(ctx.root, 'base.json');
+    fs.writeFileSync(base, JSON.stringify({ scenarios: Object.entries(modelIds).map(([id, model_id]) => ({ id, invoke: false, pass: true, model_id })) }));
+    const r = run(ctx, '--baseline', base, '--out', path.join(ctx.root, 'out.json'));
+    return { ...r, runs: args(ctx).match(/^ARG -p$/gm)?.length };
+  }
+
+  test('a default run on another model than the baseline stops after the first attempt with exit 2', () => {
+    const r = withBaseline({ 'gate-a': 'claude-sonnet-5-5', 'gate-b': 'claude-opus-5-5' });
+    expect([r.code, r.runs]).toEqual([2, 1]);
+    expect(r.err).toContain('baseline claude-opus-5-5, this run claude-sonnet-5-5');
+  });
+
+  test('a baseline entry without a model ID is compared, with one warning that names it', () => {
+    const r = withBaseline({ 'gate-a': 'claude-sonnet-5-5', 'gate-b': undefined });
+    expect([r.code, r.runs]).toEqual([0, 2]);
+    expect(r.err.match(/no recorded model_id.*/g)).toEqual(['no recorded model_id, compared anyway: gate-b']);
   });
 });

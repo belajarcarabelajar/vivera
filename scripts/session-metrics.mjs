@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { num, readTranscriptSignals } from './lib/session-signals.mjs';
 import { renderReports, reportsByType } from './lib/report-status.mjs';
+import { countFixesTrailers } from './lib/followup-fixes.mjs';
+import { listTranscripts } from './lib/transcript-list.mjs';
 import { createHookFriction, mergeHookFriction, renderHookFriction } from './lib/hook-friction.mjs';
 
 // USD per million tokens: Anthropic list prices via the claude-api skill (model table cached 2026-12-10).
@@ -129,6 +131,12 @@ function median(xs) {
   const s = [...xs].sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+export function isDay(v) {
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? Date.parse(`${v}T00:00:00Z`) : NaN;
+  // Some engines roll an impossible day such as 02-30 over to the next month.
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
 }
 
 export function windowBounds(window = {}) {
@@ -278,33 +286,11 @@ export function summarize({ mains, subs, registry, fixes, window = {}, repo = ''
 }
 
 function countFixes(repo, window) {
-  const args = ['-C', repo, 'log', 'origin/main', '--format=%(trailers:key=Fixes,valueonly)'];
-  if (window.since) args.push(`--since=${window.since} 00:00:00 +0000`);
-  if (window.until) args.push(`--until=${window.until} 23:59:59 +0000`);
-  const r = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (r.status !== 0) return null;
-  return r.stdout.split('\n').filter((l) => l.trim()).length;
-}
-
-function listTranscripts(dir, sinceMs) {
-  // A file last written before the window start cannot have its first line inside it.
-  const fresh = (f) => fs.statSync(f).mtimeMs >= sinceMs;
-  const mains = [];
-  const subs = [];
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, ent.name);
-    if (ent.isFile() && ent.name.endsWith('.jsonl')) {
-      if (fresh(p)) mains.push(p);
-    } else if (ent.isDirectory()) {
-      const sd = path.join(p, 'subagents');
-      if (!fs.existsSync(sd)) continue;
-      for (const f of fs.readdirSync(sd)) {
-        const fp = path.join(sd, f);
-        if (/^agent-.*\.jsonl$/.test(f) && fresh(fp)) subs.push(fp);
-      }
-    }
+  try {
+    return countFixesTrailers(repo, window);
+  } catch {
+    return null;
   }
-  return { mains, subs };
 }
 
 function agentTypeOf(file) {
@@ -338,12 +324,12 @@ function renderText(s, notes) {
     ['repeated identical tool-call runs (3+)', `${s.repeatedToolCallRuns.runs} runs, ${s.repeatedToolCallRuns.calls} calls`],
     ['cache rebuild turns', s.cacheRebuildTurns],
     ['merged PRs in window', s.mergedPrs],
-    ['escapes (Fixes: trailers on origin/main)', s.escapes],
+    ['Fixes: trailers on origin/main (undercounts; see metrics:followup)', s.escapes],
     ['per merged PR: context tokens', s.perMergedPr.contextTokens],
     ['per merged PR: output tokens', s.perMergedPr.outputTokens],
     ['per merged PR: API list-price USD', s.perMergedPr.costUsd],
     ['per merged PR: AskUserQuestion', s.perMergedPr.askUserQuestion],
-    ['per merged PR: escapes', s.perMergedPr.escapes],
+    ['per merged PR: Fixes: trailers (undercounts)', s.perMergedPr.escapes],
   ];
   const width = Math.max(...rows.map(([k]) => k.length));
   const lines = rows.map(([k, v]) => `${k.padEnd(width)}  ${fmt(v)}`);
@@ -379,14 +365,8 @@ export async function main(argv) {
   } catch (e) {
     return usage(e.message);
   }
-  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   for (const k of ['since', 'until']) {
-    const v = values[k];
-    const real = DATE_RE.test(v ?? '') && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
-      && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
-    if (v !== undefined && !real) {
-      return usage(`--${k} must be YYYY-MM-DD`);
-    }
+    if (values[k] !== undefined && !isDay(values[k])) return usage(`--${k} must be YYYY-MM-DD`);
   }
   let repo = values.repo;
   if (!repo) {
@@ -415,6 +395,7 @@ export async function main(argv) {
   const window = { since: values.since, until: values.until };
   const notes = fallback ? [fallback] : [];
   const files = listTranscripts(projectsDir, windowBounds(window).from);
+  if (files.unreadable) notes.push(`${files.unreadable} transcript(s) unreadable, not counted: cost and per-session figures are too low`);
   const mains = [];
   for (const f of files.mains) mains.push({ file: f, ...(await readTranscript(f)), signals: await readTranscriptSignals(f) });
   const subs = [];
@@ -426,14 +407,14 @@ export async function main(argv) {
     notes.push(`registry not read (${registryPath}); merged PR counts are n/a, not zero`);
   }
   const fixes = countFixes(repo, window);
-  if (fixes === null) notes.push('git log origin/main failed; escapes are n/a, not zero');
+  if (fixes === null) notes.push('git log origin/main failed; Fixes: trailers are n/a, not zero');
   const s = summarize({ mains, subs, registry, fixes, window, repo });
   const unpriced = Object.entries(s.unpricedModels);
   if (unpriced.length) {
     const calls = unpriced.reduce((n, [, v]) => n + v, 0);
     notes.push(`${calls} call(s) from models without a price (${unpriced.map(([k, v]) => `${k} x${v}`).join(', ')}); costUsd leaves them out, it is not zero for them`);
   }
-  process.stdout.write(values.json ? `${JSON.stringify({ ...s, notes }, null, 2)}\n` : renderText(s, notes));
+  process.stdout.write(values.json ? `${JSON.stringify({ ...s, unreadableTranscripts: files.unreadable, notes }, null, 2)}\n` : renderText(s, notes));
   return 0;
 }
 

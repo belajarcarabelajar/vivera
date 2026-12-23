@@ -31,7 +31,7 @@ beforeAll(async () => {
   mkdirSync(fakeDir, { recursive: true });
   writeFileSync(join(scratch, "bin/tmux"), FAKE_TMUX);
   chmodSync(join(scratch, "bin/tmux"), 0o755);
-  copyFileSync("/usr/bin/sleep", join(scratch, "bin/claude"));
+  copyFileSync("/usr/bin/bash", join(scratch, "bin/claude"));
   const home = join(scratch, "home");
   mkdirSync(home, { recursive: true });
   const p = Bun.spawn(["bun", join(import.meta.dir, "audit-fixes.scenario.ts")], {

@@ -5,7 +5,7 @@ category: tooling
 slug: validation
 order: 8
 source: README.md#Validation & Quality Checks
-source_hash: "1f553bb100a4"
+source_hash: "b0940ec59230"
 ---
 
 <a id="validation--quality-checks"></a>
@@ -89,4 +89,4 @@ Sebuah blok kode di halaman docs bisa merupakan salinan file sumber. Salinannya 
 | `macos` | `macos-latest` dengan `/bin/bash` 3.2 paling depan di `PATH` | suite `install-*` dan `prereq`, serta `install.sh --dry-run`, di bawah bash bawaan macOS |
 | `docker` | `ubuntu-latest` | `Dockerfile` berhasil di-build dan `install.sh --check` lulus di dalam image |
 
-`bun test scripts/workflows.test.mjs` memastikan setiap workflow tetap hanya bisa dijalankan manual (dispatch-only), kecuali `docs-deploy.yml`: push ke `main` yang mengubah input docs membangun dan men-deploy situs docs ini di runner GitHub (keputusan pemilik 2026-11-15; vivera publik, jadi runner tidak memakai menit berbayar). `bun run docs:drift` melaporkan apakah situs live sudah menyajikan commit docs terbaru di `main`.
+`bun test scripts/workflows.test.mjs` memastikan setiap workflow tetap hanya bisa dijalankan manual (dispatch-only), dengan dua pengecualian. `ci.yml` memeriksa setiap pull request ke `main` di checkout bersih pada runner GitHub (keputusan pemilik 2026-12-24). Satunya lagi `docs-deploy.yml`: push ke `main` yang mengubah input docs membangun dan men-deploy situs docs ini di runner GitHub (keputusan pemilik 2026-11-15; vivera publik, jadi runner tidak memakai menit berbayar). `bun run docs:drift` melaporkan apakah situs live sudah menyajikan commit docs terbaru di `main`.

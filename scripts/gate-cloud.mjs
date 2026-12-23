@@ -5,10 +5,11 @@
 // there (a base for the diff, and the tools a bare container lacks), then a receipt for HEAD.
 // GATE_CLOUD_MA_RUN replaces the ma-run binary (the tests use a stub).
 //
-// Exit: the exit code of ma-run; 2 also for usage, a git error, or ma-run missing.
+// Exit: the exit code of ma-run, or 1 when a commit check that runs here fails; 2 also for usage, a git error, or ma-run missing.
 
 import { spawnSync } from 'node:child_process';
-import { parseArgs } from './ci-targeted.mjs';
+import { parseArgs, runSuites } from './ci-targeted.mjs';
+import { copySuite, secretSuite } from './lib/ci-targeted-always.mjs';
 import { gitText } from './lib/git.mjs';
 import { writeReceipt } from './lib/gate-receipt.mjs';
 
@@ -45,13 +46,16 @@ function main(argv) {
     console.error(`ma-run exited ${r.status ?? r.signal}: the gate has no verdict, so no receipt was written`);
     return r.status ?? 1;
   }
+  // ma-run ships the branch as one commit with its own message, so the two suites that read every
+  // commit run again here, on the real history.
+  const code = r.status || runSuites([copySuite(base), secretSuite(base)], { root: repo }).code;
   try {
     // Never dirty: the container tests the pushed commit, not this tree.
-    writeReceipt(repo, { sha, base, code: r.status, dirty: false, waived: waiveEval ? [{ suite: 'eval', reason: waiveEval }] : [], source: 'cloud' });
+    writeReceipt(repo, { sha, base, code, dirty: false, waived: waiveEval ? [{ suite: 'eval', reason: waiveEval }] : [], source: 'cloud' });
   } catch (e) {
     console.error(`warning: gate receipt not written: ${e.message}`);
   }
-  return r.status;
+  return code;
 }
 
 process.exitCode = main(process.argv.slice(2));

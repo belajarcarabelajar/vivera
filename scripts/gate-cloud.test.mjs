@@ -12,7 +12,7 @@ const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'gate-cloud.
 const dirs = [];
 afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 
-function setup(code) {
+function setup(code, copyRules = 0) {
   const top = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-cloud-'));
   dirs.push(top);
   const dir = path.join(top, 'repo');
@@ -21,6 +21,9 @@ function setup(code) {
   git('init', '-q', dir);
   git('-C', dir, 'commit', '-q', '--allow-empty', '-m', 'init');
   const sha = git('-C', dir, 'rev-parse', 'HEAD');
+  fs.mkdirSync(path.join(dir, 'scripts'));
+  fs.writeFileSync(path.join(dir, 'scripts/check-copy-rules.mjs'), `process.exit(${copyRules});\n`);
+  fs.writeFileSync(path.join(dir, 'scripts/check-secrets.mjs'), '');
   const log = path.join(top, 'args.log');
   const stub = path.join(top, 'ma-run-stub.sh');
   fs.writeFileSync(stub, '#!/bin/sh\nfor a in "$@"; do echo "$a" >> "' + log + '"; done\necho streamed\nexit ' + code + '\n', { mode: 0o755 });
@@ -42,6 +45,11 @@ describe('gate-cloud', () => {
     expect(c.run(['--base', 'origin/dev', '--waive-eval', 'no baseline in the container']).status).toBe(0);
     expect(c.args()).toEqual(['--base', 'origin/dev', '--tools', 'tgrep,gh,chromium', '--', 'bun', 'run', 'ci:targeted', '--base', 'origin/dev', '--waive-eval', 'no baseline in the container']);
     expect(c.receipt()).toMatchObject({ base: 'origin/dev', waived: [{ suite: 'eval', reason: 'no baseline in the container' }] });
+  });
+
+  test('a commit message the container never saw is checked here, and turns a green gate red', () => {
+    const c = setup(0, 1);
+    expect([c.run().status, c.receipt().code]).toEqual([1, 1]);
   });
 
   test('a red gate exits 1 and records a red receipt', () => {

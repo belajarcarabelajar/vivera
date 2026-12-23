@@ -41,7 +41,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeoutVerdict, resolveMergeRepo } from './lib/closeout-verdict.mjs';
 import { reconcile, setupWorktree, openPr, printNextSteps } from './lib/registry-sync.mjs';
-import { addExtra, assertExtras, prLabel } from './lib/registry-extra.mjs';
+import { addExtra, assertExtras, assertNotExtra, assertPrNumber, prLabel } from './lib/registry-extra.mjs';
 import { slugify, branchFor, worktreeFor } from './lib/registry-names.mjs';
 import { planRepoAtClaim } from './lib/registry-plan-file.mjs';
 import { stepsAtClaim, tickCheck, mergedWarning } from './lib/registry-step-ticks.mjs';
@@ -297,10 +297,8 @@ export function claimSlot(registry, { plan, session, repoRoot, root, dependsOn =
 
 // ---------- State transitions ----------
 
-export function setPr(registry, sessionId, number) {
-  if (!Number.isInteger(number) || number <= 0) {
-    throw new Error(`PR number must be a positive integer, got ${JSON.stringify(number)}`);
-  }
+export function setPr(registry, sessionId, number, at = new Date().toISOString()) {
+  assertPrNumber(number);
   return transition(registry, sessionId, (s) => {
     if (s.pr !== null && s.pr !== number) {
       throw new Error(`session "${s.session}" already records PR #${s.pr}; refusing to repoint it at #${number}. Another PR of this session: --extra --branch <head-branch>. Delete the stale slot if the old PR was closed.`);
@@ -311,6 +309,7 @@ export function setPr(registry, sessionId, number) {
     if (!['verified', 'open', 'merged'].includes(s.state)) {
       throw new Error(`session "${s.session}" is ${s.state}; a PR number can only be recorded after the session reaches "verified"`);
     }
+    assertNotExtra(registry.sessions, s, number, at);
     return { ...s, pr: number, state: s.state === 'verified' ? 'open' : s.state };
   });
 }
@@ -365,7 +364,7 @@ function usage(msg) {
   console.error('usage:');
   console.error('  bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> [--repo <path>] [--depends-on <slug,...>] [--worktree]');
   console.error('  bun scripts/pr-registry.mjs open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--draft]');
-  console.error('    (a second PR of the session: add --branch <head-branch> [--gate-waiver <reason>])');
+  console.error('    (a second PR: add --branch <head-branch> [--gate-waiver <reason>])');
   console.error('  bun scripts/pr-registry.mjs pr <session> --number <N> [--extra --branch <head-branch>]');
   console.error('  bun scripts/pr-registry.mjs state <session> <' + SESSION_STATES.join('|') + '> [--repo <path>]');
   console.error('    (--repo applies to `merged` only: it warns when the plan is not closed out)');
@@ -448,14 +447,14 @@ function main(argv) {
     }
 
     if (command === 'pr') {
-      if (!positional[0] || !flags.number || (flags.extra && !flags.branch)) usage('pr needs <session> --number <N> [--extra --branch <head-branch>]');
+      if (!positional[0] || !flags.number || (flags.extra ? !flags.branch : 'branch' in flags)) usage('pr needs <session> --number <N>; --extra and --branch go together');
       const number = Number(flags.number);
-      const extra = flags.extra && { number, branch: flags.branch, at: new Date().toISOString() };
+      const at = new Date().toISOString();
       const { result } = mutateRegistry(
-        (registry) => (extra ? addExtra(registry, positional[0], extra) : setPr(registry, positional[0], number)),
+        (registry) => (flags.extra ? addExtra(registry, positional[0], { number, branch: flags.branch, at }) : setPr(registry, positional[0], number, at)),
         { registryPath },
       );
-      console.log(`✅ recorded ${extra ? 'extra ' : ''}PR #${number} for ${result.session.session}`);
+      console.log(`✅ recorded ${flags.extra ? 'extra ' : ''}PR #${number} for ${result.session.session}`);
       printSession(result.session);
       return 0;
     }

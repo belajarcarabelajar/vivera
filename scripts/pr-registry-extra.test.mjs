@@ -98,6 +98,61 @@ test('pr without --extra still refuses a second number and points at --extra', (
   assert.match(r.err, /--extra --branch/);
 }));
 
+test('pr --extra refuses the branch of the session itself, its base and a branch another session owns', () => {
+  const rows = [
+    { session: 'w1', state: 'open', pr: 12 },
+    { session: 'w2', state: 'open', pr: 20, extra_prs: [extra(21, 'p/w2-docs'), extra(22, 'p/w2-old', { state: 'closed' })] },
+    { session: 'other', state: 'open', pr: 30, repo: '/elsewhere/gadgets' },
+  ];
+  using(fixture(rows), (f) => {
+    const before = f.raw();
+    const add = (n, branch) => f.cli('pr', 'w1', '--number', String(n), '--extra', '--branch', branch);
+    for (const [branch, why] of [['p/w1', /session's own branch/], ['main', /session's own base/], ['p/w2', /"w2"/], ['p/w2-docs', /"w2"/]]) {
+      const r = add(50, branch);
+      assert.equal(r.code, 1, `${branch}: ${r.out}${r.err}`);
+      assert.match(r.err, why);
+    }
+    assert.equal(f.raw(), before);
+    assert.equal(add(51, 'p/w2-old').code, 0, 'the other extra is finished, so its branch is free');
+    assert.equal(add(52, 'p/other').code, 0, 'the same branch name in another repository is another branch');
+  });
+});
+
+test('pr --extra needs a main PR', () => using(fixture([{ session: 'w1', state: 'verified' }]), (f) => {
+  const r = f.cli('pr', 'w1', '--number', '15', '--extra', '--branch', 'b');
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.err, /no main PR/);
+}));
+
+test('pr refuses a main number that a session of the same repository holds as an extra', () => {
+  const recent = new Date(Date.now() - 86400000).toISOString();
+  const rows = [
+    { session: 'w1', state: 'verified', extra_prs: [extra(15, 'b')] },
+    { session: 'w2', state: 'open', pr: 20, extra_prs: [extra(21, 'c'), extra(22, 'd', { state: 'merged', merged_at: recent }), extra(23, 'e', { state: 'closed', closed_at: AT })] },
+    { session: 'other', state: 'open', pr: 30, repo: '/elsewhere/gadgets', extra_prs: [extra(31, 'c')] },
+  ];
+  const main = (n) => {
+    const f = fixture(rows);
+    try {
+      return { ...f.cli('pr', 'w1', '--number', String(n)), pr: f.session().pr };
+    } finally { f.cleanup(); }
+  };
+  for (const [n, owner] of [[15, 'w1'], [21, 'w2'], [22, 'w2']]) {
+    const r = main(n);
+    assert.deepEqual([r.code, r.pr], [1, null], `#${n}: ${r.out}${r.err}`);
+    assert.match(r.err, new RegExp(`"${owner}" already records PR #${n} as an extra`));
+  }
+  for (const n of [23, 31, 20]) assert.deepEqual([main(n).code, main(n).pr], [0, n], `#${n}`);
+});
+
+test('pr --branch without --extra is a usage error that points at --extra', () => using(fixture([{ session: 'w1', state: 'verified' }]), (f) => {
+  const before = f.raw();
+  const r = f.cli('pr', 'w1', '--number', '15', '--branch', 'b');
+  assert.equal(r.code, 2, r.out + r.err);
+  assert.match(r.err.split('\n')[0], /--extra/);
+  assert.equal(f.raw(), before);
+}));
+
 // ---------- file shape and status ----------
 
 test('a registry without extra_prs loads and saves unchanged', () => using(fixture([{ session: 'w1', state: 'open', pr: 12 }]), (f) => {
@@ -130,8 +185,8 @@ test('status shows the extras after the main number', () => {
 
 // A repository whose gate writes receipts, with the session branch and p/w1-docs one
 // commit ahead of it. `gate` records a receipt for a branch head.
-function openFixture(row) {
-  const f = fixture([{ session: 'w1', state: 'open', pr: 12, ...row }]);
+function openFixture(row, ...others) {
+  const f = fixture([{ session: 'w1', state: 'open', pr: 12, ...row }, ...others]);
   const origin = path.join(f.dir, 'origin.git');
   git(f.dir, 'init', '-q', '--bare', '-b', 'main', origin);
   git(f.dir, 'init', '-q', '-b', 'main', f.repo);
@@ -225,6 +280,25 @@ test('open --branch needs a main PR and a session that is verified, open or merg
       assert.equal(r.code, 1, r.out + r.err);
       assert.match(r.err, why);
       assert.deepEqual(f.calls(), []);
+    });
+  }
+});
+
+test('open --branch refuses a branch another session of the repository owns, before the push', () => {
+  const open = { session: 'w2', state: 'open', pr: 20 };
+  const docs = 'p/w1-docs';
+  for (const [other, code] of [
+    [{ ...open, branch: docs }, 1],
+    [{ ...open, extra_prs: [extra(21, docs)] }, 1],
+    [{ ...open, extra_prs: [extra(21, docs, { state: 'closed', closed_at: AT })] }, 0],
+    [{ ...open, branch: docs, repo: '/elsewhere/gadgets' }, 0],
+  ]) {
+    using(openFixture({}, other), (f) => {
+      f.gate(docs);
+      const r = f.open(docs);
+      assert.equal(r.code, code, JSON.stringify(other) + r.out + r.err);
+      if (code) assert.match(r.err, /branch p\/w1-docs belongs to session "w2"/);
+      assert.equal(f.pushed().includes(docs), code === 0);
     });
   }
 });

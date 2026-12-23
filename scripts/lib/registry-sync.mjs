@@ -157,7 +157,7 @@ export function reconcile({ registryPath, rootDir, flags, verdict = closeoutVerd
 
   // Lines only, never a mergedLine: an extra that merged says nothing about the
   // worktree, which the session may still be using.
-  const extras = readExtras(sessions.filter((s) => s.state === 'merged' || LIVE_STATES.includes(s.state)), readRecorded);
+  const extras = readExtras(sessions, readRecorded);
   lines.push(...extras.lines);
   counts.skipped += extras.skipped;
 
@@ -270,12 +270,13 @@ export function openPr({ registryPath, rootDir, positional, flags }) {
     console.error(`❌ --body-file ${bodyFile} does not exist`);
     return 2;
   }
-  const slot = loadRegistry(registryPath).sessions.find((x) => x.session === id);
+  const { sessions } = loadRegistry(registryPath);
+  const slot = sessions.find((x) => x.session === id);
   if (!slot) throw new Error(`no slot for session "${id}"; claim it first`);
   // Every step below reads the branch and the waiver from `s`, so an extra PR goes
   // through the same checks as the main one, under its own branch.
   const extra = flags.branch !== undefined;
-  const s = extra ? extraTarget(slot, { branch: flags.branch, waiver: flags['gate-waiver'] }) : slot;
+  const s = extra ? extraTarget(sessions, slot, { branch: flags.branch, waiver: flags['gate-waiver'] }) : slot;
   const openAs = extra ? openExtras(s).find((e) => e.branch === s.branch)?.number : s.state === 'open' && s.pr;
   if (openAs) {
     console.log(`${s.session} is already open as PR #${openAs}${extra ? ` from ${s.branch}` : ''}; nothing to do`);
@@ -328,7 +329,7 @@ export function openPr({ registryPath, rootDir, positional, flags }) {
   try {
     ({ result } = mutateRegistry((registry) => (extra
       ? addExtra(registry, s.session, { number, branch: s.branch, at })
-      : setPr(registry, s.session, number)), { registryPath }));
+      : setPr(registry, s.session, number, at)), { registryPath }));
   } catch (e) {
     // The PR exists on GitHub now, so the only safe recovery is recording it.
     console.log(r.out);

@@ -38,21 +38,26 @@ function sameRepository(a, b) {
   return path.dirname(a.worktree) === path.dirname(b.worktree);
 }
 
-function assertHoldsExtra(s, branch) {
+const holdsBranch = (o, branch) => o.branch === branch || openExtras(o).some((e) => e.branch === branch);
+
+// What `pr --extra` and `open --branch` both ask before a branch becomes an extra PR.
+function assertExtraBranch(sessions, s, branch) {
   if (!HOLDS_EXTRA.includes(s.state)) {
     throw new Error(`session "${s.session}" is ${s.state}; an extra PR needs a session that is ${HOLDS_EXTRA.join(', ')}`);
   }
+  if (!s.pr) throw new Error(`session "${s.session}" has no main PR yet; record that one first, without --extra or --branch`);
   const why = refNameProblem(branch);
   if (why) throw new Error(`branch ${JSON.stringify(branch)} ${why}`);
+  if (branch === s.branch || branch === s.base) throw new Error(`branch ${branch} is the session's own ${branch === s.base ? 'base' : 'branch'}; an extra PR needs another branch`);
+  const owner = sessions.find((o) => o.session !== s.session && holdsBranch(o, branch) && sameRepository(o, s));
+  if (owner) throw new Error(`branch ${branch} belongs to session "${owner.session}"; an extra PR of "${s.session}" needs a branch of its own`);
 }
 
 // The slot as `open --branch` checks it: the session under the other branch. The gate
 // waiver recorded with `verified` speaks for the session branch only, so the extra has
 // none unless this call gives one.
-export function extraTarget(s, { branch, waiver }) {
-  assertHoldsExtra(s, branch);
-  if (!s.pr) throw new Error(`session "${s.session}" has no main PR yet; open that one first, without --branch`);
-  if (branch === s.branch || branch === s.base) throw new Error(`branch ${branch} is the session's own ${branch === s.base ? 'base' : 'branch'}; an extra PR needs another branch`);
+export function extraTarget(sessions, s, { branch, waiver }) {
+  assertExtraBranch(sessions, s, branch);
   return { ...s, branch, gate_waiver: waiver };
 }
 
@@ -60,15 +65,24 @@ export function extraTarget(s, { branch, waiver }) {
 // long ago names a different pull request.
 const REUSE_AFTER_MS = 7 * 86400000;
 
-function holdsNumber(o, number, at) {
-  const current = (r) => !(Date.parse(at) - Date.parse(r.merged_at ?? r.closed_at) > REUSE_AFTER_MS);
-  return (o.pr === number && current(o)) || (o.extra_prs ?? []).some((e) => e.number === number && current(e));
+const notReusable = (r, at) => !(Date.parse(at) - Date.parse(r.merged_at ?? r.closed_at) > REUSE_AFTER_MS);
+const holdsAsExtra = (o, number, at) => (o.extra_prs ?? []).some((e) => e.number === number && notReusable(e, at));
+const holdsNumber = (o, number, at) => (o.pr === number && notReusable(o, at)) || holdsAsExtra(o, number, at);
+
+export function assertPrNumber(number) {
+  if (!isPrNumber(number)) throw new Error(`PR number must be a positive integer, got ${JSON.stringify(number)}`);
+}
+
+// For a main PR number. Two sessions with one main number stay allowed, as before extras.
+export function assertNotExtra(sessions, s, number, at) {
+  const owner = sessions.find((o) => holdsAsExtra(o, number, at) && sameRepository(o, s));
+  if (owner) throw new Error(`session "${owner.session}" already records PR #${number} as an extra; refusing to record it as the main PR of "${s.session}"`);
 }
 
 export function addExtra(registry, sessionId, { number, branch, at }) {
-  if (!isPrNumber(number)) throw new Error(`PR number must be a positive integer, got ${JSON.stringify(number)}`);
+  assertPrNumber(number);
   return transition(registry, sessionId, (s) => {
-    assertHoldsExtra(s, branch);
+    assertExtraBranch(registry.sessions, s, branch);
     const own = s.pr === number || (s.extra_prs ?? []).some((e) => e.number === number);
     const owner = own ? s : registry.sessions.find((o) => holdsNumber(o, number, at) && sameRepository(o, s));
     if (owner) throw new Error(`session "${owner.session}" already records PR #${number}; refusing to record it again as an extra of "${s.session}"`);
@@ -77,7 +91,7 @@ export function addExtra(registry, sessionId, { number, branch, at }) {
 }
 
 // What GitHub says about each extra that is still open. `read(session, number, branch)`
-// answers { pr, slug } or { error }. A merged session is read too: its extras outlive it.
+// answers { pr, slug } or { error }. A finished session is read too: its extras outlive it.
 export function readExtras(sessions, read) {
   const found = { facts: new Map(), lines: [], read: 0, merged: 0, closed: 0, skipped: 0 };
   for (const s of sessions) {

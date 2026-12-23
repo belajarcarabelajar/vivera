@@ -71,6 +71,15 @@ test('reconcile reads the open extra of a merged session and keeps the session a
   });
 });
 
+test('reconcile records an extra that outlives a closed main PR', () => {
+  const rows = [{ session: 'w1', state: 'closed', pr: 12, closed_at: AT, extra_prs: [extra(15, 'b')] }];
+  using(reconcileFixture(rows, { 15: MERGED('b') }), (f) => {
+    assert.deepEqual(f.runIn(), { code: 0, cleaned: [] });
+    assert.deepEqual(f.calls(), [`pr view 15 ${FIELDS}`]);
+    assert.deepEqual([f.session().state, f.session().closed_at, f.session().extra_prs[0].state], ['closed', AT, 'merged']);
+  });
+});
+
 test('reconcile never cleans the worktree of an open session because its extra merged', () => {
   const rows = [
     { session: 'w1', state: 'open', pr: 12, extra_prs: [extra(15, 'b')] },

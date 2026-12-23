@@ -8,11 +8,13 @@
 //   reconcile [--dry-run] [--stale-days N] [--close-stale] [--no-cleanup]
 //   claim ... --worktree
 //   open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--draft]
+//   open <session> --branch <head-branch> ... [--gate-waiver <reason>]   (an extra PR)
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { loadRegistry, mutateRegistry, setPr } from '../pr-registry.mjs';
+import { addExtra, applyExtras, extraTarget, openExtras, readExtras } from './registry-extra.mjs';
 import { maskUserinfo } from './sync-guards.mjs';
 import { closeoutVerdict, resolveMergeRepo } from './closeout-verdict.mjs';
 import { runCleanup } from './session-cleanup.mjs';
@@ -82,7 +84,7 @@ function readPr(slug, pr) {
 export function applyReconcile(registry, facts) {
   const apply = (s) => {
     const fact = facts.get(s.session);
-    if (!fact || !LIVE_STATES.includes(s.state) || (fact.stale && s.pr)) return s;
+    if (!fact || !LIVE_STATES.includes(s.state) || (fact.stale && (s.pr || s.extra_prs?.length))) return s;
     return { ...s, ...fact.patch };
   };
   return { ...registry, sessions: registry.sessions.map(apply) };
@@ -103,7 +105,8 @@ export function reconcile({ registryPath, rootDir, flags, verdict = closeoutVerd
   const closeStale = flags['close-stale'] === true;
   const noCleanup = flags['no-cleanup'] === true;
   const now = new Date();
-  const live = loadRegistry(registryPath).sessions.filter((s) => LIVE_STATES.includes(s.state));
+  const { sessions } = loadRegistry(registryPath);
+  const live = sessions.filter((s) => LIVE_STATES.includes(s.state));
   const facts = new Map();
   const counts = { merged: 0, closed: 0, stale: 0, skipped: 0 };
   const lines = [];
@@ -112,21 +115,25 @@ export function reconcile({ registryPath, rootDir, flags, verdict = closeoutVerd
   // with the repository this read resolved (a session without `repo` would
   // otherwise be measured in this repository).
   const mergedLine = new Map();
+  const readRecorded = (s, number, branch) => {
+    const where = resolveRepoPath(s, rootDir);
+    const repo = where.error ? where : resolveSlug(where.path, slugs);
+    const read = repo.error ? repo : readPr(repo.slug, number);
+    if (!read.error && read.pr.headRefName !== branch) return { error: `branch mismatch: registry ${branch}, GitHub ${read.pr.headRefName}` };
+    return { ...read, slug: repo.slug, path: where.path };
+  };
 
   for (const s of live) {
     if (!s.pr) {
       const age = now - Date.parse(s.claimed_at ?? '');
-      if (age > staleDays * DAY_MS) {
+      if (age > staleDays * DAY_MS && !s.extra_prs?.length) {
         counts.stale++;
         lines.push(`stale ${s.session} claimed ${s.claimed_at}, no PR${closeStale ? ' -> closed' : ' (pass --close-stale to close)'}`);
         if (closeStale) facts.set(s.session, { patch: { state: 'closed', closed_at: now.toISOString() }, stale: true });
       }
       continue;
     }
-    const where = resolveRepoPath(s, rootDir);
-    const repo = where.error ? where : resolveSlug(where.path, slugs);
-    const read = repo.error ? repo : readPr(repo.slug, s.pr);
-    if (!read.error && read.pr.headRefName !== s.branch) read.error = `branch mismatch: registry ${s.branch}, GitHub ${read.pr.headRefName}`;
+    const read = readRecorded(s, s.pr, s.branch);
     if (read.error) {
       counts.skipped++;
       lines.push(`skipped ${s.session} (PR #${s.pr}): ${read.error}`);
@@ -135,12 +142,12 @@ export function reconcile({ registryPath, rootDir, flags, verdict = closeoutVerd
     const { state, mergedAt, closedAt } = read.pr;
     if (state === 'MERGED') {
       counts.merged++;
-      mergedLine.set(lines.length, { ...s, repo: where.path });
-      lines.push(`merged ${s.session} (PR #${s.pr} on ${repo.slug}) at ${mergedAt}`);
+      mergedLine.set(lines.length, { ...s, repo: read.path });
+      lines.push(`merged ${s.session} (PR #${s.pr} on ${read.slug}) at ${mergedAt}`);
       facts.set(s.session, { patch: { state: 'merged', merged_at: mergedAt } });
     } else if (state === 'CLOSED') {
       counts.closed++;
-      lines.push(`closed ${s.session} (PR #${s.pr} on ${repo.slug}) at ${closedAt}`);
+      lines.push(`closed ${s.session} (PR #${s.pr} on ${read.slug}) at ${closedAt}`);
       facts.set(s.session, { patch: { state: 'closed', closed_at: closedAt } });
     } else if (state !== 'OPEN') {
       counts.skipped++;
@@ -148,14 +155,20 @@ export function reconcile({ registryPath, rootDir, flags, verdict = closeoutVerd
     }
   }
 
+  // Lines only, never a mergedLine: an extra that merged says nothing about the
+  // worktree, which the session may still be using.
+  const extras = readExtras(sessions.filter((s) => s.state === 'merged' || LIVE_STATES.includes(s.state)), readRecorded);
+  lines.push(...extras.lines);
+  counts.skipped += extras.skipped;
+
   // Counted from the write itself, because a stale close is dropped when the
   // session gained a PR since the read.
   let staleClosed = 0;
-  if (facts.size > 0 && !dryRun) {
+  if (facts.size + extras.facts.size > 0 && !dryRun) {
     mutateRegistry((registry) => {
       const next = applyReconcile(registry, facts);
       staleClosed = next.sessions.filter((s, i) => s !== registry.sessions[i] && facts.get(s.session)?.stale).length;
-      return next;
+      return applyExtras(next, extras.facts);
     }, { registryPath });
   }
   lines.forEach((l, i) => {
@@ -165,7 +178,7 @@ export function reconcile({ registryPath, rootDir, flags, verdict = closeoutVerd
     if (s && !dryRun && !noCleanup) for (const c of cleanupLines(cleanup, s)) console.log(c);
   });
   if (dryRun) console.log('dry run: nothing written');
-  console.log(`reconciled ${live.length}: merged ${counts.merged}, closed ${counts.closed}, stale ${counts.stale}, stale-closed ${staleClosed}, skipped ${counts.skipped}`);
+  console.log(`reconciled ${live.length}: merged ${counts.merged}, closed ${counts.closed}, stale ${counts.stale}, stale-closed ${staleClosed}, skipped ${counts.skipped}${extras.read ? `; extra PRs: read ${extras.read}, merged ${extras.merged}, closed ${extras.closed}` : ''}`);
   return counts.skipped > 0 ? 1 : 0;
 }
 
@@ -235,6 +248,18 @@ export function setupWorktree(session, repoRoot) {
   return 0;
 }
 
+// What a claim without --worktree leaves to the session.
+export function printNextSteps(session) {
+  console.log('');
+  console.log('Next, in the repository, before any subagent writes:');
+  console.log(`  git worktree prune`);
+  console.log(`  git fetch origin ${session.base}`);
+  console.log(process.env.VIVERA_WORKTREE_ROOT
+    ? `  wt-new ${session.branch} ${path.basename(session.worktree)} --from origin/${session.base}`
+    : '  no VIVERA_WORKTREE_ROOT: set it, then claim again with --worktree (wt-new)');
+  console.log('Gates that need gitignored local state (plans, configs, node_modules): symlink it into a detached /tmp worktree at the session head, never into this worktree (MEMORY.md L56).');
+}
+
 export function openPr({ registryPath, rootDir, positional, flags }) {
   const [id] = positional;
   if (!id || !flags.title || !flags['body-file']) throw new Error('open needs <session> --title <t> --body-file <f> [--draft]');
@@ -245,18 +270,32 @@ export function openPr({ registryPath, rootDir, positional, flags }) {
     console.error(`❌ --body-file ${bodyFile} does not exist`);
     return 2;
   }
-  const s = loadRegistry(registryPath).sessions.find((x) => x.session === id);
-  if (!s) throw new Error(`no slot for session "${id}"; claim it first`);
-  if (s.state === 'open' && s.pr) {
-    console.log(`${s.session} is already open as PR #${s.pr}; nothing to do`);
+  const slot = loadRegistry(registryPath).sessions.find((x) => x.session === id);
+  if (!slot) throw new Error(`no slot for session "${id}"; claim it first`);
+  // Every step below reads the branch and the waiver from `s`, so an extra PR goes
+  // through the same checks as the main one, under its own branch.
+  const extra = flags.branch !== undefined;
+  const s = extra ? extraTarget(slot, { branch: flags.branch, waiver: flags['gate-waiver'] }) : slot;
+  const openAs = extra ? openExtras(s).find((e) => e.branch === s.branch)?.number : s.state === 'open' && s.pr;
+  if (openAs) {
+    console.log(`${s.session} is already open as PR #${openAs}${extra ? ` from ${s.branch}` : ''}; nothing to do`);
     return 0;
   }
-  if (s.state !== 'verified') {
+  if (!extra && s.state !== 'verified') {
     throw new Error(`session "${s.session}" is ${s.state}; open needs a verified session, so run the local checks and the diff audit first`);
   }
   const cwd = s.repo ?? rootDir;
+  // `--branch HEAD` or a tag would pass the gate, which skips a branch that does not
+  // exist, and then be pushed.
+  if (extra && !run('git', ['-C', cwd, 'rev-parse', '--verify', '--quiet', `refs/heads/${s.branch}`]).ok) {
+    throw new Error(`branch ${s.branch} does not exist in ${cwd}`);
+  }
   // Asked again here: a commit made after `verified` (a review fix) has no receipt yet.
-  const refused = gateRefusal(s, { repo: cwd, waiver: s.gate_waiver });
+  const refused = gateRefusal(s, {
+    repo: cwd,
+    waiver: s.gate_waiver,
+    ...(extra && { waive: `open ${s.session} --branch ${s.branch} ... --gate-waiver "<reason>" (written in the PR body)` }),
+  });
   if (refused) {
     console.error(`❌ ${refused.join('\n')}`);
     return 1;
@@ -283,17 +322,21 @@ export function openPr({ registryPath, rootDir, positional, flags }) {
   }
   const m = /\/pull\/(\d+)/.exec(r.out);
   if (!m) throw new Error(`gh pr create printed no PR URL: ${r.out}`);
+  const number = Number(m[1]);
+  const at = new Date().toISOString();
   let result;
   try {
-    ({ result } = mutateRegistry((registry) => setPr(registry, s.session, Number(m[1])), { registryPath }));
+    ({ result } = mutateRegistry((registry) => (extra
+      ? addExtra(registry, s.session, { number, branch: s.branch, at })
+      : setPr(registry, s.session, number)), { registryPath }));
   } catch (e) {
     // The PR exists on GitHub now, so the only safe recovery is recording it.
     console.log(r.out);
     console.error(`error: PR #${m[1]} was created but not recorded: ${e.message}`);
-    console.error(`Record it once the registry loads: bun scripts/pr-registry.mjs pr ${s.session} --number ${m[1]}`);
+    console.error(`Record it once the registry loads: bun scripts/pr-registry.mjs pr ${s.session} --number ${m[1]}${extra ? ` --extra --branch ${s.branch}` : ''}`);
     return 1;
   }
   console.log(r.out);
-  console.log(`✅ recorded PR #${result.session.pr} for ${result.session.session} (${result.session.state})`);
+  console.log(`✅ recorded ${extra ? 'extra ' : ''}PR #${number} for ${result.session.session} (${result.session.state})`);
   return 0;
 }

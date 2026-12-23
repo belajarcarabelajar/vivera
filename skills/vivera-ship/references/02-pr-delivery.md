@@ -79,6 +79,7 @@ Follow `templates/pull-request-template.md` for the body.
 - Open and record in one step with `open` (below): it refuses unless the session is `verified`, pushes the branch, runs `gh pr create`, and records the number. A PR that exists but is not in the registry is invisible to the merge order, which means it never gets merged.
 - **`open` records who reviewed.** It needs `--review correct@<sha>` (the verdict of an independent reviewer and the commit it read) or `--self-review "<reason>"`, and writes that line under `## Review record` in the body. Commits added after the reviewed one are counted in the line. A self-review is honest for a small change; it is never written as a review.
 - **Size.** `open` warns above 400 changed code lines (tests, docs, and data left out). Split into stacked sessions with `--depends-on`, or say in the body why the change stays whole.
+- **A second PR of the same session is an extra.** `open <s> --branch <head-branch> ...` takes another local branch through the same gate, review, and push steps and records it under `extra_prs`; a gate that cannot run needs its own `--gate-waiver "<reason>"`, which goes into the body. For a hand-opened one: `pr <s> --number <N> --extra --branch <head-branch>`. The session needs to be `verified`, `open`, or `merged`. `reconcile` records when an extra merges or closes, and never moves the session or its worktree for it.
 - **Run `gh auth status` once at session start, not at PR time.** A missing token found after twenty commits costs far more than one found before the first.
 
 ```bash

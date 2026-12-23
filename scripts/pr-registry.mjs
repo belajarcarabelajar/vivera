@@ -40,7 +40,8 @@ import { writeFileAtomic } from './lib/atomic-write.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeoutVerdict, resolveMergeRepo } from './lib/closeout-verdict.mjs';
-import { reconcile, setupWorktree, openPr } from './lib/registry-sync.mjs';
+import { reconcile, setupWorktree, openPr, printNextSteps } from './lib/registry-sync.mjs';
+import { addExtra, assertExtras, prLabel } from './lib/registry-extra.mjs';
 import { slugify, branchFor, worktreeFor } from './lib/registry-names.mjs';
 import { planRepoAtClaim } from './lib/registry-plan-file.mjs';
 import { stepsAtClaim, tickCheck, mergedWarning } from './lib/registry-step-ticks.mjs';
@@ -114,6 +115,7 @@ export function loadRegistry(registryPath = DEFAULT_REGISTRY) {
       throw new Error(`PR registry ${registryPath}: session ${s.session} has unknown state ${JSON.stringify(s.state)}; expected one of ${SESSION_STATES.join(', ')}`);
     }
     assertRefNames(s, registryPath);
+    assertExtras(s, registryPath);
   }
   assertNoCollisions(registry.sessions, registryPath);
   return registry;
@@ -301,7 +303,7 @@ export function setPr(registry, sessionId, number) {
   }
   return transition(registry, sessionId, (s) => {
     if (s.pr !== null && s.pr !== number) {
-      throw new Error(`session "${s.session}" already records PR #${s.pr}; refusing to repoint it at #${number}. Delete the stale slot if the old PR was closed.`);
+      throw new Error(`session "${s.session}" already records PR #${s.pr}; refusing to repoint it at #${number}. Another PR of this session: --extra --branch <head-branch>. Delete the stale slot if the old PR was closed.`);
     }
     // Recording the PR implies the work is finished and verified, so the state
     // moves forward rather than back. Allowing `isolated -> open` would let a
@@ -335,7 +337,7 @@ export function setState(registry, sessionId, next, { noStepTicks = null, gateWa
   });
 }
 
-function transition(registry, sessionId, fn) {
+export function transition(registry, sessionId, fn) {
   const target = slugify(sessionId, 'session id');
   const index = registry.sessions.findIndex((s) => s.session === target);
   if (index === -1) {
@@ -363,7 +365,8 @@ function usage(msg) {
   console.error('usage:');
   console.error('  bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> [--repo <path>] [--depends-on <slug,...>] [--worktree]');
   console.error('  bun scripts/pr-registry.mjs open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--draft]');
-  console.error('  bun scripts/pr-registry.mjs pr <session> --number <N>');
+  console.error('    (a second PR of the session: add --branch <head-branch> [--gate-waiver <reason>])');
+  console.error('  bun scripts/pr-registry.mjs pr <session> --number <N> [--extra --branch <head-branch>]');
   console.error('  bun scripts/pr-registry.mjs state <session> <' + SESSION_STATES.join('|') + '> [--repo <path>]');
   console.error('    (--repo applies to `merged` only: it warns when the plan is not closed out)');
   console.error('  bun scripts/pr-registry.mjs state <session> verified [--no-step-ticks <reason>] [--gate-waiver <reason>]');
@@ -376,7 +379,7 @@ function usage(msg) {
 }
 
 // Flags that take no value. Every other flag still requires one.
-const BOOLEAN_FLAGS = new Set(['dry-run', 'close-stale', 'worktree', 'draft']);
+const BOOLEAN_FLAGS = new Set(['dry-run', 'close-stale', 'worktree', 'draft', 'extra']);
 
 export function parseFlags(argv) {
   const flags = {};
@@ -404,8 +407,7 @@ export function parseFlags(argv) {
 export { closeoutVerdict, resolveMergeRepo };
 
 function printSession(s) {
-  const pr = s.pr ? `#${s.pr}` : '-';
-  console.log(`${s.session.padEnd(24)} ${s.state.padEnd(10)} ${pr.padEnd(7)} ${s.branch}`);
+  console.log(`${s.session.padEnd(24)} ${s.state.padEnd(10)} ${prLabel(s).padEnd(7)} ${s.branch}`);
 }
 
 function main(argv) {
@@ -441,26 +443,19 @@ function main(argv) {
       console.log(`${created ? '✅ claimed' : '♻️  already claimed'}: ${session.session}`);
       printSession(session);
       if (flags.worktree) return setupWorktree(session, repoRoot);
-      if (created) {
-        console.log('');
-        console.log('Next, in the repository, before any subagent writes:');
-        console.log(`  git worktree prune`);
-        console.log(`  git fetch origin ${session.base}`);
-        console.log(process.env.VIVERA_WORKTREE_ROOT
-          ? `  wt-new ${session.branch} ${path.basename(session.worktree)} --from origin/${session.base}`
-          : '  no VIVERA_WORKTREE_ROOT: set it, then claim again with --worktree (wt-new)');
-        console.log('Gates that need gitignored local state (plans, configs, node_modules): symlink it into a detached /tmp worktree at the session head, never into this worktree (MEMORY.md L56).');
-      }
+      if (created) printNextSteps(session);
       return 0;
     }
 
     if (command === 'pr') {
-      if (!positional[0] || !flags.number) usage('pr needs <session> --number <N>');
+      if (!positional[0] || !flags.number || (flags.extra && !flags.branch)) usage('pr needs <session> --number <N> [--extra --branch <head-branch>]');
+      const number = Number(flags.number);
+      const extra = flags.extra && { number, branch: flags.branch, at: new Date().toISOString() };
       const { result } = mutateRegistry(
-        (registry) => setPr(registry, positional[0], Number(flags.number)),
+        (registry) => (extra ? addExtra(registry, positional[0], extra) : setPr(registry, positional[0], number)),
         { registryPath },
       );
-      console.log(`✅ recorded PR #${result.session.pr} for ${result.session.session}`);
+      console.log(`✅ recorded ${extra ? 'extra ' : ''}PR #${number} for ${result.session.session}`);
       printSession(result.session);
       return 0;
     }

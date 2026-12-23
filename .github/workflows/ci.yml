@@ -1,53 +1,50 @@
 name: CI Validation
 
 # ---------------------------------------------------------------------------
-# DO NOT ADD AN AUTOMATIC TRIGGER TO THIS FILE.
+# Runs on every pull request to main, and by hand.
 #
-# By explicit user policy (2026-09-28): as long as the vivera pipeline is
-# the execution path for this repository, this workflow must not run on push or
-# on pull request. GitHub Actions minutes on the free tier are the scarce
-# resource here, and an automatic `push` trigger spends them on every commit
-# whether or not anyone is waiting for the result.
+# Owner decision 2026-12-24 (plan 2026-12-24-audit-gap-fixes). It replaces the
+# policy of 2026-09-28 (dispatch only, to save Actions minutes): the repository
+# is public now, so standard hosted runners use no paid minutes, and five pull
+# requests had been merged with a red local gate that nothing on GitHub saw.
 #
-# The checks below are not a safety net that is being removed; they run locally
-# instead, and locally they are strictly stronger because they can see the real
-# vault, the real Snipset database, and the real working tree:
+# No `push` trigger: a pull request is the only way into main, so a push run
+# would repeat the same check.
 #
-#     bun run ci        # render-diagrams + validate-skill + agents + file size + tests + snippets
+# This is the portable subset. The local gate stays the stronger one, because it
+# sees the vault, the Snipset database and the eval baseline:
 #
-# `workflow_dispatch` is retained deliberately. It costs nothing until someone
-# presses Run, which makes this file documentation of what CI would do plus a
-# deliberate, visible escape hatch for checking a clean checkout on a machine
-# that is not this one.
+#     bun run ci:targeted      (or bun run gate:cloud)
 #
-# To revert to automatic runs: restore `push` and `pull_request` under `on:`,
-# i.e.
-#
-#     on:
-#       push:
-#         branches: [ main ]
-#       pull_request:
-#         branches: [ main ]
-#       workflow_dispatch:
-#
-# Nothing else in this file has to change. To delete the workflow outright:
-# `git rm .github/workflows/ci.yml`.
-#
-# One named exception to this policy: docs-deploy.yml deploys the docs site on
-# a push to main that changes a docs input (owner decision 2026-11-15; vivera is
-# public, so standard hosted runners use no paid minutes). Its header holds the
-# kill switch and the revert.
+# Kill switch: `gh workflow disable ci.yml`. Revert: delete the
+# `pull_request:` trigger and its `branches:` line below, then in
+# scripts/workflows.test.mjs take ci.yml out of AUTO_TRIGGER, out of the test
+# that names the exceptions, and delete the `ci.yml checks every pull request` block.
 # ---------------------------------------------------------------------------
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # Tests compare with origin/main and read commit dates.
+          fetch-depth: 0
 
       # mermaid-cli 12 requires Node >= 22.13 and puppeteer ^25.
       # Pinned to the active LTS (Krypton), matching the local toolchain.
@@ -103,11 +100,15 @@ jobs:
       # skipif audit exits 1 with "nothing measured", which would be a red build
       # reporting the absence of data as a defect. `bun run ci` covers what is
       # portable, and the local commands below are the ones that close the loop.
-      # Hosted runners lack the machine-only tgrep CLI that validate-skill.mjs requires; skip cleanly.
-      - name: Run Skill Validation Script
+      # validate-skill.mjs requires tgrep. The step used to skip without it, so it never ran here.
+      - name: Install tgrep
         run: |
-          command -v tgrep >/dev/null 2>&1 || { echo "tgrep not available on this runner; skipping (local-only prerequisite)"; exit 0; }
-          bun scripts/validate-skill.mjs
+          curl -fsSL -o /tmp/tgrep.tgz https://github.com/microsoft/tgrep/releases/download/v1.0.11/tgrep-v1.0.11-x86_64-unknown-linux-musl.tar.gz
+          echo "d1bb1f843c82b0285723e76c2a8ae983acfa623f56962127ac9f505be356f887  /tmp/tgrep.tgz" | sha256sum -c -
+          sudo tar xzf /tmp/tgrep.tgz -C /usr/local/bin ./tgrep
+
+      - name: Run Skill Validation Script
+        run: bun scripts/validate-skill.mjs
 
       - name: Validate Claude Code agents
         run: bun scripts/validate-agents.mjs

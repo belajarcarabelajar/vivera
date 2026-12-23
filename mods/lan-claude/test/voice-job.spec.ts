@@ -53,7 +53,10 @@ beforeAll(() => {
   // Fake whisper boundary: `uv run ... transcribe.py` takes 1.5 s and prints the JSON the real script prints.
   writeFileSync(join(scratch, "bin/uv"), `#!/bin/sh\nsleep 1.5\necho '{"text":"halo dunia","duration":1,"language":"id"}'\n`);
   chmodSync(join(scratch, "bin/uv"), 0o755);
-  copyFileSync("/usr/bin/sleep", join(scratch, "bin/claude")); // comm = "claude", as /proc/<pid>/comm must say
+  // The duration check runs before whisper, and a hosted runner has no ffprobe.
+  writeFileSync(join(scratch, "bin/ffprobe"), "#!/bin/sh\necho 1.0\n");
+  chmodSync(join(scratch, "bin/ffprobe"), 0o755);
+  copyFileSync("/usr/bin/bash", join(scratch, "bin/claude")); // comm = "claude", as /proc/<pid>/comm must say
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 

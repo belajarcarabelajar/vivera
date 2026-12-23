@@ -8,7 +8,7 @@ const REWRITE_CMD = 'bun scripts/check-file-size.mjs --write-baseline';
 // `stale` comes from staleCeilings over the judged entries. --all reports all of it.
 // --staged judges only staged paths, so every unstaged path looks "gone" there; it
 // reports the staged paths that shrank below their ceiling, which the hook used to
-// pass and the next --all run failed (rule L90). Other modes report none.
+// pass and the next --all run failed. Other modes report none.
 export function staleToReport(stale, mode) {
   if (mode === '--all') return stale;
   if (mode === '--staged') return stale.filter((s) => s.reason !== 'gone');

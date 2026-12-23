@@ -28,7 +28,7 @@
 
 | # | Category | Trigger (what I did) | Signal (how it surfaced) | Cost | Correct move |
 |---|---|---|---|---|---|
-| 1 | `tool-misfire` | Called `shell` tool | Tool not found / no output | 1 turn wasted | Use `bash`; verify tool name against catalog first |
+| 1 | `tool-misfire` | Called a tool name this harness does not have | Tool not found / no output | 1 turn wasted | Read the tool list first; names differ per harness |
 | 2 | `wrong-tool` | | | | |
 | 3 | `premature-guess` | | | | |
 | 4 | `rule-miss` | | | | |

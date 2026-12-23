@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
-// scripts/ci-cloud.mjs
+// scripts/gate-cloud.mjs
 //
 // The targeted gate in a cloud container through ma-run, always with the flags the gate needs
 // there (a base for the diff, and the tools a bare container lacks), then a receipt for HEAD.
-// CI_CLOUD_MA_RUN replaces the ma-run binary (the tests use a stub).
+// GATE_CLOUD_MA_RUN replaces the ma-run binary (the tests use a stub).
 //
 // Exit: the exit code of ma-run; 2 also for usage, a git error, or ma-run missing.
 
@@ -12,7 +12,7 @@ import { parseArgs } from './ci-targeted.mjs';
 import { gitText } from './lib/git.mjs';
 import { writeReceipt } from './lib/gate-receipt.mjs';
 
-const USAGE = 'usage: ci-cloud.mjs [--base <ref>] [--waive-eval <reason>]';
+const USAGE = 'usage: gate-cloud.mjs [--base <ref>] [--waive-eval <reason>]';
 const TOOLS = 'tgrep,gh,chromium';
 
 function main(argv) {
@@ -35,7 +35,7 @@ function main(argv) {
   }
   const { base, waiveEval } = opts;
   const gate = ['bun', 'run', 'ci:targeted', '--base', base, ...(waiveEval ? ['--waive-eval', waiveEval] : [])];
-  const r = spawnSync(process.env.CI_CLOUD_MA_RUN || 'ma-run', ['--base', base, '--tools', TOOLS, '--', ...gate], { cwd: repo, stdio: 'inherit' });
+  const r = spawnSync(process.env.GATE_CLOUD_MA_RUN || 'ma-run', ['--base', base, '--tools', TOOLS, '--', ...gate], { cwd: repo, stdio: 'inherit' });
   if (r.error) {
     console.error(`cannot start ma-run (${r.error.message}); run the gate locally: bun run ci:targeted`);
     return 2;

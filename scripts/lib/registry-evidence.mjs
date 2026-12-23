@@ -37,7 +37,7 @@ export function gateRefusal(session, { waiver } = {}) {
   if (!problem) return null;
   return [
     `session "${session.session}" has no green gate for ${head ? head.slice(0, 12) : 'its head'}: ${problem}`,
-    'Commit, then run in the worktree: bun run ci:cloud (pushed branch) or bun run ci:targeted.',
+    'Commit, then run in the worktree: bun run gate:cloud (pushed branch) or bun run ci:targeted.',
     `If the gate cannot run: state ${session.session} verified --gate-waiver "<reason>" (recorded in the slot).`,
   ];
 }

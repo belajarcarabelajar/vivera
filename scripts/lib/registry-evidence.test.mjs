@@ -39,7 +39,7 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 describe('verified needs a green gate receipt for the head commit', () => {
   test('no receipt is refused and names both gates and the waiver', () => {
     const lines = gateRefusal(session()).join('\n');
-    expect(lines).toContain('ci:cloud');
+    expect(lines).toContain('gate:cloud');
     expect(lines).toContain('ci:targeted');
     expect(lines).toContain('--gate-waiver');
   });

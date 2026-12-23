@@ -13,7 +13,7 @@ So the naming is computed rather than chosen, and the order is computed rather t
 1. `bun run plan:check <plan.md>` (runner validation)
 2. `bun run plan:sync <plan.md>` at `Approved`
 3. `bun scripts/pr-registry.mjs claim --plan <plan-id> --session <s> --worktree`
-4. `bun run ci:cloud` on the pushed commit, or `bun run ci:targeted` where the host runs heavy work locally; either writes the gate receipt step 5 reads
+4. `bun run gate:cloud` on the pushed commit, or `bun run ci:targeted` where the host runs heavy work locally; either writes the gate receipt step 5 reads
 5. `bun scripts/pr-registry.mjs state <s> verified`
 6. `bun scripts/pr-registry.mjs open <s> --title "<t>" --body-file <f> --review correct@<sha>` (pushes the branch first)
 7. `bun scripts/plan-closeout.mjs --readiness <plan.md>`

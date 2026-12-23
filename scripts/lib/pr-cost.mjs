@@ -7,6 +7,7 @@
 // not a full shell or JavaScript parser. A session stays unlinked when its slug
 // is held in a variable, or when the command runs through bash -c, a script fed
 // by a heredoc or pipe, a wrapper other than timeout, or a string built elsewhere.
+// Two heredocs opened on one line are the known wrong way round: the second body is read.
 //
 // Only sessions linked to a merged pull request are divided by the pull requests
 // linked to them; the coverage counts say how much of the registry that is.
@@ -16,10 +17,10 @@ import path from 'node:path';
 const VERBS = new Set(['claim', 'open', 'pr', 'state']);
 // Words that may stand before a command that still runs.
 const LEAD_RE = /^(?:do|then|else|if|elif|while|until|!|\{|time|\w+=[^]*)$/;
-// Arguments of these verbs that take no value (BOOLEAN_FLAGS in pr-registry.mjs), and `bun run`'s --.
+// Arguments of these verbs that take no value, and `bun run`'s --.
 const NO_VALUE = new Set(['--worktree', '--draft', '--extra', '--']);
 // The rest of the opening line is kept: it can hold another command.
-const HEREDOC_RE = /(?<!<)<<-?[ \t]*(['"]?)([\w-]+)\1([^\n]*)\n(?:[^]*?\n)?\t*\2[ \t]*(?=\n|$)/g;
+const HEREDOC_RE = /(?<!<)<<-?[ \t]*\\?(['"]?)([\w.-]+)\1([^\n]*)\n(?:[^]*?\n)?\t*\2[ \t]*(?=\n|$)/g;
 
 // The words of each simple command in shell text. Quoted text stays inside its word, except
 // a $(...) in double quotes, which runs; heredoc bodies and comments are dropped.

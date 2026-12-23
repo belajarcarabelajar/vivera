@@ -38,6 +38,8 @@ describe('addSessionLinks', () => {
     ['a subshell', `(cd /x && ${REG} state alpha open)`],
     ['a quoted command substitution', `echo "got $(${REG} state alpha open) now"`],
     ['a command after a heredoc', `cat > b.md <<'EOF'\nit's "text\n${REG} state beta open\nEOF\n${REG} open alpha --body-file b.md`],
+    ['a command after a heredoc with an escaped delimiter', `cat > b.md <<\\EOF\nit's "text\n${REG} state beta open\nEOF\n${REG} open alpha --body-file b.md`],
+    ['a command after a heredoc with a dotted delimiter', `cat > b.md <<'END.MD'\nit's "text\n${REG} state beta open\nEND.MD\n${REG} open alpha --body-file b.md`],
     ['a command on the heredoc line', `cat > b.md <<EOF && ${REG} open alpha\n${REG} open beta\nEOF`],
     ['a command after a comment that ends in a backslash', `ls # x \\\n${REG} state alpha open`],
     ['a command after a comment', `ls # don't stop\n${REG} state alpha open`],

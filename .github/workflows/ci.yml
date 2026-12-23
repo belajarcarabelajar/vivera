@@ -17,8 +17,9 @@ name: CI Validation
 #     bun run ci:targeted      (or bun run gate:cloud)
 #
 # Kill switch: `gh workflow disable ci.yml`. Revert: delete the
-# `pull_request:` trigger and its `branches:` line below, and take ci.yml out
-# of AUTO_TRIGGER in scripts/workflows.test.mjs.
+# `pull_request:` trigger and its `branches:` line below, then in
+# scripts/workflows.test.mjs take ci.yml out of AUTO_TRIGGER, out of the test
+# that names the exceptions, and delete the `ci.yml checks every pull request` block.
 # ---------------------------------------------------------------------------
 
 on:

@@ -111,7 +111,7 @@ test('open prints the PR URL and the recovery command when recording the PR fail
     const body = path.join(dir, 'body.md');
     writeFileSync(body, 'body\n');
     writeFileSync(registry, JSON.stringify({ version: 1, sessions: [entry({ repo, worktree: `${dir}/repo-wt/w1`, state: 'verified' })] }));
-    const r = cli(REGISTRY_CLI, ['open', 'w1', '--registry', registry, '--title', 'T', '--body-file', body], { PATH: `${bin}:${process.env.PATH}` });
+    const r = cli(REGISTRY_CLI, ['open', 'w1', '--registry', registry, '--title', 'T', '--body-file', body, '--self-review', 'fixture'], { PATH: `${bin}:${process.env.PATH}` });
     assert.equal(r.code, 1, r.out + r.err);
     const all = r.out + r.err;
     assert.match(all, /https:\/\/github\.com\/acme\/widgets\/pull\/77/);

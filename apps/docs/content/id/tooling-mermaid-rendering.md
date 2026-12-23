@@ -1,11 +1,11 @@
 ---
 title: Rendering Mermaid
-description: Diagram dirender ke SVG secara lokal dengan mermaid-cli v12 yang di-pin sebelum setiap commit, karena workflow CI hanya berjalan lewat dispatch manual.
+description: Diagram dirender ke SVG secara lokal dengan mermaid-cli v12 yang di-pin sebelum setiap commit, lalu diperiksa ulang oleh workflow CI pada setiap pull request.
 category: tooling
 slug: mermaid-rendering
 order: 1
 source: README.md#Mermaid Rendering
-source_hash: "079215061c52"
+source_hash: "66464a3b1120"
 ---
 
 <a id="mermaid-rendering"></a>
@@ -34,16 +34,14 @@ bun test scripts/                        # unit tests for every script under scr
 bun run ci                               # render, validate, agents check, size check, tests, snippet drift check
 ```
 
-Perintah-perintah ini dijalankan **secara lokal, oleh Anda, sebelum commit**, bukan di hosted
-runner. Ada dua alasan, dan alasan kedua yang paling penting:
+Perintah-perintah ini dijalankan **secara lokal, oleh Anda, sebelum commit**. Hosted runner
+tidak dapat melihat vault Anda, database Snipset Anda, atau working tree Anda. Runner itu hanya
+dapat memeriksa subset yang portabel, sehingga hasil hijau dari remote adalah bukti yang lebih
+lemah daripada perintah yang sama yang dijalankan secara lokal, bukan lebih kuat.
 
-1. Menit GitHub Actions di tier gratis adalah sumber daya yang langka di sini, sehingga workflow
-   di `.github/workflows/ci.yml` hanya memakai `workflow_dispatch` atas kebijakan eksplisit
-   pengguna. Workflow itu tidak punya trigger `push` atau `pull_request`, dan tidak boleh
-   ditambahi. Header file tersebut memuat alasannya beserta langkah revert yang persis.
-2. Hosted runner tidak dapat melihat vault Anda, database Snipset Anda, atau working tree Anda.
-   Runner itu hanya dapat memeriksa subset yang portabel, sehingga hasil hijau dari remote adalah
-   bukti yang lebih lemah daripada perintah yang sama yang dijalankan secara lokal, bukan lebih kuat.
+`.github/workflows/ci.yml` menjalankan ulang subset portabel itu pada setiap pull request ke
+`main`, di checkout yang bersih. Gunanya menangkap pull request yang gate lokalnya merah atau
+tidak pernah dijalankan. Header file tersebut memuat alasannya, cara mematikannya, dan langkah revert.
 
 > Hanya `diagrams/lifecycle.svg` dan `diagrams/lifecycle-dark.svg` yang di-commit. Setiap
 > SVG lain di bawah `diagrams/` adalah artefak build yang diregenerasi oleh langkah render dan

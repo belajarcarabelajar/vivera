@@ -23,16 +23,13 @@ bun test scripts/                        # unit tests for every script under scr
 bun run ci                               # render, validate, agents check, size check, tests, snippet drift check
 ```
 
-These run **locally, by you, before the commit**, not on a hosted runner. Two reasons,
-and the second is the one that matters:
+These run **locally, by you, before the commit**. A hosted runner cannot see your vault,
+your Snipset database, or your working tree. It can only check the portable subset, so a
+green remote result is weaker evidence than the same command run locally, not stronger.
 
-1. GitHub Actions minutes on the free tier are the scarce resource here, so the workflow
-   at `.github/workflows/ci.yml` is `workflow_dispatch`-only by explicit user policy. It
-   has no `push` or `pull_request` trigger, and it should not grow one. The file's header
-   carries the reasoning and the exact revert.
-2. A hosted runner cannot see your vault, your Snipset database, or your working tree. It
-   can only check the portable subset, so a green remote result is weaker evidence than
-   the same command run locally, not stronger.
+`.github/workflows/ci.yml` runs that portable subset again on every pull request to
+`main`, on a clean checkout. It catches a pull request whose local gate was red or never
+ran. Its header carries the reasoning, the kill switch, and the revert.
 
 > Only `diagrams/lifecycle.svg` and `diagrams/lifecycle-dark.svg` are committed. Every
 > other SVG under `diagrams/` is a build artifact that the render step regenerates and the

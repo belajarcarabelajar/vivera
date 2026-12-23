@@ -1,7 +1,7 @@
 // Scenario driver for test/voice-job.test.ts (not a test file itself: no *.test.ts suffix).
 // Runs the real startTelegram() loop in its own process with HOME pointing at a scratch dir, so no
 // state of the live service is touched. Boundaries are faked: global fetch (Telegram, Anthropic), the
-// `uv` executable (whisper) and `claude` (a renamed `sleep`, so /proc/<pid>/comm says "claude").
+// `uv` executable (whisper) and `claude` (a renamed `bash` that waits on its input, so /proc/<pid>/comm says "claude").
 // Prints one JSON line: every Telegram API call in order, plus what the scenario learned.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -75,7 +75,7 @@ const sessions = [
   { id: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", cwd: "/home/x/alpha-proj", status: "busy", ts: 2 },
   { id: "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb", cwd: "/home/x/beta-proj", status: "busy", ts: 1 },
 ].map((s, i) => {
-  const proc = Bun.spawn([claudeBin, "120"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  const proc = Bun.spawn([claudeBin, "-c", "read -r _"], { stdin: "pipe", stdout: "ignore", stderr: "ignore" });
   mkdirSync(join(config.home, ".claude/sessions"), { recursive: true });
   writeFileSync(join(config.home, ".claude/sessions", `${proc.pid}.json`), JSON.stringify({
     pid: proc.pid, sessionId: s.id, cwd: s.cwd, kind: "interactive", tmux: `main:@${i + 1}.%${i + 1}`, name: "", status: s.status, statusUpdatedAt: s.ts,

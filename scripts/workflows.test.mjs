@@ -1,7 +1,7 @@
 // scripts/workflows.test.mjs
 //
-// Every workflow in .github/workflows is dispatch-only (user policy 2026-09-28, see the header of
-// ci.yml), and platforms.yml keeps the shape that makes it a proof on real Windows, macOS and Docker.
+// A workflow in .github/workflows is dispatch-only (user policy 2026-09-28) unless AUTO_TRIGGER names
+// it with its owner decision: docs-deploy.yml on a docs push, ci.yml on a pull request. And platforms.yml keeps the shape that makes it a proof on real Windows, macOS and Docker.
 // The workflows themselves only run on GitHub, so this checks their structure, not their result.
 
 import { describe, expect, test } from 'bun:test';
@@ -15,9 +15,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, '.github', 'workflows');
 const PLATFORMS = path.join(DIR, 'platforms.yml');
 const DOCS_DEPLOY = path.join(DIR, 'docs-deploy.yml');
-// The one workflow with an automatic trigger: docs-deploy.yml (owner decision 2026-11-15, plan
-// 2026-11-15-docs-autodeploy). vivera is public, so standard hosted runners cost no minutes.
-const AUTO_TRIGGER = ['docs-deploy.yml'];
+// docs-deploy.yml: owner decision 2026-11-15, plan 2026-11-15-docs-autodeploy. ci.yml: owner decision
+// 2026-12-24, plan 2026-12-24-audit-gap-fixes. vivera is public, so standard hosted runners cost no minutes.
+const AUTO_TRIGGER = ['ci.yml', 'docs-deploy.yml'];
 
 // The yaml package parses YAML 1.2 (core schema), so a bare `on:` key stays the string "on". A parser in
 // YAML 1.1 mode would turn it into the boolean key `true`; that key is read too, so such a file still has
@@ -41,7 +41,36 @@ const workflowFiles = () =>
     .filter((f) => /\.ya?ml$/.test(f))
     .sort();
 
-describe('every workflow but docs-deploy.yml is dispatch-only', () => {
+describe('ci.yml checks every pull request, on a clean checkout, with a read-only token', () => {
+  const load = () => parse(fs.readFileSync(path.join(DIR, 'ci.yml'), 'utf8'));
+  const steps = () => load().jobs.validate.steps;
+
+  test('it runs on pull requests to main and by hand, never on a push', () => {
+    const doc = load();
+    expect(triggerNames(doc).sort()).toEqual(['pull_request', 'workflow_dispatch']);
+    expect(doc.on.pull_request).toEqual({ branches: ['main'] });
+  });
+
+  test('it can only read the repository, holds no secret, and a newer push replaces the run', () => {
+    const doc = load();
+    expect(doc.permissions).toEqual({ contents: 'read' });
+    expect(JSON.stringify(doc)).not.toContain('secrets.');
+    expect(doc.concurrency['cancel-in-progress']).toBe(true);
+    expect(doc.jobs.validate['timeout-minutes']).toBeLessThanOrEqual(30);
+    expect(steps().find((s) => String(s.uses).startsWith('actions/checkout@')).with['persist-credentials']).toBe(false);
+  });
+
+  test('validate-skill runs for real: tgrep is installed first and nothing skips the step', () => {
+    const runs = steps().map((s) => s.run ?? '');
+    const install = runs.findIndex((r) => r.includes('microsoft/tgrep') && r.includes('sha256sum -c'));
+    const validate = runs.findIndex((r) => r.includes('scripts/validate-skill.mjs'));
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(validate).toBeGreaterThan(install);
+    expect(runs[validate]).not.toContain('exit 0');
+  });
+});
+
+describe('every workflow without a recorded owner decision is dispatch-only', () => {
   test('the directory holds the known workflows, platforms.yml among them', () => {
     expect(workflowFiles()).toEqual(expect.arrayContaining(['ci.yml', 'release.yml', 'platforms.yml']));
   });
@@ -55,10 +84,10 @@ describe('every workflow but docs-deploy.yml is dispatch-only', () => {
   }
 
   test('the check refuses an automatic trigger added next to workflow_dispatch, in every form `on` takes', () => {
-    const ci = parse(fs.readFileSync(path.join(DIR, 'ci.yml'), 'utf8'));
-    expect(dispatchOnly(ci)).toBe(true);
+    const manual = parse(fs.readFileSync(PLATFORMS, 'utf8'));
+    expect(dispatchOnly(manual)).toBe(true);
     for (const extra of ['push', 'pull_request', 'schedule']) {
-      expect(dispatchOnly({ ...ci, on: { ...ci.on, [extra]: null } })).toBe(false);
+      expect(dispatchOnly({ ...manual, on: { ...manual.on, [extra]: null } })).toBe(false);
     }
     expect(dispatchOnly(parse('on: push\n'))).toBe(false);
     expect(dispatchOnly(parse('on: [workflow_dispatch, push]\n'))).toBe(false);
@@ -134,8 +163,8 @@ describe('docs-deploy.yml deploys the docs site when a docs input reaches main',
   const runs = (job) => job.steps.map((s) => s.run ?? '');
   const SHA = /@[0-9a-f]{40}$/;
 
-  test('docs-deploy: the only automatic-trigger exception is this file', () => {
-    expect(AUTO_TRIGGER).toEqual(['docs-deploy.yml']);
+  test('docs-deploy: the automatic-trigger exceptions are this file and ci.yml', () => {
+    expect(AUTO_TRIGGER).toEqual(['ci.yml', 'docs-deploy.yml']);
     expect(workflowFiles()).toContain('docs-deploy.yml');
   });
 

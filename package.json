@@ -50,6 +50,7 @@
     "graphify:audit": "bun scripts/graphify-audit.mjs",
     "graphify:hooks": "bun scripts/graphify-hooks-install.mjs",
     "ci:targeted": "bun scripts/ci-targeted.mjs",
+    "gate:cloud": "bun scripts/gate-cloud.mjs",
     "metrics": "bun scripts/session-metrics.mjs",
     "metrics:followup": "bun scripts/followup-fixes.mjs",
     "eval": "bun scripts/eval-run.mjs",
@@ -63,6 +64,6 @@
     "bun": ">=1.1.0",
     "node": ">=22.13.0"
   },
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "license": "MIT"
 }

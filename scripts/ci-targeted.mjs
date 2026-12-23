@@ -5,17 +5,18 @@
 // instead of the whole `bun run ci`. A change it cannot place gets the full list.
 
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GitError, gitText } from './lib/git.mjs';
 import { buildIndex, modTests } from './lib/ci-targeted-index.mjs';
 import { escapeRe } from './lib/escape-re.mjs';
 import { copySuite, secretSuite } from './lib/ci-targeted-always.mjs';
+import { evalSuites, notStarted } from './lib/ci-targeted-eval.mjs';
+import { recordGate } from './lib/gate-receipt.mjs';
 
 export { buildIndex, mermaidBlocks, scriptsOnlyChange } from './lib/ci-targeted-index.mjs';
 
-const USAGE = 'usage: ci-targeted.mjs [--base <ref>] [--root <dir>] [--plan|--rencana] [--full|--penuh]';
+const USAGE = 'usage: ci-targeted.mjs [--base <ref>] [--root <dir>] [--plan|--rencana] [--full|--penuh] [--waive-eval <reason>]';
 // docs-include:start full-ci
 const TEST_CMD = ['bun', 'test', '--timeout', '30000'];
 
@@ -225,16 +226,6 @@ function fullPlan(base, reasons, ignored, paths) {
 // A ceiling raised since the base must name a plan id.
 const withBase = (s, base) => (s.name === 'file-size' ? [...s.cmd, '--base', base] : [...s.cmd]);
 
-const EVAL_BASELINE = 'docs/code-plan/evals/baseline.json';
-const EVAL_INPUT = /^(?:skills|agents|\.claude\/agents|evals\/scenarios|evals\/fixtures)\//;
-// Every eval run costs money, so only a change to the rules it measures selects it, even under --full.
-// $20, not the default $15: a flaky scenario always runs five times.
-function evalSuites(paths) {
-  const reasons = paths.filter((p) => EVAL_INPUT.test(p))
-    .map((p) => `${p}: ${p.startsWith('evals/') ? 'eval scenario or fixture' : 'skill or agent rules'} changed`);
-  return reasons.length ? [{ name: 'eval', cmd: ['bun', 'scripts/eval-run.mjs', '--baseline', EVAL_BASELINE, '--repeat', '1', '--confirm-flips', '2', '--budget-usd', '20'], requires: EVAL_BASELINE, reasons }] : [];
-}
-
 // docs/code-plan/ holds session records, not docs pages.
 const isDocsSource = (p) => p === 'README.md' || p.startsWith('apps/docs/')
   || (p.startsWith('docs/') && !p.startsWith('docs/code-plan/'));
@@ -331,16 +322,16 @@ export function planChecks(changed, index, { base = 'origin/main', full = false 
 class ArgError extends Error {}
 
 export function parseArgs(argv) {
-  const opts = { base: 'origin/main', root: null, plan: false, full: false, help: false };
+  const opts = { base: 'origin/main', root: null, plan: false, full: false, help: false, waiveEval: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--plan' || a === '--rencana') opts.plan = true;
     else if (a === '--full' || a === '--penuh') opts.full = true;
     else if (a === '-h' || a === '--help') opts.help = true;
-    else if (a === '--base' || a === '--root') {
+    else if (a === '--base' || a === '--root' || a === '--waive-eval') {
       const v = argv[++i];
-      if (!v || v.startsWith('-')) throw new ArgError(`${a} needs a value`);
-      opts[a.slice(2)] = v;
+      if (!v?.trim() || v.startsWith('-')) throw new ArgError(`${a} needs a value`);
+      opts[a === '--waive-eval' ? 'waiveEval' : a.slice(2)] = v;
     } else throw new ArgError(`unknown argument: ${a}`);
   }
   return opts;
@@ -384,14 +375,14 @@ function defaultSpawn(cmd, { cwd }) {
   return r.status ?? r.signal;
 }
 
-/** Runs every suite even after a failure; a suite that cannot start counts as failed, one whose `requires` file is absent as SKIP. */
-export function runSuites(suites, { root, spawn = defaultSpawn, log = console.log }) {
+/** Runs every suite even after a failure; a suite that cannot start counts as failed, and so does a SKIP. */
+export function runSuites(suites, { root, spawn = defaultSpawn, log = console.log, waiveEval = null }) {
   const results = [];
   for (const s of suites) {
     log(`\n==> ${s.name}: ${s.cmd.join(' ')}`);
-    if (s.requires && !fs.existsSync(path.join(root, s.requires))) {
-      log(`SKIP ${s.name}: ${s.requires} is absent`);
-      results.push({ name: s.name, exit: '-', seconds: 0, status: 'SKIP' });
+    const idle = notStarted(s, { root, waiveEval, log });
+    if (idle) {
+      results.push(idle);
       continue;
     }
     const t0 = performance.now();
@@ -408,9 +399,9 @@ export function runSuites(suites, { root, spawn = defaultSpawn, log = console.lo
   const width = Math.max(5, ...results.map((r) => r.name.length));
   log(`\n${'suite'.padEnd(width)}  ${'exit'.padStart(11)}  ${'seconds'.padStart(7)}  status`);
   for (const r of results) {
-    log(`${r.name.padEnd(width)}  ${String(r.exit).padStart(11)}  ${r.seconds.toFixed(1).padStart(7)}  ${r.status}`);
+    log(`${r.name.padEnd(width)}  ${String(r.exit).padStart(11)}  ${r.seconds.toFixed(1).padStart(7)}  ${r.status}${r.reason ? ` (${r.reason})` : ''}`);
   }
-  return { code: results.every((r) => r.status !== 'FAIL') ? 0 : 1, results };
+  return { code: results.every((r) => r.status === 'PASS' || r.status === 'WAIVED') ? 0 : 1, results };
 }
 
 export function main(argv, { log = console.log, error = console.error } = {}) {
@@ -432,7 +423,7 @@ export function main(argv, { log = console.log, error = console.error } = {}) {
     const plan = planChecks(files, index, { base: opts.base, full: opts.full });
     printPlan(log, { base: opts.base, mergeBase, files, plan });
     if (opts.plan) return 0;
-    return runSuites(plan.suites, { root, log }).code;
+    return recordGate(root, opts.base, () => runSuites(plan.suites, { root, log, waiveEval: opts.waiveEval }), error);
   } catch (e) {
     if (e instanceof GitError) {
       error(e.message);

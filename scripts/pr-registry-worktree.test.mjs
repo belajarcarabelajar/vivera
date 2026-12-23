@@ -10,6 +10,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync,
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadRegistry } from './pr-registry.mjs';
+import { writeReceipt } from './lib/gate-receipt.mjs';
 
 const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), 'pr-registry.mjs');
 const GIT_ENV = {
@@ -152,7 +153,7 @@ function openFixture(state, pr = null) {
   const bin = path.join(dir, 'bin');
   mkdirSync(bin);
   const log = path.join(dir, 'gh.log');
-  writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "$*" >> '${log}'\ncase "$*" in\n  *FAIL*) echo "gh: GraphQL: base branch missing" >&2; exit 1 ;;\nesac\necho "https://github.com/acme/widgets/pull/77"\n`);
+  writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "$*" >> '${log}'\nprev=\nfor a in "$@"; do [ "$prev" = --body-file ] && cp "$a" '${log}.body'; prev=$a; done\ncase "$*" in\n  *FAIL*) echo "gh: GraphQL: base branch missing" >&2; exit 1 ;;\nesac\necho "https://github.com/acme/widgets/pull/77"\n`);
   chmodSync(path.join(bin, 'gh'), 0o755);
   const origin = path.join(dir, 'origin.git');
   const repo = path.join(dir, 'repo');
@@ -173,8 +174,12 @@ function openFixture(state, pr = null) {
     body,
     remoteHead: () => Bun.spawnSync(['git', '-C', origin, 'rev-parse', '--verify', '-q', 'refs/heads/p/w1']).stdout.toString().trim(),
     localHead: () => git(repo, 'rev-parse', 'p/w1'),
-    openFrom: (cwd, file, ...extra) => cli({ ...env, CWD: cwd }, 'open', 'w1', '--registry', registry, '--body-file', file, ...extra),
-    open: (...extra) => cli(env, 'open', 'w1', '--registry', registry, '--body-file', body, ...extra),
+    openFrom: (cwd, file, ...extra) => cli({ ...env, CWD: cwd }, 'open', 'w1', '--registry', registry, '--body-file', file, '--self-review', 'fixture', ...extra),
+    repo,
+    state: (...args) => cli(env, 'state', 'w1', ...args, '--registry', registry),
+    openBare: (...extra) => cli(env, 'open', 'w1', '--registry', registry, '--body-file', body, ...extra),
+    open(...extra) { return this.openBare('--self-review', 'fixture', ...extra); },
+    postedBody: () => readFileSync(`${log}.body`, 'utf8'),
     session: () => loadRegistry(registry).sessions[0],
     calls: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []),
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
@@ -186,7 +191,9 @@ test('open creates the PR with gh and records its number like the pr command', (
   try {
     const r = f.open('--title', 'Add thing');
     assert.equal(r.code, 0, r.out + r.err);
-    assert.deepEqual(f.calls(), [`pr create --base main --head p/w1 --title Add thing --body-file ${f.body}`]);
+    assert.equal(f.calls().length, 1);
+    assert.match(f.calls()[0], /^pr create --base main --head p\/w1 --title Add thing --body-file \S+$/);
+    assert.equal(f.postedBody(), 'body\n\n## Review record\n\n- No independent review: fixture\n');
     assert.equal(f.session().pr, 77);
     assert.equal(f.session().state, 'open');
     assert.match(r.out, /recorded PR #77 for w1/);
@@ -206,7 +213,7 @@ test('open resolves a relative --body-file against the caller cwd', () => {
   try {
     const r = f.openFrom(path.dirname(f.body), 'body.md', '--title', 'T');
     assert.equal(r.code, 0, r.out + r.err);
-    assert.ok(f.calls()[0].endsWith(`--body-file ${f.body}`), f.calls()[0]);
+    assert.match(f.postedBody(), /^body\n/);
   } finally { f.cleanup(); }
 });
 
@@ -218,6 +225,59 @@ test('open exits 2 without calling gh when the body file does not exist', () => 
     assert.match(r.err, /nope\.md/);
     assert.deepEqual(f.calls(), []);
     assert.equal(f.remoteHead(), '');
+  } finally { f.cleanup(); }
+});
+
+test('open without a review or a reason exits 2 before anything is pushed', () => {
+  const f = openFixture('verified');
+  try {
+    const r = f.openBare('--title', 'T');
+    assert.equal(r.code, 2, r.out + r.err);
+    assert.match(r.err, /--review correct@<sha>.*--self-review/);
+    assert.deepEqual(f.calls(), []);
+    assert.equal(f.remoteHead(), '');
+  } finally { f.cleanup(); }
+});
+
+// A session worktree whose branch carries the marker of a gate that writes receipts.
+function commitReceiptSupport(repo, worktree) {
+  git(repo, 'worktree', 'add', '-q', worktree, 'p/w1');
+  mkdirSync(path.join(worktree, 'scripts/lib'), { recursive: true });
+  writeFileSync(path.join(worktree, 'scripts/lib/gate-receipt.mjs'), '');
+  git(worktree, 'add', '-A');
+  git(worktree, 'commit', '-q', '-m', 'receipts');
+}
+
+test('open asks for the gate again when a commit was added after verified', () => {
+  const f = openFixture('verified');
+  const worktree = f.session().worktree;
+  try {
+    commitReceiptSupport(f.repo, worktree);
+    writeReceipt(f.repo, { sha: f.localHead(), base: 'origin/main', code: 0, dirty: false, waived: [], source: 'local' });
+    git(worktree, 'commit', '-q', '--allow-empty', '-m', 'review fix');
+    const refused = f.open('--title', 'T');
+    assert.equal(refused.code, 1, refused.out + refused.err);
+    assert.match(refused.err, /no green gate/);
+    assert.equal(f.remoteHead(), '');
+    writeReceipt(f.repo, { sha: f.localHead(), base: 'origin/main', code: 0, dirty: false, waived: [], source: 'local' });
+    const opened = f.open('--title', 'T');
+    assert.equal(opened.code, 0, opened.out + opened.err);
+    assert.match(f.postedBody(), /- Gate: green at [0-9a-f]{12} \(local\)\n/);
+  } finally { f.cleanup(); }
+});
+
+test('state verified needs a gate receipt where the repository writes them, and records a waiver', () => {
+  const f = openFixture('active');
+  const worktree = f.session().worktree;
+  try {
+    commitReceiptSupport(f.repo, worktree);
+    const refused = f.state('verified', '--no-step-ticks', 'fixture');
+    assert.equal(refused.code, 1, refused.out + refused.err);
+    assert.match(refused.err, /no green gate/);
+    assert.equal(f.session().state, 'active');
+    const waived = f.state('verified', '--no-step-ticks', 'fixture', '--gate-waiver', 'runner down');
+    assert.equal(waived.code, 0, waived.out + waived.err);
+    assert.equal(f.session().gate_waiver, 'runner down');
   } finally { f.cleanup(); }
 });
 

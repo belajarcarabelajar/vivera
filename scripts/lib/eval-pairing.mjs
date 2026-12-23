@@ -65,6 +65,22 @@ export function pairingMismatch(baseline, scenarios, pairing) {
   return `baseline model/advisor differs for ${off.length} scenario(s), first ${s.id}: baseline ${label(baseline.get(s.id))}, this run ${want}`;
 }
 
+/**
+ * The same alias on both sides can still be two models: the default moves between releases. So
+ * the ID the run reports is compared with the IDs the selected baseline entries recorded.
+ * refuse names a difference; warn names the entries that recorded none and cannot be checked.
+ */
+export function checkModelIds(baseline, scenarios, modelId) {
+  const ids = scenarios.map((s) => s.id).filter((id) => baseline.has(id));
+  const recorded = (id) => baseline.get(id).model_id;
+  const off = ids.filter((id) => recorded(id) && recorded(id) !== modelId);
+  const unknown = ids.filter((id) => !recorded(id));
+  return {
+    refuse: off.length ? `baseline model_id differs for ${off.length} scenario(s), first ${off[0]}: baseline ${recorded(off[0])}, this run ${modelId}; run with --model ${recorded(off[0])} or refresh the baseline` : null,
+    warn: unknown.length ? `baseline entries with no recorded model_id, compared anyway: ${unknown.join(', ')}` : null,
+  };
+}
+
 /** The claude flags for a pairing; none when the run uses the account default and no advisor. */
 export function pairingArgs({ model, advisor }) {
   return [...(model ? ['--model', model] : []), ...(advisor ? ['--advisor', advisor] : [])];

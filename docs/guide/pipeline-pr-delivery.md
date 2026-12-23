@@ -48,7 +48,7 @@ isolated → active → verified → open → merged
 bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> --worktree [--depends-on <slug>,<slug>]
 bun scripts/pr-registry.mjs state <session> <isolated|active|verified|open|merged|closed>
 bun scripts/pr-registry.mjs state <session> merged [--repo <path>]
-bun scripts/pr-registry.mjs open <session> --title "<t>" --body-file <f> [--draft]
+bun scripts/pr-registry.mjs open <session> --title "<t>" --body-file <f> --review correct@<sha> [--draft]
 bun scripts/pr-registry.mjs pr <session> --number 42   # a PR opened by hand
 bun scripts/pr-registry.mjs reconcile [--dry-run] [--stale-days N] [--close-stale]
 bun scripts/pr-registry.mjs order       # topological merge order
@@ -58,7 +58,9 @@ bun scripts/pr-registry.mjs status
 
 `claim --worktree` runs `git worktree prune`, `fetch` and `worktree add` itself, and is
 idempotent: a retried claim after a crashed session returns the same slot. `open` refuses
-a session that is not `verified`, pushes the branch, runs `gh pr create`, and records the number. `state <s>
+a session that is not `verified`, or that names neither a review nor `--self-review "<reason>"`,
+pushes the branch, runs `gh pr create`, and records the number. `verified` itself needs a green
+gate receipt for the head commit where the repository's gate writes one. `state <s>
 merged` never refuses over the plan: it prints close-out gaps as warnings and records the
 merge. `reconcile` records `merged` or `closed` from `gh pr view`, skips by name what it
 cannot read or match, and closes PR-less stale sessions only with `--close-stale`.

@@ -7,7 +7,7 @@
 //
 //   reconcile [--dry-run] [--stale-days N] [--close-stale] [--no-cleanup]
 //   claim ... --worktree
-//   open <session> --title <t> --body-file <f> [--draft]
+//   open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--draft]
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
@@ -16,6 +16,7 @@ import { loadRegistry, mutateRegistry, setPr } from '../pr-registry.mjs';
 import { maskUserinfo } from './sync-guards.mjs';
 import { closeoutVerdict, resolveMergeRepo } from './closeout-verdict.mjs';
 import { runCleanup } from './session-cleanup.mjs';
+import { bodyWithReview, codeLines, gateLine, gateRefusal, reviewEvidence, sizeWarning } from './registry-evidence.mjs';
 
 const DAY_MS = 86400000;
 const LIVE_STATES = ['isolated', 'active', 'verified', 'open'];
@@ -254,13 +255,26 @@ export function openPr({ registryPath, rootDir, positional, flags }) {
     throw new Error(`session "${s.session}" is ${s.state}; open needs a verified session, so run the local checks and the diff audit first`);
   }
   const cwd = s.repo ?? rootDir;
+  // Asked again here: a commit made after `verified` (a review fix) has no receipt yet.
+  const refused = gateRefusal(s, { repo: cwd, waiver: s.gate_waiver });
+  if (refused) {
+    console.error(`❌ ${refused.join('\n')}`);
+    return 1;
+  }
+  const evidence = reviewEvidence({ review: flags.review, selfReview: flags['self-review'], cwd, branch: s.branch, base: `origin/${s.base}` });
+  if (evidence.error) {
+    console.error(`❌ ${evidence.error}`);
+    return 2;
+  }
+  const warning = sizeWarning(codeLines(cwd, `origin/${s.base}`, s.branch));
+  if (warning) console.error(warning);
   const push = run('git', ['-C', cwd, 'push', '-u', EOO, 'origin', s.branch]);
   console.log(`${push.ok ? 'ok' : 'FAILED'}: git push -u origin ${s.branch} (in ${cwd})`);
   if (!push.ok) {
     console.error(push.err);
     return 1;
   }
-  const args = ['pr', 'create', '--base', s.base, '--head', s.branch, '--title', flags.title, '--body-file', bodyFile];
+  const args = ['pr', 'create', '--base', s.base, '--head', s.branch, '--title', flags.title, '--body-file', bodyWithReview(bodyFile, [evidence.line, gateLine(s, cwd)].filter(Boolean))];
   if (flags.draft === true) args.push('--draft');
   const r = run('gh', args, { cwd });
   if (!r.ok) {

@@ -5,7 +5,7 @@ category: pipeline
 slug: pr-delivery
 order: 8
 source: README.md#Pull Request Delivery & Batch Merge
-source_hash: "16165dde7aa8"
+source_hash: "db3f36d04a26"
 ---
 
 <a id="pull-request-delivery--batch-merge"></a>
@@ -62,7 +62,7 @@ isolated → active → verified → open → merged
 bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> --worktree [--depends-on <slug>,<slug>]
 bun scripts/pr-registry.mjs state <session> <isolated|active|verified|open|merged|closed>
 bun scripts/pr-registry.mjs state <session> merged [--repo <path>]
-bun scripts/pr-registry.mjs open <session> --title "<t>" --body-file <f> [--draft]
+bun scripts/pr-registry.mjs open <session> --title "<t>" --body-file <f> --review correct@<sha> [--draft]
 bun scripts/pr-registry.mjs pr <session> --number 42   # a PR opened by hand
 bun scripts/pr-registry.mjs reconcile [--dry-run] [--stale-days N] [--close-stale]
 bun scripts/pr-registry.mjs order       # topological merge order
@@ -72,8 +72,10 @@ bun scripts/pr-registry.mjs status
 
 `claim --worktree` menjalankan sendiri `git worktree prune`, `fetch`, dan `worktree add`,
 dan bersifat idempoten: claim yang diulang setelah sesi crash mengembalikan slot yang sama.
-`open` menolak sesi yang belum `verified`, mendorong branch-nya, menjalankan `gh pr create`, lalu mencatat
-nomornya. `state <s> merged` tidak pernah menolak karena plan: celah close-out dicetak
+`open` menolak sesi yang belum `verified` atau yang tidak menyebut review maupun
+`--self-review "<alasan>"`, lalu mendorong branch-nya, menjalankan `gh pr create`, dan mencatat
+nomornya. `verified` sendiri butuh bukti gate hijau untuk commit terakhir, di repositori yang
+gate-nya menulis bukti itu. `state <s> merged` tidak pernah menolak karena plan: celah close-out dicetak
 sebagai peringatan dan merge tetap dicatat. `reconcile` mencatat `merged` atau `closed`
 dari `gh pr view`, melewati dengan menyebut nama sesi yang tidak bisa dibaca atau
 dicocokkan, dan menutup sesi tanpa PR yang usang hanya dengan `--close-stale`.

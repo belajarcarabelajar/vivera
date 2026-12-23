@@ -28,7 +28,8 @@
 // the runner warns and runs unsandboxed; --no-sandbox turns it off. EVAL_BWRAP
 // replaces /usr/bin/bwrap for the tests.
 //
-// Exit: 0 all pass (with --baseline: no regression and no skip), else 1; 2 usage.
+// Exit: 0 all pass (with --baseline: no regression and no skip), else 1; 2 usage, or a baseline made on
+// another model, which only the first attempt can show.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,7 +41,7 @@ import { scoreAttempt } from './lib/eval-attempt.mjs';
 import { judgeAttempt, judgeCachePath, judgeCostLine, meteredJudgeCall } from './lib/eval-judge.mjs';
 import { FLAKY_ATTEMPTS, baselineMap, invokeMismatch, runRepeated } from './lib/eval-repeat.mjs';
 import { USAGE, UsageError, parseArgs } from './lib/eval-args.mjs';
-import { initModel, pairingArgs, pairingMismatch } from './lib/eval-pairing.mjs';
+import { checkModelIds, initModel, pairingArgs, pairingMismatch } from './lib/eval-pairing.mjs';
 import { line, localDate, printComparison, printStale, printSummary, writeReport } from './lib/eval-run-report.mjs';
 import { keepFailedStream, keepReplay, pruneStreamRuns, replayPath } from './lib/eval-stats.mjs';
 import { rescoreRun } from './lib/eval-rescore.mjs';
@@ -242,6 +243,7 @@ async function main(argv) {
 
   const done = [];
   let spent = 0;
+  let modelChecked = !baseline;
   try {
     for (const [index, s] of scenarios.entries()) {
       if (spent >= opts.budget) {
@@ -257,6 +259,12 @@ async function main(argv) {
           const cap = ceiling(opts.budget - spent);
           const r = await runScenario(s, fixturesDir, runDir, cap, invokeOf(s), opts.keep, index, bwrap, attempt, path.dirname(out));
           spent += r.cost ?? cap;
+          if (!modelChecked && r.model_id) {
+            modelChecked = true;
+            const { refuse, warn } = checkModelIds(baseline, scenarios, r.model_id);
+            if (warn) console.error(`warning: ${warn}`);
+            if (refuse) throw new UsageError(`${refuse} (stopped after $${spent.toFixed(2)})`);
+          }
           return r;
         }, { ...repeat, expected: before?.pass, canRun: () => opts.budget - spent >= RUN_CEILING_USD });
         done.push({ ...record, scenario_sha: shas.get(s.id), ...(before?.flaky ? { flaky: true } : {}) });

@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { auditRules } from './rule-audit.mjs';
+import { auditRules, repoPathOf } from './rule-audit.mjs';
 
 const SCRIPT = path.join(import.meta.dir, 'rule-audit.mjs');
 const row = (id, text) => `| ${id} | ${text} | s |`;
@@ -50,6 +50,22 @@ function stubGit(args) {
   if (args[0] === 'ls-files') return TRACKED;
   return args.includes('| L1 |') ? '2026-10-09\n2026-10-03\n' : '';
 }
+
+describe('repoPathOf', () => {
+  test('a URL without a scheme is not a repo path', () => {
+    expect(repoPathOf('code.claude.com/docs/en/hooks.md')).toBeNull();
+  });
+
+  test('an environment assignment is not a repo path', () => {
+    expect(repoPathOf('NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt')).toBeNull();
+  });
+
+  test('a repo path stays one when its folder starts with a dot or a file name has several dots', () => {
+    for (const p of ['.github/workflows/gone.yml', 'scripts/gone.test.mjs', 'docs/gone.d/x.md']) {
+      expect(repoPathOf(p)).toBe(p);
+    }
+  });
+});
 
 const byId = (report) => Object.fromEntries(report.rules.map((r) => [r.id, r]));
 

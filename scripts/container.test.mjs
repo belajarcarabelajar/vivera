@@ -3,7 +3,7 @@
 // these, so nothing builds or runs an image: the tests read the files and compare them with the
 // installer's usage text, offline.
 //
-// The image's user is bun, the one the base image already creates (oven/bun:1.4.5-debian registry
+// The image's user is bun, the one the base image already creates (oven/bun:1.5.0-debian registry
 // config: groupadd bun --gid 1000, useradd bun --uid 1000 --create-home). A second user would get
 // uid 1001, which a devcontainer on a Linux host with uid 1000 keeps (1000 is taken), so it could not
 // write to the bind-mounted workspace.

@@ -17,6 +17,9 @@ import { fileURLToPath } from 'node:url';
 const RULE_ROW = /^\| (L\d+) \|(.*)$/gm;
 // Paths in this file name other repositories, so checking them here would only add noise.
 const OTHER_REPOS = 'other-repositories.md';
+// `NAME=/some/file.crt`, or a URL whose scheme was left out (`host.tld/page.md`). A leading dot
+// (`.github/`) is a folder of this repository, never a host.
+const NOT_A_PATH = /^(?:[A-Za-z_]\w*=|(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|ai|sh)\/)/;
 const USAGE = 'usage: bun scripts/rule-audit.mjs [--json] [--root <dir>]';
 
 function defaultGit(root) {
@@ -35,6 +38,7 @@ function defaultGit(root) {
 // skipped: rules use it for scratch folders outside the repo, such as `vivera-scratch/`.
 export function repoPathOf(token) {
   if (/[\s<>*{}$]/.test(token) || token.includes('://') || /^[~/]/.test(token)) return null;
+  if (NOT_A_PATH.test(token)) return null;
   const clean = token.replace(/^\.\//, '').replace(/:\d+(-\d+)?$/, '');
   if (!clean.includes('/')) return null;
   if (clean.endsWith('/')) return clean.indexOf('/') < clean.length - 1 ? clean : null;

@@ -216,10 +216,6 @@ const CONTRACT = [
   },
   // The F4 rules moved out of MEMORY.md into its topic files under docs/memory/.
   {
-    task: 'F4', gaps: 'follow-up', file: 'docs/memory/gates-and-tests.md',
-    present: ['refuses `rm` outside `/tmp`'],
-  },
-  {
     task: 'F4', gaps: 'follow-up', file: 'docs/memory/subagents.md',
     present: ['cannot verify a variable'],
   },

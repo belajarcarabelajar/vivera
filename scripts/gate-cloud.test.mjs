@@ -8,12 +8,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readReceipt } from './lib/gate-receipt.mjs';
 
-const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'ci-cloud.mjs');
+const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'gate-cloud.mjs');
 const dirs = [];
 afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 
 function setup(code) {
-  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-cloud-'));
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-cloud-'));
   dirs.push(top);
   const dir = path.join(top, 'repo');
   const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -24,11 +24,11 @@ function setup(code) {
   const log = path.join(top, 'args.log');
   const stub = path.join(top, 'ma-run-stub.sh');
   fs.writeFileSync(stub, '#!/bin/sh\nfor a in "$@"; do echo "$a" >> "' + log + '"; done\necho streamed\nexit ' + code + '\n', { mode: 0o755 });
-  const run = (args = [], bin = stub) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, env: { ...env, CI_CLOUD_MA_RUN: bin }, encoding: 'utf8' });
+  const run = (args = [], bin = stub) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, env: { ...env, GATE_CLOUD_MA_RUN: bin }, encoding: 'utf8' });
   return { run, sha, dir, receipt: () => readReceipt(dir, sha), args: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : null) };
 }
 
-describe('ci-cloud', () => {
+describe('gate-cloud', () => {
   test('sends the gate with the full flag set, streams its output, and records a green receipt', () => {
     const c = setup(0);
     const r = c.run();
@@ -67,7 +67,7 @@ describe('ci-cloud', () => {
     const c = setup(0);
     for (const args of [['--nope'], ['--plan'], ['--full'], ['--waive-eval', ' ']]) {
       const r = c.run(args);
-      expect([args[0], r.status, r.stderr.includes('usage: ci-cloud.mjs')]).toEqual([args[0], 2, true]);
+      expect([args[0], r.status, r.stderr.includes('usage: gate-cloud.mjs')]).toEqual([args[0], 2, true]);
     }
     expect(c.args()).toBeNull();
   });

@@ -76,7 +76,7 @@ function removedRanges(diff) {
 
 // The commits that last wrote the lines this fix removes or rewrites.
 function blamedCommits(repo, fix) {
-  const diff = gitText(repo, ['-c', 'core.quotePath=false', 'diff', '-U0', '-w', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', `${fix}^`, fix, '--']);
+  const diff = gitText(repo, ['-c', 'core.quotePath=false', 'diff', '-U0', '-w', '--no-color', '--no-ext-diff', '--ignore-submodules=all', '--src-prefix=a/', '--dst-prefix=b/', `${fix}^`, fix, '--']);
   const commits = new Set();
   for (const [file, ranges] of removedRanges(diff)) {
     const blame = gitText(repo, ['blame', '-w', '--porcelain', ...ranges.flatMap((r) => ['-L', r]), `${fix}^`, '--', file]);

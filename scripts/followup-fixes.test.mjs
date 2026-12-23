@@ -68,6 +68,11 @@ beforeAll(() => {
   // PR10 is a squash merge that fixes PR9, another squash merge.
   commit('2026-11-01', 'feat: e (#9)', { 'src/e.mjs': 'export const e = 1;\n' });
   commit('2026-11-02', 'fix: e (#10)', { 'src/e.mjs': 'export const e = 2;\n' });
+  // PR12 moves a submodule that PR11 added: a path git cannot blame.
+  for (const [message, sha] of [['feat: lib (#11)', fixSha], ['fix: lib (#12)', git('2026-11-03', 'rev-parse', 'HEAD')]]) {
+    git('2026-11-03', 'update-index', '--add', '--cacheinfo', `160000,${sha},vendor/lib`);
+    git('2026-11-03', 'commit', '-q', '-m', message);
+  }
 });
 
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -111,6 +116,10 @@ describe('counting', () => {
   test('squash merges count as pull requests', () => {
     const j = json('--since', '2026-11-01', '--until', '2026-11-01', '--base', 'main');
     expect(j.pairs.map((p) => [p.pr, p.fixPr, p.days])).toEqual([[9, 10, 1]]);
+  });
+
+  test('a fix that moves a submodule is skipped, not a crash', () => {
+    expect(json('--since', '2026-11-03', '--until', '2026-11-03', '--base', 'main').pairs).toEqual([]);
   });
 
   test('a subdirectory as --repo gives the same result', () => {

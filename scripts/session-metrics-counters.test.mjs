@@ -132,6 +132,50 @@ describe('session signals', () => {
   });
 });
 
+describe('archived transcripts', () => {
+  const line = (id) => [{ type: 'assistant', timestamp: TS, message: { id, usage: usage(1, 0, 0, 1), content: [] } }];
+  function setup() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'session-metrics-archive-'));
+    dirs.push(root);
+    const proj = path.join(root, 'proj');
+    writeJsonl(path.join(proj, 'real.jsonl'), line('m1'));
+    writeJsonl(path.join(root, 'archive', 'old.jsonl'), line('m2'));
+    fs.symlinkSync(path.join(root, 'archive', 'old.jsonl'), path.join(proj, 'old.jsonl'));
+    const run = (...extra) => spawnSync(process.execPath, [SCRIPT, '--repo', root, '--projects-dir', proj, '--registry', path.join(root, 'none.json'), ...extra], { cwd: root, env: ENV, encoding: 'utf8' });
+    return { root, proj, run };
+  }
+
+  test('a symlinked main transcript is a main session', () => {
+    const r = setup().run('--json');
+    expect(r.status).toBe(0);
+    const j = JSON.parse(r.stdout);
+    expect(j.mainSessions).toBe(2);
+    expect(j.unreadableTranscripts).toBe(0);
+    expect(j.notes.join('\n')).not.toContain('unreadable');
+  });
+
+  test('broken links are counted in a note and in --json, exit 0', () => {
+    const { root, proj, run } = setup();
+    const gone = path.join(root, 'archive', 'gone.jsonl');
+    fs.symlinkSync(gone, path.join(proj, 'gone.jsonl'));
+    fs.mkdirSync(path.join(proj, 'real', 'subagents'), { recursive: true });
+    fs.symlinkSync(gone, path.join(proj, 'real', 'subagents', 'agent-x.jsonl'));
+    const j = run('--json');
+    expect(j.status).toBe(0);
+    expect(JSON.parse(j.stdout).unreadableTranscripts).toBe(2);
+    const t = run();
+    expect(t.status).toBe(0);
+    expect(t.stdout).toContain('note: 2 transcript(s) unreadable, not counted: cost and per-session figures are too low\n');
+  });
+
+  test('the text rows name the Fixes: trailers they count', () => {
+    const t = setup().run();
+    expect(t.stdout).toContain('Fixes: trailers on origin/main (undercounts; see metrics:followup)');
+    expect(t.stdout).toContain('per merged PR: Fixes: trailers');
+    expect(t.stdout).not.toContain('escapes');
+  });
+});
+
 describe('linked worktree', () => {
   // Claude Code keys transcripts by the dir a session started in, usually the main checkout.
   function setup() {

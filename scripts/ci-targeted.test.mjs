@@ -319,7 +319,7 @@ describe('runSuites', () => {
     const out = [];
     const run = (requires, log = quiet) => runSuites([{ name: 'eval', cmd: ['x'], requires }], { root: ROOT, spawn: () => 1, log });
     const { code, results } = run('no/base.json', (l) => out.push(l));
-    expect([code, results[0].status, out.join('\n').includes('no/base.json is absent')]).toEqual([0, 'SKIP', true]);
+    expect([code, results[0].status, out.join('\n').includes('no/base.json is absent')]).toEqual([1, 'SKIP', true]);
     expect(run('package.json').code).toBe(1);
   });
 

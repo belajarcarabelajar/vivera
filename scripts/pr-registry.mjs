@@ -137,7 +137,7 @@ export function saveRegistry(registry, registryPath = DEFAULT_REGISTRY, { expect
   // their own failure modes, and importing them here would trade a silent lost
   // write for a refused legitimate claim.
   //
-  // A residual window stays open: a write landing between the re-read below and
+  // A window stays open: a write landing between the re-read below and
   // the rename is lost unseen. It is one call wide, and
   // `mutateRegistry` only re-applies on a conflict this check detects.
   if (expectedRaw !== null) {
@@ -483,7 +483,7 @@ function main(argv) {
         }
       }
       if (positional[1] === 'verified') {
-        const lines = session && verifiedRefusal(session, flags);
+        const lines = session && verifiedRefusal(session, flags, rootDir);
         if (lines) {
           console.error(`❌ ${lines.join('\n')}`);
           return 1;

@@ -10,6 +10,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync,
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadRegistry } from './pr-registry.mjs';
+import { writeReceipt } from './lib/gate-receipt.mjs';
 
 const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), 'pr-registry.mjs');
 const GIT_ENV = {
@@ -238,13 +239,38 @@ test('open without a review or a reason exits 2 before anything is pushed', () =
   } finally { f.cleanup(); }
 });
 
+// A session worktree whose branch carries the marker of a gate that writes receipts.
+function commitReceiptSupport(repo, worktree) {
+  git(repo, 'worktree', 'add', '-q', worktree, 'p/w1');
+  mkdirSync(path.join(worktree, 'scripts/lib'), { recursive: true });
+  writeFileSync(path.join(worktree, 'scripts/lib/gate-receipt.mjs'), '');
+  git(worktree, 'add', '-A');
+  git(worktree, 'commit', '-q', '-m', 'receipts');
+}
+
+test('open asks for the gate again when a commit was added after verified', () => {
+  const f = openFixture('verified');
+  const worktree = f.session().worktree;
+  try {
+    commitReceiptSupport(f.repo, worktree);
+    writeReceipt(f.repo, { sha: f.localHead(), base: 'origin/main', code: 0, dirty: false, waived: [], source: 'local' });
+    git(worktree, 'commit', '-q', '--allow-empty', '-m', 'review fix');
+    const refused = f.open('--title', 'T');
+    assert.equal(refused.code, 1, refused.out + refused.err);
+    assert.match(refused.err, /no green gate/);
+    assert.equal(f.remoteHead(), '');
+    writeReceipt(f.repo, { sha: f.localHead(), base: 'origin/main', code: 0, dirty: false, waived: [], source: 'local' });
+    const opened = f.open('--title', 'T');
+    assert.equal(opened.code, 0, opened.out + opened.err);
+    assert.match(f.postedBody(), /- Gate: green at [0-9a-f]{12} \(local\)\n/);
+  } finally { f.cleanup(); }
+});
+
 test('state verified needs a gate receipt where the repository writes them, and records a waiver', () => {
   const f = openFixture('active');
   const worktree = f.session().worktree;
   try {
-    git(f.repo, 'worktree', 'add', '-q', worktree, 'p/w1');
-    mkdirSync(path.join(worktree, 'scripts/lib'), { recursive: true });
-    writeFileSync(path.join(worktree, 'scripts/lib/gate-receipt.mjs'), '');
+    commitReceiptSupport(f.repo, worktree);
     const refused = f.state('verified', '--no-step-ticks', 'fixture');
     assert.equal(refused.code, 1, refused.out + refused.err);
     assert.match(refused.err, /no green gate/);

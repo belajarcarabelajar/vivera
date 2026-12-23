@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { writeReceipt } from './gate-receipt.mjs';
-import { bodyWithReview, codeLines, gateRefusal, reviewEvidence, sizeWarning } from './registry-evidence.mjs';
+import { bodyWithReview, codeLines, gateLine, gateRefusal, reviewEvidence, sizeWarning } from './registry-evidence.mjs';
 
 let dir;
 let repo;
@@ -19,7 +19,8 @@ const put = (rel, body) => {
   fs.writeFileSync(path.join(repo, rel), body);
 };
 const commit = (msg) => { git('add', '-A'); git('commit', '-qm', msg); return git('rev-parse', 'HEAD'); };
-const session = () => ({ session: 's1', worktree: repo, base: 'main' });
+const session = (extra) => ({ session: 's1', worktree: '/not/mounted', branch: 'work', base: 'main', ...extra });
+const refusal = (waiver) => gateRefusal(session(), { repo, waiver });
 
 beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'registry-evidence-'));
@@ -38,7 +39,7 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 describe('verified needs a green gate receipt for the head commit', () => {
   test('no receipt is refused and names both gates and the waiver', () => {
-    const lines = gateRefusal(session()).join('\n');
+    const lines = refusal().join('\n');
     expect(lines).toContain('gate:cloud');
     expect(lines).toContain('ci:targeted');
     expect(lines).toContain('--gate-waiver');
@@ -47,34 +48,42 @@ describe('verified needs a green gate receipt for the head commit', () => {
   test('a red or dirty receipt is refused, a green one passes', () => {
     const base = { sha: git('rev-parse', 'HEAD'), base: 'origin/main', waived: [], source: 'local' };
     writeReceipt(repo, { ...base, code: 1, dirty: false });
-    expect(gateRefusal(session())).not.toBeNull();
+    expect(refusal()).not.toBeNull();
     writeReceipt(repo, { ...base, code: 0, dirty: true });
-    expect(gateRefusal(session())).not.toBeNull();
+    expect(refusal()).not.toBeNull();
     writeReceipt(repo, { ...base, base: 'HEAD', code: 0, dirty: false });
-    expect(gateRefusal(session()).join(' ')).toContain('compared with HEAD, not origin/main');
+    expect(refusal().join(' ')).toContain('compared with HEAD, not origin/main');
     writeReceipt(repo, { ...base, code: 0, dirty: false });
-    expect(gateRefusal(session())).toBeNull();
+    expect(refusal()).toBeNull();
   });
 
   test('a commit after the green gate is refused again', () => {
     put('src/b.mjs', 'x\n');
     commit('two');
-    expect(gateRefusal(session())).not.toBeNull();
+    expect(refusal()).not.toBeNull();
   });
 
   test('a waiver needs a reason', () => {
-    expect(gateRefusal(session(), { waiver: 'runner is down' })).toBeNull();
-    expect(gateRefusal(session(), { waiver: '  ' })).not.toBeNull();
+    expect(refusal('runner is down')).toBeNull();
+    expect(refusal('  ')).not.toBeNull();
   });
 
   test('a repository without receipt support is not held to one', () => {
-    const other = fs.mkdtempSync(path.join(dir, 'other-'));
-    expect(gateRefusal({ session: 's2', worktree: other })).toBeNull();
+    git('branch', 'plain', git('commit-tree', git('mktree', '--missing'), '-m', 'no receipt support'));
+    expect(gateRefusal(session({ branch: 'plain' }), { repo })).toBeNull();
+    expect(gateLine(session({ branch: 'plain' }), repo)).toBeNull();
+  });
+
+  test('the body line names the gate, its waived suites, or the waiver', () => {
+    const waiver = session({ gate_waiver: 'runner is down' });
+    expect(gateLine(waiver, repo)).toContain('Gate waived: runner is down (no gate receipt');
+    writeReceipt(repo, { sha: git('rev-parse', 'work'), base: 'origin/main', code: 0, dirty: false, source: 'cloud', waived: [{ suite: 'eval', reason: 'no budget' }] });
+    expect(gateLine(waiver, repo)).toMatch(/^Gate: green at [0-9a-f]{12} \(cloud\), eval waived: no budget$/);
   });
 });
 
 describe('open needs a review or a stated reason for none', () => {
-  const ask = (o) => reviewEvidence({ cwd: repo, branch: 'work', ...o });
+  const ask = (o) => reviewEvidence({ cwd: repo, branch: 'work', base: 'main', ...o });
 
   test('neither, both, a bad shape and a negative verdict are errors', () => {
     expect(ask({}).error).toContain('--self-review');
@@ -88,6 +97,10 @@ describe('open needs a review or a stated reason for none', () => {
     expect(ask({ review: 'correct@' + 'a'.repeat(40) }).error).toContain('is not on work');
   });
 
+  test('a review of a commit that is already on the base is an error', () => {
+    expect(ask({ review: `correct@${git('rev-parse', 'main')}` }).error).toContain('already on main');
+  });
+
   test('commits added after the review are counted in the line', () => {
     expect(ask({ review: `correct@${first}` }).line).toContain('1 commit(s) added after the review');
     expect(ask({ review: `correct@${git('rev-parse', 'work')}` }).line).not.toContain('after the review');
@@ -96,8 +109,8 @@ describe('open needs a review or a stated reason for none', () => {
   test('the body keeps the author file untouched and gains the record', () => {
     const file = path.join(dir, 'body.md');
     fs.writeFileSync(file, '# Body\n');
-    const out = bodyWithReview(file, 'No independent review: one-line fix');
-    expect(fs.readFileSync(out, 'utf8')).toContain('## Review record\n\n- No independent review: one-line fix');
+    const out = bodyWithReview(file, ['No independent review: one-line fix', 'Gate: green']);
+    expect(fs.readFileSync(out, 'utf8')).toContain('## Review record\n\n- No independent review: one-line fix\n- Gate: green\n');
     expect(fs.readFileSync(file, 'utf8')).toBe('# Body\n');
   });
 });

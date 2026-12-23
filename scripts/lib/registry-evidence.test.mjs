@@ -74,6 +74,13 @@ describe('verified needs a green gate receipt for the head commit', () => {
     expect(gateLine(session({ branch: 'plain' }), repo)).toBeNull();
   });
 
+  test('a waiver is for a gate that did not run: a red one is still refused', () => {
+    writeReceipt(repo, { sha: git('rev-parse', 'work'), base: 'origin/main', code: 1, dirty: false, waived: [], source: 'local' });
+    expect(refusal('runner is down')?.join('\n')).toContain('exited 1');
+    fs.rmSync(path.join(repo, '.git/vivera-gate'), { recursive: true });
+    expect(refusal('runner is down')).toBeNull();
+  });
+
   test('the body line names the gate, its waived suites, or the waiver', () => {
     const waiver = session({ gate_waiver: 'runner is down' });
     expect(gateLine(waiver, repo)).toContain('Gate waived: runner is down (no gate receipt');

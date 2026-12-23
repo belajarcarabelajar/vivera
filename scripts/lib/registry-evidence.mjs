@@ -41,10 +41,12 @@ function gateState(session, repo) {
   return { head, receipt, problem };
 }
 
-// null when the gate is green or waived, else the lines to print.
+// null when the gate is green or waived, else the lines to print. A waiver covers a gate that did
+// not run, so one recorded earlier cannot carry a later red commit.
 export function gateRefusal(session, { repo, waiver }) {
   const gate = gateState(session, repo);
-  if (!gate?.problem || oneLine(waiver)) return null;
+  const red = Boolean(gate?.receipt?.code);
+  if (!gate?.problem || (oneLine(waiver) && !red)) return null;
   return [
     `session "${session.session}" has no green gate for ${gate.head.slice(0, 12)}: ${gate.problem}`,
     'Commit, then run in the worktree: bun run gate:cloud (pushed branch) or bun run ci:targeted.',

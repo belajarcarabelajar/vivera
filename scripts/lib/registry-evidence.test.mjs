@@ -113,6 +113,43 @@ describe('open needs a review or a stated reason for none', () => {
     expect(ask({ review: `correct@${git('rev-parse', 'work')}` }).line).not.toContain('after the review');
   });
 
+  describe('a self-review covers a small change only', () => {
+    // A branch off main with `n` changed code lines, plus tests and docs that do not count.
+    const sized = (n) => {
+      git('checkout', '-q', '-b', `size-${n}`, 'main');
+      put('src/s.mjs', 'x\n'.repeat(n));
+      put('src/s.test.mjs', 'x\n'.repeat(900));
+      put('docs/s.md', 'x\n'.repeat(900));
+      commit(`size ${n}`);
+      git('checkout', '-q', 'work');
+      return `size-${n}`;
+    };
+
+    test('50 changed code lines pass, 51 are refused with both ways forward', () => {
+      expect(ask({ selfReview: 'one function', branch: sized(50) })).toEqual({ line: 'No independent review: one function' });
+      const { error, line } = ask({ selfReview: 'one function', branch: sized(51) });
+      expect(line).toBeUndefined();
+      expect(error).toContain('at most 50 changed code lines and this change has 51');
+      expect(error).toContain('--review correct@<sha>');
+      expect(error).toContain('--owner-waiver');
+    });
+
+    test('the words of the owner allow a larger one and stay in the line', () => {
+      expect(ask({ selfReview: 'urgent', ownerWaiver: 'ship it,\nI read it' }).line)
+        .toBe('No independent review: urgent (402 changed code lines, allowed by the owner: "ship it, I read it")');
+      for (const ownerWaiver of [' ', true]) expect(ask({ selfReview: 'urgent', ownerWaiver }).error).toContain('--owner-waiver');
+      expect(ask({ ownerWaiver: 'ship it' }).error).toContain('--self-review');
+    });
+
+    test('a size git cannot count is refused, never taken as small', () => {
+      expect(ask({ selfReview: 'small', base: 'origin/gone' }).error).toContain('cannot count the changed lines against origin/gone');
+    });
+
+    test('an independent review has no size limit', () => {
+      expect(ask({ review: `correct@${git('rev-parse', 'work')}` }).line).toContain('Independent review: correct');
+    });
+  });
+
   test('the body keeps the author file untouched and gains the record', () => {
     const file = path.join(dir, 'body.md');
     fs.writeFileSync(file, '# Body\n');

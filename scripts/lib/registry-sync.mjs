@@ -7,11 +7,11 @@
 //
 //   reconcile [--dry-run] [--stale-days N] [--close-stale] [--no-cleanup]
 //   claim ... --worktree
-//   open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--draft]
+//   open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--no-request-check <reason>] [--draft]
 //   open <session> --branch <head-branch> ... [--gate-waiver <reason>]   (an extra PR)
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { loadRegistry, mutateRegistry, setPr } from '../pr-registry.mjs';
 import { addExtra, applyExtras, extraTarget, openExtras, readExtras } from './registry-extra.mjs';
@@ -19,6 +19,7 @@ import { maskUserinfo } from './sync-guards.mjs';
 import { closeoutVerdict, resolveMergeRepo } from './closeout-verdict.mjs';
 import { runCleanup } from './session-cleanup.mjs';
 import { bodyWithReview, codeLines, gateLine, gateRefusal, reviewEvidence, sizeWarning } from './registry-evidence.mjs';
+import { requestCheck } from './registry-request-check.mjs';
 
 const DAY_MS = 86400000;
 const LIVE_STATES = ['isolated', 'active', 'verified', 'open'];
@@ -306,6 +307,11 @@ export function openPr({ registryPath, rootDir, positional, flags }) {
     console.error(`❌ ${evidence.error}`);
     return 2;
   }
+  const request = requestCheck(readFileSync(bodyFile, 'utf8'), flags['no-request-check']);
+  if (request.error) {
+    console.error(`❌ ${request.error}`);
+    return 2;
+  }
   const warning = sizeWarning(codeLines(cwd, `origin/${s.base}`, s.branch));
   if (warning) console.error(warning);
   const push = run('git', ['-C', cwd, 'push', '-u', EOO, 'origin', s.branch]);
@@ -314,7 +320,7 @@ export function openPr({ registryPath, rootDir, positional, flags }) {
     console.error(push.err);
     return 1;
   }
-  const args = ['pr', 'create', '--base', s.base, '--head', s.branch, '--title', flags.title, '--body-file', bodyWithReview(bodyFile, [evidence.line, gateLine(s, cwd)].filter(Boolean))];
+  const args = ['pr', 'create', '--base', s.base, '--head', s.branch, '--title', flags.title, '--body-file', bodyWithReview(bodyFile, [evidence.line, request.line, gateLine(s, cwd)].filter(Boolean))];
   if (flags.draft === true) args.push('--draft');
   const r = run('gh', args, { cwd });
   if (!r.ok) {

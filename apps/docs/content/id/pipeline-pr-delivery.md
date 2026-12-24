@@ -5,7 +5,7 @@ category: pipeline
 slug: pr-delivery
 order: 8
 source: README.md#Pull Request Delivery & Batch Merge
-source_hash: "db3f36d04a26"
+source_hash: "147ff2206b6c"
 ---
 
 <a id="pull-request-delivery--batch-merge"></a>
@@ -74,7 +74,9 @@ bun scripts/pr-registry.mjs status
 dan bersifat idempoten: claim yang diulang setelah sesi crash mengembalikan slot yang sama.
 `open` menolak sesi yang belum `verified` atau yang tidak menyebut review maupun
 `--self-review "<alasan>"`, lalu mendorong branch-nya, menjalankan `gh pr create`, dan mencatat
-nomornya. `verified` sendiri butuh bukti gate hijau untuk commit terakhir, di repositori yang
+nomornya. Perintah ini juga menolak body tanpa tabel `## Request check` yang lengkap (item, bukti,
+hasil; header kolomnya tetap `Item`, `Evidence`, `Result`), kecuali `--no-request-check "<alasan>"`
+menyebutkan mengapa tabel itu tidak berlaku; alasannya ditulis di body. `verified` sendiri butuh bukti gate hijau untuk commit terakhir, di repositori yang
 gate-nya menulis bukti itu. `state <s> merged` tidak pernah menolak karena plan: celah close-out dicetak
 sebagai peringatan dan merge tetap dicatat. `reconcile` mencatat `merged` atau `closed`
 dari `gh pr view`, melewati dengan menyebut nama sesi yang tidak bisa dibaca atau

@@ -70,7 +70,8 @@ function unfencedLines(body) {
 
 // Splits a table row on `|`, except an escaped `\|` or one inside a backtick span,
 // because a Check cell is often a shell pipeline.
-function splitRow(line) {
+// dup-defs: allow the one in trace-sample splits inside a backtick span
+export function splitRow(line) {
   const cells = [];
   let cur = '';
   let inCode = false;

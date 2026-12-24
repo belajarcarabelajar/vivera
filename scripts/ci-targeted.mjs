@@ -12,6 +12,7 @@ import { buildIndex, modTests } from './lib/ci-targeted-index.mjs';
 import { escapeRe } from './lib/escape-re.mjs';
 import { copySuite, secretSuite } from './lib/ci-targeted-always.mjs';
 import { evalSuites, notStarted } from './lib/ci-targeted-eval.mjs';
+import { scanTests } from './lib/ci-targeted-scan.mjs';
 import { recordGate } from './lib/gate-receipt.mjs';
 
 export { buildIndex, mermaidBlocks, scriptsOnlyChange } from './lib/ci-targeted-index.mjs';
@@ -271,6 +272,9 @@ export function planChecks(changed, index, { base = 'origin/main', full = false 
     for (const t of tests) selectedTests.add(t);
   }
   if (fullReasons.length) return fullPlan(base, fullReasons, ignored, paths);
+  const scans = scanTests(paths, sources);
+  if (scans.length) testReasons.push(`scripts/ -> ${scans.join(', ')} (scan all of scripts/)`);
+  for (const t of scans) selectedTests.add(t);
 
   const categoryReasons = new Map();
   const addReason = (suite, reason) => {

@@ -13,6 +13,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { apiErrorText } from './eval-api-error.mjs';
 import { childEnv, runInGroup, scratchRoot } from './eval-sandbox.mjs';
 
 const JUDGE_TIMEOUT_MS = 120_000;
@@ -110,7 +111,7 @@ export function judgeFromCache(results, { input, cacheFile }) {
   });
 }
 
-/** Resolves pending judge results: cache first, then call({prompt, model}) only when allowCall; onError(err) hears each failed call and each malformed answer. */
+/** Resolves pending judge results: cache first, then call({prompt, model}) only when allowCall; onError(err) hears each failed call and each malformed answer, and may throw to end the run. */
 export async function scoreJudges(results, { input, cacheFile, call = defaultJudgeCall, allowCall = false, onError = () => {} }) {
   if (!results.some(isPending)) return results;
   const cache = readCache(cacheFile);
@@ -189,6 +190,9 @@ export async function defaultJudgeCall({ prompt, model, onCost = () => {} }) {
   }
   // Before the error check: an answer that failed was still billed.
   onCost(Number(out?.total_cost_usd) || 0);
-  if (out?.is_error === true || typeof out?.result !== 'string') throw new Error('no result text (exit ' + r.status + ', subtype ' + out?.subtype + ')');
+  if (out?.is_error === true || typeof out?.result !== 'string') {
+    // apiError lets eval-run tell a login or API error from a judge that failed on its own.
+    throw Object.assign(new Error('no result text (exit ' + r.status + ', subtype ' + out?.subtype + ')'), { apiError: apiErrorText(out) });
+  }
   return out.result;
 }

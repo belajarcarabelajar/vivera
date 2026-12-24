@@ -1,3 +1,4 @@
+// ci-targeted: scans scripts/
 // scripts/ci-targeted-scan.test.mjs
 //
 // A test that reads the whole scripts/ tree says so with one comment line, and every
@@ -56,7 +57,7 @@ test('in this repository a changed helper selects every test that reads all of s
   const changed = 'scripts/lib/registry-extra-test-helpers.mjs';
   const pl = planChecks([changed], buildIndex(ROOT, [changed], 'HEAD'));
   expect(pl.full).toBe(false);
-  const missing = ['lib/git', 'install-timeout-contract', 'retired-code', 'memory-index', 'drop-context-hooks', 'legacy-skill-names']
+  const missing = ['lib/git', 'install-timeout-contract', 'retired-code', 'memory-index', 'drop-context-hooks', 'legacy-skill-names', 'ci-targeted-scan']
     .map((n) => `./scripts/${n}.test.mjs`).filter((t) => !tests(pl).includes(t));
   expect(missing).toEqual([]);
 });

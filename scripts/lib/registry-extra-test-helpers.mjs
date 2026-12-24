@@ -7,6 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync,
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadRegistry } from '../pr-registry.mjs';
+import { gitText } from './git.mjs';
 
 const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'pr-registry.mjs');
 export const ENV = {
@@ -54,7 +55,5 @@ export function using(f, body) {
 
 // dup-defs: allow a test git with a fixed identity, not the one in docs-drift
 export function git(cwd, ...args) {
-  const r = Bun.spawnSync(['git', '-C', cwd, ...args], { env: { ...process.env, ...ENV } });
-  if (r.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
-  return r.stdout.toString().trim();
+  return gitText(cwd, args, { env: { ...process.env, ...ENV } }).trim();
 }

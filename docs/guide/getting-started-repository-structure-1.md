@@ -21,7 +21,7 @@ vivera/
 │   ├── agents/                                  # Seven Harvest Sprite subagents, generated from agents/roles
 │   └── hooks/
 │       ├── block-git-writes.mjs                 # PreToolUse guard: subagents never write git state
-│       ├── require-exit-code.mjs                # Stop hook: a final pass claim must name its exit code
+│       ├── require-exit-code.mjs                # Stop hook: a final pass claim names its exit code; one request check
 │       └── require-progress-meter.mjs           # Stop hook: a turn-end message opens with the progress meter while a plan is open
 ├── agents/
 │   ├── roles/                                   # Four role templates: researcher, implementer, debugger, reviewer

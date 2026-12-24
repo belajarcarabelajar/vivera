@@ -8,6 +8,7 @@
 import { expect, test } from 'bun:test';
 import path from 'node:path';
 import { buildIndex, planChecks } from './ci-targeted.mjs';
+import { scanTests } from './lib/ci-targeted-scan.mjs';
 
 const ROOT = path.resolve(import.meta.dir, '..');
 const MARK = '// ci-targeted: scans scripts/';
@@ -55,9 +56,12 @@ test('the comment inside a fixture string, or with other text on its line, marks
 
 test('in this repository a changed helper selects every test that reads all of scripts/', () => {
   const changed = 'scripts/lib/registry-extra-test-helpers.mjs';
-  const pl = planChecks([changed], buildIndex(ROOT, [changed], 'HEAD'));
+  const index = buildIndex(ROOT, [changed], 'HEAD');
+  const pl = planChecks([changed], index);
   expect(pl.full).toBe(false);
-  const missing = ['lib/git', 'install-timeout-contract', 'retired-code', 'memory-index', 'drop-context-hooks', 'legacy-skill-names', 'ci-targeted-scan']
+  const missing = ['lib/git', 'install-timeout-contract', 'retired-code', 'memory-index', 'drop-context-hooks', 'legacy-skill-names']
     .map((n) => `./scripts/${n}.test.mjs`).filter((t) => !tests(pl).includes(t));
   expect(missing).toEqual([]);
+  // This file names the changed path, so only its marker shows that other changes select it too.
+  expect(scanTests([changed], index.sources)).toContain('scripts/ci-targeted-scan.test.mjs');
 });

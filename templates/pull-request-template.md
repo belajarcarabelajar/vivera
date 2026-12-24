@@ -85,8 +85,9 @@ evidence a reviewer expands only when a number in the table looks wrong.
 
 ## 5. Independent Review
 
-- [ ] A reviewer that did not produce the work read the diff, or a documented
-      self-review exists and says so. The work never grades itself silently.
+- [ ] A reviewer that did not produce the work read the diff, or, up to 50
+      changed code lines, a documented self-review exists and says so. The work
+      never grades itself silently.
 - [ ] The parent diff audit ran: `git diff` inspected, targeted tests re-run in
       the parent, every subagent success claim re-verified rather than trusted.
 - [ ] Every finding that met the 8-point qualification filter is either fixed in

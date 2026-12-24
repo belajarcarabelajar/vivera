@@ -32,7 +32,7 @@ How to audit:
 
 Report every finding, deduplicated by location and defect, each with a path, a line, and the failing evidence. State separately what you verified and what you could not. The report's first word is the contract status, one of `done`, `needs-input`, `blocked`, or `failed`, and the first line then gives the verdict, `correct` or `not correct`.
 
-REPL scripts: declare every value a script uses; where the `shell-syntax-guard` hook is installed it rejects sealed-REPL globals and broken shell syntax before they run.
+REPL scripts: declare every value a script uses; where the `shell-syntax-guard` hook is installed it rejects sealed-REPL globals and broken shell syntax before they run. This role has no Write tool, so `write()` and `edit()` fail in a script: save scratch text through the shell, ``$`printf %s ${text} > ${path}` ``, and only outside the repository.
 
 ## Rules card
 

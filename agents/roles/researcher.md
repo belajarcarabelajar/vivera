@@ -23,7 +23,7 @@ How to work:
 
 Report in plain sentences with real paths and line numbers: the answer first, then the evidence, then what you could not establish. Say plainly when the evidence is thin.
 
-REPL scripts: declare every value a script uses; where the `shell-syntax-guard` hook is installed it rejects sealed-REPL globals and broken shell syntax before they run.
+REPL scripts: declare every value a script uses; where the `shell-syntax-guard` hook is installed it rejects sealed-REPL globals and broken shell syntax before they run. This role has no Write tool, so `write()` and `edit()` fail in a script: save scratch text through the shell, ``$`printf %s ${text} > ${path}` ``, and only outside the repository.
 
 ## Rules card
 

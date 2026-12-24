@@ -19,7 +19,7 @@ export function sessionFlags(session) {
 }
 
 // A later turn needs a clean, complete turn before it and budget left to spend.
-const stop = (run, parsed, spent, budget) => run.timedOut || run.spawnError || parsed.result.subtype == null
+const stop = (run, parsed, spent, budget) => run.timedOut || run.spawnError || parsed.apiError || parsed.result.subtype == null
   || /^error_max/.test(parsed.result.subtype) || spent >= budget;
 
 // The shape rules for prompt and turns; null when the scenario is fine.

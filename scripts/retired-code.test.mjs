@@ -1,3 +1,4 @@
+// ci-targeted: scans scripts/
 import { test, expect } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,3 +1,4 @@
+// ci-targeted: scans scripts/
 // Every test file whose relative imports reach scripts/lib/install-sandbox.mjs must
 // call setDefaultTimeout at its own top level. bun resets the default timeout per
 // file and runs a cached module once per `bun test` run, so the call inside

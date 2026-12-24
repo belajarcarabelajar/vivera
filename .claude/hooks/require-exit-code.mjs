@@ -69,19 +69,21 @@ const DONE_CLAIM = new RegExp([
   String.raw`\b(sudah|telah|udah)\s+((saya|aku|kami)\s+)?(di|ku)?(perbaiki|perbarui|buat|tambah(kan)?|ubah|ganti|hapus|terapkan|implementasikan|selesaikan|kerjakan|pasang)\b`,
 ].join("|"), "gi");
 const NOT_DONE = new RegExp([
-  String.raw`(\b(not|never|no|nothing|cannot|without|yet to|belum|tidak|bukan|tanpa)|n['\u2019]t)(\s+[\w./-]+){0,4}\s*$`,
+  String.raw`(\b(not|never|no|nothing|cannot|without|yet to|belum|tidak|bukan|tanpa)|n['\u2019]t)(\s+(?!(and|dan)\b)[\w./-]+){0,4}\s*$`,
   String.raw`\b(will|should|must|can|could|may|might|would|akan|harus|perlu|bisa|dapat)(\s+[\w-]+){0,2}\s*$`,
   String.raw`\b(if|once|when|whenever|until|unless|before|after|kalau|bila|jika|setelah|sesudah|sebelum|sampai|hingga|begitu|agar|supaya)\b`,
   String.raw`\b(a|an|the|to|be|untuk)\s*$`,
 ].join("|"), "i");
 // Work that still runs or is waited for: an interim report, not the end of the session. Waiting for
 // the user is the end of it.
+const JOB = String.raw`\b(suites?|tests?|builds?|gates?|reviews?|reviewers?|(sub)?agents?|jobs?|evals?)`;
 const INTERIM = new RegExp([
-  String.raw`\bwaiting (for|on)(?! you)`,
-  String.raw`\b(will|['\u2019]ll) (wait|report)\b`,
-  String.raw`\b(still|now|currently) (running|working|pending|in progress)\b`,
+  String.raw`\b(waiting|wait) (for|on)\b(?![^.,;\n]*\byour?\b)`,
+  String.raw`\bI(['\u2019]ll| will) report (back|when|once|after|as soon)\b`,
+  String.raw`\bstill (running|pending|in progress)\b`,
+  String.raw`${JOB} (is|are) (still working|(now|currently) running(?! and\b))`,
   String.raw`\brunning in the background\b`,
-  String.raw`\bmenunggu\b(?!\s+(\w+\s+)?\w*(mu|anda)\b)`,
+  String.raw`\bmenunggu\b(?![^.,;\n]*(\banda\b|\w-?mu\b))`,
   String.raw`\b(saya|aku) tunggu\b`,
   String.raw`\b(sedang|masih|lagi) (ber)?jalan\b`,
   String.raw`\b(ber)?jalan di latar\b`,

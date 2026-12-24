@@ -13,6 +13,7 @@ import { claimSlot, loadRegistry } from './pr-registry.mjs';
 import { findExistingIssue } from './plan-issue-sync.mjs';
 import { issueBody } from './lib/plan-issue-render.mjs';
 import { maskUserinfo } from './lib/sync-guards.mjs';
+import { BODY as PR_BODY } from './lib/registry-extra-test-helpers.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const REGISTRY_CLI = path.join(HERE, 'pr-registry.mjs');
@@ -109,7 +110,7 @@ test('open prints the PR URL and the recovery command when recording the PR fail
     git(repo, 'remote', 'add', 'origin', origin);
     git(repo, 'branch', 'p/w1');
     const body = path.join(dir, 'body.md');
-    writeFileSync(body, 'body\n');
+    writeFileSync(body, PR_BODY);
     writeFileSync(registry, JSON.stringify({ version: 1, sessions: [entry({ repo, worktree: `${dir}/repo-wt/w1`, state: 'verified' })] }));
     const r = cli(REGISTRY_CLI, ['open', 'w1', '--registry', registry, '--title', 'T', '--body-file', body, '--self-review', 'fixture'], { PATH: `${bin}:${process.env.PATH}` });
     assert.equal(r.code, 1, r.out + r.err);

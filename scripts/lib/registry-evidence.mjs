@@ -25,7 +25,7 @@ function gitOrNull(cwd, ...args) {
 }
 
 // dup-defs: allow a flag given without a value arrives as true and must count as empty here
-const oneLine = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+export const oneLine = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 
 // The gate state of the commit that would be pushed: the tip of the session branch, read in
 // `repo`, because the worktree can be unmounted or on another commit. null when the repository

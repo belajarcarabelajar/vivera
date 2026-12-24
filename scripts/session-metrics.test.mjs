@@ -315,8 +315,8 @@ describe('CLI', () => {
     expect(j.skills).toEqual({ 'vivera-rules': 1 });
     expect(j.mergedPrs).toBe(2);
     expect(j.escapes).toBe(1);
-    // 8665 per million over 2 merged PRs is 0.0043325.
-    expect(j.perMergedPr).toEqual({ contextTokens: 1660, outputTokens: 55, costUsd: 0.0043, askUserQuestion: 0.5, escapes: 0.5 });
+    // No transcript names a registry session; lib/pr-cost.test.mjs covers the linked case.
+    expect(j.perMergedPr).toEqual({ contextTokens: 1660, outputTokens: 55, costUsd: null, askUserQuestion: 0.5, escapes: 0.5 });
   });
 
   test('a model without a price is left out of costUsd and named in a note', () => {
@@ -351,7 +351,7 @@ describe('CLI', () => {
     expect(r.out).not.toContain('cost-weighted');
     expect(r.out).toMatch(/API list-price equivalent, USD\s+0\.0087\n/);
     expect(r.out).toMatch(/prices as of\s+2026-12-10\n/);
-    expect(r.out).toMatch(/per merged PR: API list-price USD\s+0\.0029\n/);
+    expect(r.out).toMatch(/per merged PR: API list-price USD\s+n\/a\n/);
     expect(r.out).toMatch(/API list-price USD by model\n\s+claude-opus-5-5\s+0\.0077\n\s+claude-haiku-4-5\s+0\.001\n/);
     expect(r.out).toContain('note: 1 call(s) from models without a price (claude-future-9 x1)');
     expect(r.out).toMatch(/main sessions\s+2/);

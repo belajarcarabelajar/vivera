@@ -22,6 +22,7 @@ import { renderReports, reportsByType } from './lib/report-status.mjs';
 import { countFixesTrailers } from './lib/followup-fixes.mjs';
 import { listTranscripts } from './lib/transcript-list.mjs';
 import { createHookFriction, mergeHookFriction, renderHookFriction } from './lib/hook-friction.mjs';
+import { addSessionLinks, costPerMergedPr, mergedPrList, prCostRows } from './lib/pr-cost.mjs';
 
 // USD per million tokens: Anthropic list prices via the claude-api skill (model table cached 2026-12-10).
 const card = (input, output, cacheRead) => ({ input, output, cacheRead });
@@ -67,6 +68,7 @@ export async function readTranscript(file) {
   const texts = new Map();
   let last = null;
   const friction = createHookFriction();
+  const sessionLinks = new Set();
   const rl = readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity });
   for await (const line of rl) {
     if (!line) continue;
@@ -97,11 +99,12 @@ export async function readTranscript(file) {
       if (call.seen.has(key)) continue;
       call.seen.add(key);
       call.tools.push(safeName(item.name));
+      addSessionLinks(sessionLinks, item);
       if (item.name === 'Skill') call.skills.push(safeName(item.input?.skill));
     }
   }
   const calls = [...byId.values()].map(({ seen, ...c }) => ({ ...c, usage: c.usage ?? {} }));
-  return { calls, firstTs, lastTs, lastText: (texts.get(last) ?? []).join('\n'), hookFriction: friction.result() };
+  return { calls, firstTs, lastTs, lastText: (texts.get(last) ?? []).join('\n'), hookFriction: friction.result(), sessionLinks };
 }
 
 // The TTL split can exceed the reported total (seen once: total 0, 1-hour split 4076), so the larger counts.
@@ -187,12 +190,14 @@ function dedupeAcross(transcripts) {
 // dup-defs: allow the summarize(...) signature is the contract named in plan 2026-10-19-pipeline-efficiency T3
 export function summarize({ mains, subs, registry, fixes, window = {}, repo = '' }) {
   const b = windowBounds(window);
-  const M = dedupeAcross(mains.filter((t) => inWindow(t.firstTs, b)));
+  const started = mains.filter((t) => inWindow(t.firstTs, b));
+  const M = dedupeAcross(started);
   const S = dedupeAcross(subs.filter((t) => inWindow(t.firstTs, b)));
   const tokens = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
   const skills = counter();
   const usdByModel = {};
   const unpricedModels = counter();
+  const usdOf = new Map();
   let usd = 0;
   let apiCalls = 0;
   let ask = 0;
@@ -211,6 +216,7 @@ export function summarize({ mains, subs, registry, fixes, window = {}, repo = ''
         if (cost === null) bump(unpricedModels, model);
         else {
           usd += cost;
+          usdOf.set(t, (usdOf.get(t) ?? 0) + cost);
           usdByModel[model] = (usdByModel[model] ?? 0) + cost;
         }
       }
@@ -241,10 +247,9 @@ export function summarize({ mains, subs, registry, fixes, window = {}, repo = ''
   for (const t of S) bump(subagentsByType, safeName(t.agentType ?? 'unknown'));
   const friction = mergeHookFriction([...M, ...S].map((t) => t.hookFriction).filter(Boolean));
 
-  let mergedPrs = null;
-  if (registry) {
-    mergedPrs = (registry.sessions ?? []).filter((e) => e.merged_at && inWindow(e.merged_at, b) && repoMatches(e, repo)).length;
-  }
+  const merged = registry && mergedPrList(registry, (ts) => inWindow(ts, b));
+  const mergedPrs = merged && merged.filter((p) => repoMatches(p.entry, repo)).length;
+  const { costUsd, prCost } = costPerMergedPr({ merged, mains: started, kept: M, subs: S, usdOf });
   const escapes = Number.isFinite(fixes) ? fixes : null;
   // Main sessions only: a subagent's own repeats and rebuilds belong to its run, not the session.
   const sig = (f) => M.reduce((n, t) => n + (t.signals ? f(t.signals) : 0), 0);
@@ -277,11 +282,11 @@ export function summarize({ mains, subs, registry, fixes, window = {}, repo = ''
     perMergedPr: {
       contextTokens: per(context),
       outputTokens: per(tokens.output),
-      // Divided before rounding, so a small total does not lose its per-PR share.
-      costUsd: per(usd),
+      costUsd,
       askUserQuestion: per(ask),
       escapes: per(escapes),
     },
+    prCost,
   };
 }
 
@@ -328,6 +333,7 @@ function renderText(s, notes) {
     ['per merged PR: context tokens', s.perMergedPr.contextTokens],
     ['per merged PR: output tokens', s.perMergedPr.outputTokens],
     ['per merged PR: API list-price USD', s.perMergedPr.costUsd],
+    ...prCostRows(s.prCost),
     ['per merged PR: AskUserQuestion', s.perMergedPr.askUserQuestion],
     ['per merged PR: Fixes: trailers (undercounts)', s.perMergedPr.escapes],
   ];

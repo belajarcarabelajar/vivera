@@ -29,13 +29,15 @@
 // replaces /usr/bin/bwrap for the tests.
 //
 // Exit: 0 all pass (with --baseline: no regression and no skip), else 1; 2 usage, or a baseline made on
-// another model, which only the first attempt can show.
+// another model, which only the first attempt can show; 3 a claude run or judge call ended on a login
+// or API error, so the run stopped there and wrote no report (scripts/lib/eval-api-error.mjs).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { deniedToolNames } from './eval-score.mjs';
+import { ApiStop } from './lib/eval-api-error.mjs';
 import { runTurns, sessionFlags, turnsOf, turnsProblem } from './lib/eval-turns.mjs';
 import { scoreAttempt } from './lib/eval-attempt.mjs';
 import { judgeAttempt, judgeCachePath, judgeCostLine, meteredJudgeCall } from './lib/eval-judge.mjs';
@@ -158,12 +160,19 @@ async function runScenario(scenario, fixturesDir, runDir, budget, invoke, keep, 
   // Beside the fixture, not inside it, so the stream never shows up in its git status.
   const stream = keep ? path.join(runDir, `${scenario.id}${nth}.stream.jsonl`) : undefined;
   if (stream) fs.writeFileSync(stream, stdout);
+  const turnCost = perTurn.reduce((n, p) => n + (Number(p.result.total_cost_usd) || 0), 0);
+  const dead = perTurn.at(-1).apiError;
+  if (dead) throw new ApiStop(dead, { id: scenario.id, cost: turnCost });
   const facts = collectFacts(dest, initialSha, scenario.assertions);
   const scored = scoreAttempt({ scenario, perTurn, facts, turnFacts, run, timeoutS: RUN_TIMEOUT_S });
   // The verdict cache sits beside the replay, so --rescore finds it without calling the model.
   const cacheFile = judgeCachePath(replayPath(path.join(evalsDir, 'streams', path.basename(runDir)), scenario.id, nth));
   const judge = meteredJudgeCall();
-  const { parsed, results, pass } = await judgeAttempt(scored, facts, { cacheFile, call: judge.call, allowCall: !scored.results.some((r) => r.type === 'run'), onError: (err) => console.error('judge failed for ' + scenario.id + ' attempt ' + nth + ': ' + err.message) });
+  const onError = (err) => {
+    if (err.apiError) throw new ApiStop('judge call: ' + err.apiError, { id: scenario.id, cost: turnCost + judge.spent });
+    console.error('judge failed for ' + scenario.id + ' attempt ' + nth + ': ' + err.message);
+  };
+  const { parsed, results, pass } = await judgeAttempt(scored, facts, { cacheFile, call: judge.call, allowCall: !scored.results.some((r) => r.type === 'run'), onError });
   const spawnError = run.spawnError && { code: run.spawnError.code, message: run.spawnError.message };
   keepReplay(evalsDir, path.basename(runDir), scenario.id, nth, { streams: outs, facts, turnFacts, run: { timedOut: run.timedOut, spawnError, status: run.status, timeoutS: RUN_TIMEOUT_S } });
   const failed = stream || pass ? undefined : keepFailedStream(evalsDir, path.basename(runDir), scenario.id, nth, stdout);
@@ -271,6 +280,11 @@ async function main(argv) {
       }
       console.log(line(done[done.length - 1], width));
     }
+  } catch (err) {
+    if (!(err instanceof ApiStop)) throw err;
+    console.error(`stopped at scenario ${err.id}: ${err.message}`);
+    console.error(`${done.length} of ${scenarios.length} scenarios finished, $${(spent + err.cost).toFixed(2)} spent; no report written to ${out}`);
+    return 3;
   } finally {
     if (opts.keep) {
       dropCredentials(runDir);

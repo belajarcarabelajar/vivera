@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadRegistry } from './pr-registry.mjs';
 import { writeReceipt } from './lib/gate-receipt.mjs';
+import { BODY } from './lib/registry-extra-test-helpers.mjs';
 
 const SCRIPT = path.join(path.dirname(new URL(import.meta.url).pathname), 'pr-registry.mjs');
 const GIT_ENV = {
@@ -163,7 +164,7 @@ function openFixture(state, pr = null) {
   git(repo, 'remote', 'add', 'origin', origin);
   git(repo, 'branch', 'p/w1');
   const body = path.join(dir, 'body.md');
-  writeFileSync(body, 'body\n');
+  writeFileSync(body, BODY);
   const registry = path.join(dir, 'pr.registry.json');
   writeFileSync(registry, JSON.stringify({
     version: 1,
@@ -193,7 +194,7 @@ test('open creates the PR with gh and records its number like the pr command', (
     assert.equal(r.code, 0, r.out + r.err);
     assert.equal(f.calls().length, 1);
     assert.match(f.calls()[0], /^pr create --base main --head p\/w1 --title Add thing --body-file \S+$/);
-    assert.equal(f.postedBody(), 'body\n\n## Review record\n\n- No independent review: fixture\n');
+    assert.equal(f.postedBody(), `${BODY}\n## Review record\n\n- No independent review: fixture\n`);
     assert.equal(f.session().pr, 77);
     assert.equal(f.session().state, 'open');
     assert.match(r.out, /recorded PR #77 for w1/);

@@ -59,7 +59,9 @@ bun scripts/pr-registry.mjs status
 `claim --worktree` runs `git worktree prune`, `fetch` and `worktree add` itself, and is
 idempotent: a retried claim after a crashed session returns the same slot. `open` refuses
 a session that is not `verified`, or that names neither a review nor `--self-review "<reason>"`,
-pushes the branch, runs `gh pr create`, and records the number. `verified` itself needs a green
+pushes the branch, runs `gh pr create`, and records the number. It also refuses a body without a
+complete `## Request check` table (item, evidence, result), unless `--no-request-check "<reason>"`
+says why the table does not apply; the reason goes into the body. `verified` itself needs a green
 gate receipt for the head commit where the repository's gate writes one. `state <s>
 merged` never refuses over the plan: it prints close-out gaps as warnings and records the
 merge. `reconcile` records `merged` or `closed` from `gh pr view`, skips by name what it

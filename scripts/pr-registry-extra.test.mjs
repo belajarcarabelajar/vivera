@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadRegistry, saveRegistry } from './pr-registry.mjs';
 import { writeReceipt } from './lib/gate-receipt.mjs';
-import { AT, extra, fixture, git, using } from './lib/registry-extra-test-helpers.mjs';
+import { AT, BODY, extra, fixture, git, using } from './lib/registry-extra-test-helpers.mjs';
 
 // ---------- pr --extra ----------
 
@@ -201,7 +201,7 @@ function openFixture(row, ...others) {
   git(f.repo, 'commit', '-q', '--allow-empty', '-m', 'docs');
   git(f.repo, 'checkout', '-q', 'main');
   const body = path.join(f.dir, 'body.md');
-  writeFileSync(body, 'body\n');
+  writeFileSync(body, BODY);
   const openBare = (...args) => f.cli('open', 'w1', '--title', 'T', '--body-file', body, ...args);
   return {
     ...f, openBare,

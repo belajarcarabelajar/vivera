@@ -49,6 +49,16 @@ nobody checked.
 A row with no evidence is not done. "Tests pass" is not evidence; the command
 and its exit code are.
 
+### Request check
+
+Each name, value, path, and limit the request states literally, and where it was
+found: in the diff or in a command output. `pr-registry open` refuses the body
+without this table or with an empty evidence or result cell.
+
+| Item | Evidence | Result |
+|---|---|---|
+| [item, in the words of the request] | [`path:line`, or `command` exit 0] | [done, or what is missing] |
+
 ## 4. Local Verification Evidence
 
 > Every row below was produced on the machine holding the working tree, before

@@ -1,3 +1,4 @@
+// ci-targeted: scans scripts/
 import { afterAll, describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';

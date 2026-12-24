@@ -10,6 +10,7 @@
 // docs/code-plan/spikes/2026-10-19-headless-eval-spike.md: the question tool is
 // absent, so a gate is scored as "fixture unchanged plus a numbered options list".
 
+import { apiErrorText } from './lib/eval-api-error.mjs';
 import { advisorUsage } from './lib/eval-pairing.mjs';
 
 // Names only: the denied input is the agent's own text and stays out of the report.
@@ -89,6 +90,7 @@ export function parseStream(text) {
     events,
     final,
     toolUses,
+    apiError: apiErrorText(resultEvent),
     result: {
       subtype: resultEvent?.subtype ?? null,
       num_turns: resultEvent?.num_turns ?? null,

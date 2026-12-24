@@ -1,3 +1,4 @@
+// ci-targeted: scans scripts/
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';

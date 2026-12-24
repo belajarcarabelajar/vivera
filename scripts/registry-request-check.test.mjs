@@ -77,6 +77,7 @@ function openFixture(row) {
   git(f.repo, 'init', '-q', '-b', 'main');
   git(f.repo, 'commit', '-q', '--allow-empty', '-m', 'seed');
   git(f.repo, 'remote', 'add', 'origin', origin);
+  git(f.repo, 'update-ref', 'refs/remotes/origin/main', 'main');
   git(f.repo, 'branch', 'p/w1');
   git(f.repo, 'branch', 'p/w1-docs');
   return {
@@ -114,3 +115,19 @@ for (const [name, row, args] of [
     });
   });
 }
+
+test('open refuses a self-review of a large change before the push, and takes the words of the owner', () => {
+  using(openFixture({ state: 'verified' }), (f) => {
+    git(f.repo, 'checkout', '-q', 'p/w1');
+    writeFileSync(path.join(f.repo, 'a.mjs'), 'x\n'.repeat(51));
+    git(f.repo, 'add', 'a.mjs');
+    git(f.repo, 'commit', '-q', '-m', 'large');
+    const refused = f.open(BODY);
+    assert.equal(refused.code, 2, refused.out + refused.err);
+    assert.match(refused.err, /this change has 51/);
+    assert.deepEqual([f.pushed(), f.calls()], ['', []]);
+    const waived = f.open(BODY, '--owner-waiver', 'ship it');
+    assert.equal(waived.code, 0, waived.out + waived.err);
+    assert.match(f.posted(), /- No independent review: fixture \(51 changed code lines, allowed by the owner: "ship it"\)\n/);
+  });
+});

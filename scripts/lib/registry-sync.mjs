@@ -7,7 +7,7 @@
 //
 //   reconcile [--dry-run] [--stale-days N] [--close-stale] [--no-cleanup]
 //   claim ... --worktree
-//   open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--no-request-check <reason>] [--draft]
+//   open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--owner-waiver <words>] [--no-request-check <reason>] [--draft]
 //   open <session> --branch <head-branch> ... [--gate-waiver <reason>]   (an extra PR)
 
 import { spawnSync } from 'node:child_process';
@@ -302,7 +302,7 @@ export function openPr({ registryPath, rootDir, positional, flags }) {
     console.error(`❌ ${refused.join('\n')}`);
     return 1;
   }
-  const evidence = reviewEvidence({ review: flags.review, selfReview: flags['self-review'], cwd, branch: s.branch, base: `origin/${s.base}` });
+  const evidence = reviewEvidence({ review: flags.review, selfReview: flags['self-review'], ownerWaiver: flags['owner-waiver'], cwd, branch: s.branch, base: `origin/${s.base}` });
   if (evidence.error) {
     console.error(`❌ ${evidence.error}`);
     return 2;

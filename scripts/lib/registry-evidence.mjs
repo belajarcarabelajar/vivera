@@ -13,6 +13,9 @@ import { gitText } from './git.mjs';
 import { refusalLines, tickCheck } from './registry-step-ticks.mjs';
 
 export const SOFT_LINE_LIMIT = 400;
+// Above this many changed code lines the author's own review is not enough. A judgment call:
+// 12 of 24 pull requests that let a defect through had no recorded review (2026-12-24).
+export const SELF_REVIEW_LIMIT = 50;
 const NOT_CODE = /(?:^|\/)(?:docs?|evidence|node_modules|dist|__tests__|tests?|e2e|evals?)\/|\.(?:test|spec)\.[a-z]+$|\.(?:md|mdx|txt|lock|lockb|json|jsonl|csv|svg|png|jpg|webp|snap)$/i;
 
 // The trimmed output, or null when git exits non-zero, which is an answer here.
@@ -72,11 +75,26 @@ export function verifiedRefusal(session, flags, rootDir) {
   return gateRefusal(session, { repo: session.repo ?? rootDir, waiver: flags['gate-waiver'] });
 }
 
+// A self-review: enough for a small change, and for a larger one only with the owner's words.
+function selfReviewEvidence({ reason, waiver, lines, base }) {
+  if (lines === null) return { error: `cannot count the changed lines against ${base}, so --self-review is not accepted; run git fetch and open again` };
+  const line = `No independent review: ${reason}`;
+  if (lines <= SELF_REVIEW_LIMIT) return { line };
+  if (waiver) return { line: `${line} (${lines} changed code lines, allowed by the owner: "${waiver}")` };
+  return {
+    error: [
+      `--self-review covers at most ${SELF_REVIEW_LIMIT} changed code lines and this change has ${lines} (tests, docs and data left out)`,
+      'Dispatch an independent reviewer and pass --review correct@<sha>.',
+      'Only when the owner said to skip it: add --owner-waiver "<their words>" (written in the PR body).',
+    ].join('\n'),
+  };
+}
+
 // The review line for the pull request body, or an error that says what to pass.
-export function reviewEvidence({ review, selfReview, cwd, branch, base }) {
+export function reviewEvidence({ review, selfReview, ownerWaiver, cwd, branch, base }) {
   const how = 'open needs --review correct@<sha> (an independent reviewer\'s verdict) or --self-review "<reason>"';
   if (review && selfReview) return { error: 'pass --review or --self-review, not both' };
-  if (oneLine(selfReview)) return { line: `No independent review: ${oneLine(selfReview)}` };
+  if (oneLine(selfReview)) return selfReviewEvidence({ reason: oneLine(selfReview), waiver: oneLine(ownerWaiver), lines: codeLines(cwd, base, branch), base });
   if (!review) return { error: how };
   const m = /^(correct|not-correct)@([0-9a-f]{7,40})$/.exec(review);
   if (!m) return { error: `${how}; got ${JSON.stringify(review)}` };

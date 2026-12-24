@@ -162,6 +162,7 @@ function openFixture(state, pr = null) {
   git(dir, 'init', '-q', '-b', 'main', repo);
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'seed');
   git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'main');
   git(repo, 'branch', 'p/w1');
   const body = path.join(dir, 'body.md');
   writeFileSync(body, BODY);

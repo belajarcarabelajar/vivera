@@ -214,6 +214,10 @@ describe("request check", () => {
       "Bug login sudah diperbaiki.",
       "Kolomnya sudah saya tambahkan.",
       "Fixed: the button no longer stays stuck while waiting.",
+      // Waiting for the user is where the work ends.
+      "Everything is implemented. The pull request is waiting for your review.",
+      "Semuanya selesai. PR menunggu keputusanmu.",
+      "Semuanya selesai. PR menunggu persetujuan kamu.",
       "The docs are not done, but the parser is fixed.",
       "Why did it fail? The path was wrong. It is fixed now.",
       "`▰▰▰▰▰▰▰▰▰▰ 100% · 4/4 · done`\n\nEverything is implemented.",
@@ -240,6 +244,18 @@ describe("request check", () => {
       "Task 1 is finished; the build is still running.",
       "Bagian pertama selesai. Saya menunggu hasil review.",
       "Tes pertama beres, yang kedua masih berjalan.",
+      "Task 1 is done. The full suite is running in the background; I will report when it finishes.",
+      "Task 1 is done. The suite is now running.",
+      "Task 1 is done. Two reviewers are still working.",
+      "Task 1 is done. I will wait for the reviewer.",
+      "Task 1 is done, and I'll report back with the review.",
+      "Bagian 1 selesai. Tes penuh sedang berjalan.",
+      "Bagian 1 selesai. Menunggu hasil review.",
+      "Bagian 1 sudah saya kerjakan. Hasil review belum masuk, saya tunggu.",
+      "Bagian 1 selesai. Tesnya jalan di latar belakang.",
+      // The dot of a file name does not end a clause.
+      "I have not verified that src/app.mjs is fixed.",
+      "Saya belum memastikan README.md sudah diperbarui.",
       "The state is named `done` in the code.",
       "`▰▰▰▰▰▱▱▱▱▱ 50% · 2/4 · Task 3`\n\nTask 2 is done.",
     ];
@@ -270,6 +286,12 @@ describe("request check", () => {
       for (const transcript_path of [undefined, "/nonexistent/t.jsonl", os.tmpdir()]) {
         expect(check({ last_assistant_message: DONE, transcript_path })).toBeNull();
       }
+    });
+
+    test("a transcript too large to read in one go", () => {
+      const file = transcript([EDIT]);
+      fs.truncateSync(file, 300 * 1024 * 1024);
+      expect(check({ last_assistant_message: DONE, transcript_path: file, cwd: "/repo" })).toBeNull();
     });
 
     test("a cut line that may hold the skill load", () => {

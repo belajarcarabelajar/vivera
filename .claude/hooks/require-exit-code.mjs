@@ -18,10 +18,10 @@
 //
 // Does not catch: an "exit 0" that belongs to a different command than the claim; for the request
 // check, a claim in other words ("Added the test"), a claim next to work that still runs, an edit
-// through Bash, or a session whose transcript already holds the marker sentence, for example because
-// the agent read this file.
+// through Bash, a transcript above 256 MB, or one that already holds the marker sentence, for example
+// because the agent read this file.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 
 // A pass claim in the present or past tense; "should pass" and "will pass" are not claims. A
 // subject that closes a code span counts only in the past tense ("`bun test` passed", seen in a
@@ -74,17 +74,27 @@ const NOT_DONE = new RegExp([
   String.raw`\b(if|once|when|whenever|until|unless|before|after|kalau|bila|jika|setelah|sesudah|sebelum|sampai|hingga|begitu|agar|supaya)\b`,
   String.raw`\b(a|an|the|to|be|untuk)\s*$`,
 ].join("|"), "i");
-// Work that still runs or is waited for: an interim report, not the end of the session.
-const INTERIM = /\b(waiting (for|on)|(is|are) still running|(saya|aku|sedang|masih|tinggal) menunggu|masih (ber)?jalan)\b/i;
+// Work that still runs or is waited for: an interim report, not the end of the session. Waiting for
+// the user is the end of it.
+const INTERIM = new RegExp([
+  String.raw`\bwaiting (for|on)(?! you)`,
+  String.raw`\b(will|['\u2019]ll) (wait|report)\b`,
+  String.raw`\b(still|now|currently) (running|working|pending|in progress)\b`,
+  String.raw`\brunning in the background\b`,
+  String.raw`\bmenunggu\b(?!\s+(\w+\s+)?\w*(mu|anda)\b)`,
+  String.raw`\b(saya|aku) tunggu\b`,
+  String.raw`\b(sedang|masih|lagi) (ber)?jalan\b`,
+  String.raw`\b(ber)?jalan di latar\b`,
+].join("|"), "i");
 const METER = /[▰▱]{10}`?\s+(\d{1,3})%/;
 
 function claimsDone(message) {
-  const text = message.replace(/^\s*(```|~~~)[\s\S]*?^\s*\1/gm, "\n").replace(/`[^`\n]*`/g, "x").replace(/^\s*>.*$/gm, "");
+  const text = message.replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1/gm, "\n").replace(/`[^`\n]*`/g, "x").replace(/^[ \t]*>.*$/gm, "");
   if (/\?[\s*_"')\]]*$/.test(text)) return false;
   if (INTERIM.test(text)) return false;
   const meter = METER.exec(message);
   if (meter && Number(meter[1]) < 100) return false;
-  return text.split(/[.!?;:,|()\n]+/).some((clause) =>
+  return text.split(/[!?;:,|()\n]+|\.(?=\s|$)/).some((clause) =>
     [...clause.matchAll(DONE_CLAIM)].some((m) => !NOT_DONE.test(clause.slice(0, m.index))));
 }
 
@@ -125,10 +135,14 @@ function isRealEdit(target, cwd) {
 const loadsShip = (code) => /\bSkill\s*\(/.test(code) &&
   (/\bskill\s*:\s*['"\x60]vivera-ship['"\x60]/.test(code) || (/\bskill\s*(:\s*[A-Za-z_$]|\})/.test(code) && /['"\x60]vivera-ship['"\x60]/.test(code)));
 
+// Reading an 843 MB transcript took 11 s and 2.6 GB of memory; 100 MB took about 1 s.
+const MAX_TRANSCRIPT_BYTES = 256 * 1024 * 1024;
+
 // True when the main session edited files, never loaded vivera-ship and was not sent back before. A
 // transcript can be tens of MB, so only a line that names a needed tool or command is parsed; one that
 // does not parse throws, which lets the stop through.
 function needsRequestCheck(file, cwd) {
+  if (statSync(file).size > MAX_TRANSCRIPT_BYTES) return false;
   const raw = readFileSync(file, "utf8");
   if (raw.includes(REQUEST_MARKER)) return false;
   const vars = new Map();

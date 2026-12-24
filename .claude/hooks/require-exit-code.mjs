@@ -69,7 +69,7 @@ const DONE_CLAIM = new RegExp([
   String.raw`\b(sudah|telah|udah)\s+((saya|aku|kami)\s+)?(di|ku)?(perbaiki|perbarui|buat|tambah(kan)?|ubah|ganti|hapus|terapkan|implementasikan|selesaikan|kerjakan|pasang)\b`,
 ].join("|"), "gi");
 const NOT_DONE = new RegExp([
-  String.raw`(\b(not|never|no|nothing|cannot|without|yet to|belum|tidak|bukan|tanpa)|n['\u2019]t)(\s+[\w-]+){0,3}\s*$`,
+  String.raw`(\b(not|never|no|nothing|cannot|without|yet to|belum|tidak|bukan|tanpa)|n['\u2019]t)(\s+[\w./-]+){0,4}\s*$`,
   String.raw`\b(will|should|must|can|could|may|might|would|akan|harus|perlu|bisa|dapat)(\s+[\w-]+){0,2}\s*$`,
   String.raw`\b(if|once|when|whenever|until|unless|before|after|kalau|bila|jika|setelah|sesudah|sebelum|sampai|hingga|begitu|agar|supaya)\b`,
   String.raw`\b(a|an|the|to|be|untuk)\s*$`,

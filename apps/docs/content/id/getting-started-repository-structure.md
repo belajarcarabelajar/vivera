@@ -5,7 +5,7 @@ category: getting-started
 slug: repository-structure
 order: 2
 source: docs/guide/getting-started-repository-structure-1.md
-source_hash: "5ca66244dbad"
+source_hash: "e744ba9e8709"
 ---
 
 <a id="repository-structure"></a>
@@ -32,7 +32,7 @@ vivera/
 │   ├── agents/                                  # Seven Harvest Sprite subagents, generated from agents/roles
 │   └── hooks/
 │       ├── block-git-writes.mjs                 # PreToolUse guard: subagents never write git state
-│       ├── require-exit-code.mjs                # Stop hook: a final pass claim must name its exit code
+│       ├── require-exit-code.mjs                # Stop hook: a final pass claim must name its exit code; "done" after an edit gets one request check
 │       └── require-progress-meter.mjs           # Stop hook: a turn-end message opens with the progress meter while a plan is open
 ├── agents/
 │   ├── roles/                                   # Four role templates: researcher, implementer, debugger, reviewer
@@ -120,7 +120,7 @@ vivera/
 │   │   └── build-archive.sh                     # Deterministic git archive plus .sha256 for a release tag
 │   ├── install-*.test.mjs                       # Installer tests (baseline, targets, check, update, uninstall, copy, sprites, ps1, ...)
 │   ├── block-git-writes.test.mjs                # Blocked and allowed command tables for the git guard hook
-│   ├── require-exit-code.test.mjs               # Blocked and allowed final messages for the exit-code Stop hook
+│   ├── require-exit-code.test.mjs               # Blocked and allowed final messages for the exit-code and request-check Stop hook
 │   ├── require-progress-meter.test.mjs          # Blocked and allowed turn-end messages for the progress-meter Stop hook
 │   ├── skipif-registry-audit.mjs                # Tally and classify skip_if predicates across all plans
 │   ├── ultra-plan-runner.mjs                    # ultra-plan/v1 DAG runner + visual map contract

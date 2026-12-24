@@ -34,7 +34,7 @@
   - State Transition Checkpoint: Update the task state (`Completed` ← current task, `Current` ← next task) with explicit proof references before initiating execution on the subsequent task.
 - Interrupted Turn Recovery Protocol:
   - When a previous turn was interrupted or aborted mid-stream by the user, assume any running unified background processes may still be alive and tools may have partially executed.
-  - Before issuing new mutating commands: (1) audit and clean up running orphan processes (`pkill` dangling build/test workers), (2) check `git status` and diffs to identify partially modified files, and (3) reconcile working tree state so uncommitted partial edits are understood before continuing.
+  - Before issuing new mutating commands: (1) audit and clean up running orphan processes (dangling build/test workers, by PID and process group, never `pkill -f`), (2) check `git status` and diffs to identify partially modified files, and (3) reconcile working tree state so uncommitted partial edits are understood before continuing.
 - Goal Continuation & Token Budget Limit (`budget_limited`):
   - Goal Persistence Across Turns: The active task goal persists across turns; ending a turn does not permit shrinking or redefining the objective around what fits immediately. Keep the full objective intact and make concrete, verified progress toward the real requested end state.
   - Token Budget Exhaustion Wrap-Up: When cumulative context or token budget approaches its limit, mark the goal state as `budget_limited`. Do NOT start new substantive work. Wrap up the turn immediately by: (1) summarizing concrete progress completed, (2) enumerating remaining tasks and blockers, and (3) providing the user with a clear, actionable next step.

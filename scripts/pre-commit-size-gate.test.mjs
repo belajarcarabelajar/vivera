@@ -108,7 +108,7 @@ test('a file with a baseline ceiling that grows past it blocks the commit', () =
   assert.equal(repo.head(), before, 'a blocked commit must not move HEAD');
 });
 
-// A shrink must lower its ceiling in the same commit (rule L90), so the hook and a
+// A shrink must lower its ceiling in the same commit, so the hook and a
 // later --all run agree.
 test('a file that shrinks below its ceiling commits only with the lowered ceiling staged', () => {
   const repo = sizeGateRepo();

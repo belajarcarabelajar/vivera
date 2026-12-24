@@ -47,6 +47,7 @@ function checkMemoryIndex({ memory, topics }) {
   // Retired IDs are never reused, so they fill their gap but must be gone from every topic file.
   const retired = new Set(memory.match(/^Retired: (.*)$/m)?.[1].match(/L\d+/g) ?? []);
   for (const id of retired) if (held.has(id)) problems.push(`${id} is retired but ${held.get(id)} still holds it`);
+  for (const id of retired) if (!new RegExp(`^- ${id}: \\S`, 'm').test(memory)) problems.push(`${id} is retired without a reason line`);
   const max = Math.max(0, ...[...held.keys(), ...listed.keys(), ...retired].map(num));
   for (let n = 1; n <= max; n++) {
     const id = `L${n}`;
@@ -115,7 +116,7 @@ describe('checkMemoryIndex fixtures', () => {
 
   test('an ID on the Retired line fills its gap', () => {
     const f = {
-      memory: `${index([['a', 'L1, L2'], ['b', 'L4']])}\nRetired: L3\n`,
+      memory: `${index([['a', 'L1, L2'], ['b', 'L4']])}\nRetired: L3\n\n- L3: a hook refuses it now\n`,
       topics: { 'docs/memory/a.md': topic('L1', 'L2'), 'docs/memory/b.md': topic('L4') },
     };
     expect(checkMemoryIndex(f)).toEqual([]);
@@ -125,6 +126,13 @@ describe('checkMemoryIndex fixtures', () => {
     const f = valid();
     f.memory += '\nRetired: L2\n';
     expect(checkMemoryIndex(f)).toContain('L2 is retired but docs/memory/a.md still holds it');
+  });
+
+  test('a retired ID without a reason line is reported', () => {
+    const f = valid();
+    f.memory = `${index([['a', 'L1'], ['b', 'L3']])}\nRetired: L2\n`;
+    f.topics['docs/memory/a.md'] = topic('L1');
+    expect(checkMemoryIndex(f)).toEqual(['L2 is retired without a reason line']);
   });
 
   // Padded by bytes: the arrow in a rule row is three bytes but one string unit.
@@ -143,7 +151,20 @@ describe('checkMemoryIndex fixtures', () => {
   });
 });
 
+// A citation is `rule L7`, `MEMORY.md L7`, or `(L7)`; a bare L7 is also a sample ID or a line label.
+const citesOf = (text) => [...text.matchAll(/(?:\brules? |MEMORY\.md |\()(L\d+)\b/g)].map((m) => m[1]);
+
 describe('the real handbook', () => {
+  test('nothing cites a retired rule', () => {
+    expect(citesOf('see rule L7, MEMORY.md L8 and (L9), not L10')).toEqual(['L7', 'L8', 'L9']);
+    const retired = new Set(fs.readFileSync(path.join(ROOT, 'MEMORY.md'), 'utf8').match(/^Retired: (.*)$/m)[1].match(/L\d+/g) ?? []);
+    const listed = Bun.spawnSync(['git', '-C', ROOT, 'ls-files', 'skills', 'agents', '.claude/agents', 'templates', 'scripts', 'evals', 'docs/guide', 'docs/memory', '*.md']).stdout.toString();
+    const files = listed.split('\n').filter((f) => /\.(md|mjs|json|sh)$/.test(f) && f !== 'scripts/memory-index.test.mjs');
+    expect(files.length).toBeGreaterThan(100);
+    const dangling = files.flatMap((f) => citesOf(fs.readFileSync(path.join(ROOT, f), 'utf8')).filter((id) => retired.has(id)).map((id) => `${f}: ${id}`));
+    expect(dangling).toEqual([]);
+  });
+
   test('MEMORY.md indexes every rule in docs/memory/ and no rule row is left in it', () => {
     const dir = path.join(ROOT, 'docs', 'memory');
     const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];

@@ -1,7 +1,6 @@
 // scripts/check-file-size-stale.test.mjs
 //
-// --staged reports a stale ceiling on a STAGED path the way --all does (rule L90 in
-// docs/memory/gates-and-tests.md): a helper moved out of a file shrank it below its
+// --staged reports a stale ceiling on a STAGED path the way --all does: a helper moved out of a file shrank it below its
 // ceiling, the pre-commit hook passed, and only the later --all run went red. Ceilings
 // on paths the commit does not stage stay a matter for --all.
 

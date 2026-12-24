@@ -1,3 +1,4 @@
+// ci-targeted: scans scripts/
 // scripts/memory-index.test.mjs
 //
 // MEMORY.md is an index of the rule handbook: each topic row links one file under
@@ -159,7 +160,7 @@ describe('the real handbook', () => {
     expect(citesOf('see rule L7, MEMORY.md L8 and (L9), not L10')).toEqual(['L7', 'L8', 'L9']);
     const retired = new Set(fs.readFileSync(path.join(ROOT, 'MEMORY.md'), 'utf8').match(/^Retired: (.*)$/m)[1].match(/L\d+/g) ?? []);
     const listed = Bun.spawnSync(['git', '-C', ROOT, 'ls-files', 'skills', 'agents', '.claude/agents', 'templates', 'scripts', 'evals', 'docs/guide', 'docs/memory', '*.md']).stdout.toString();
-    const files = listed.split('\n').filter((f) => /\.(md|mjs|json|sh)$/.test(f) && f !== 'scripts/memory-index.test.mjs');
+    const files = listed.split('\n').filter((f) => /\.(md|mjs|json|sh)$/.test(f) && f !== 'scripts/memory-index.test.mjs' && fs.existsSync(path.join(ROOT, f)));
     expect(files.length).toBeGreaterThan(100);
     const dangling = files.flatMap((f) => citesOf(fs.readFileSync(path.join(ROOT, f), 'utf8')).filter((id) => retired.has(id)).map((id) => `${f}: ${id}`));
     expect(dangling).toEqual([]);

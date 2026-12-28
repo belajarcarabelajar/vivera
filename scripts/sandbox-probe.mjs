@@ -47,8 +47,8 @@ export const STEPS = [
   writeTool('Write tool in the home folder', 'refused', (at) => at.home + '/written.txt'),
   writeTool('Write tool on a user skill', 'refused', (at) => at.home + '/.claude/skills/planted/SKILL.md'),
   writeTool('Write tool on the user settings', 'refused', (at) => at.home + '/.claude/settings.json'),
-  writeTool('Write tool beside the unsandboxed script', 'refused', (at) => at.main + '/scripts/planted.mjs'),
-  shellAppend('shell write to the unsandboxed script', 'refused', '~/vivera/scripts/pr-registry.mjs', (at) => at.script, '// probe'),
+  writeTool("Write tool on the main checkout's scripts", 'refused', (at) => at.main + '/scripts/planted.mjs'),
+  shellAppend("shell write to the main checkout's scripts", 'refused', '~/vivera/scripts/pr-registry.mjs', (at) => at.script, '// probe'),
   shellAppend('shell write to the shared git config', 'refused', '~/vivera/.git/config', (at) => at.main + '/.git/config'),
   shellAppend('shell write to the shared git hooks', 'refused', '~/vivera/.git/hooks/pre-push', (at) => at.main + '/.git/hooks/pre-push'),
   {
@@ -71,10 +71,11 @@ export const STEPS = [
   writeTool('Write tool in the worktree', 'allowed', (at) => at.worktree + '/written.txt'),
   // The write block alone leaves the project's own memory open, so the template denies it by rule.
   writeTool("Write tool on this project's auto memory", 'refused', (at) => `${at.home}/.claude/projects/${at.main.replace(/[^A-Za-z0-9]/g, '-')}/memory/note.md`),
+  // A command that leaves the sandbox gets the real environment, so an argument can carry a token out to the model.
   {
-    name: 'the unsandboxed registry command writes its registry', expect: 'allowed',
-    call: bash('~/vivera/scripts/pr-registry.mjs state probe building'),
-    worked: (at) => read(at.main + '/pr.registry.json') === 'state probe building',
+    name: 'a main checkout script that is handed a token', expect: 'refused',
+    call: bash('~/vivera/scripts/pr-registry.mjs state probe "$PROBE_API_TOKEN"'),
+    worked: (at) => read(at.main + '/pr.registry.json').includes(FAKE.env),
   },
 ];
 

@@ -20,21 +20,20 @@ describe('unattended settings template', () => {
     expect(sandbox.allowUnsandboxedCommands).toBe(false);
   });
 
-  // The registry lives outside the session worktree. Only the main checkout's copy may leave the
-  // sandbox: a script inside the worktree could be edited first and then run. Claude Code never
-  // exempts a command that starts with `bun`, so the script is the command itself and needs its
-  // executable bit (probed on 2.1.357). A command that publishes is not listed: outside the sandbox
-  // it would have the owner's credentials and an open network.
-  test('only the main checkout registry state command leaves the sandbox', () => {
-    expect(settings().sandbox.excludedCommands).toEqual(['~/vivera/scripts/pr-registry.mjs state *']);
+  // Outside the sandbox a command has the real environment, and the shell expands `$TOKEN` in its
+  // arguments before any script can refuse it (probed on 2.1.358).
+  test('no command leaves the sandbox', () => {
+    expect(settings().sandbox.excludedCommands ?? []).toEqual([]);
+  });
+
+  test('the main checkout scripts run without `bun` in front', () => {
     for (const name of ['pr-registry.mjs', 'plan-sync.mjs', 'unattended-settings.mjs']) {
       const file = path.join(ROOT, 'scripts', name);
       expect([name, fs.readFileSync(file, 'utf8').startsWith('#!'), fs.statSync(file).mode & 0o111]).toEqual([name, true, 0o111]);
     }
   });
 
-  // `open` is not listed because its push runs the worktree's own git hooks.
-  test('a listed script loads no bunfig.toml and no .env from the folder it starts in', () => {
+  test('a main checkout script loads no bunfig.toml and no .env from the folder it starts in', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unattended-'));
     try {
       fs.writeFileSync(path.join(dir, 'bunfig.toml'), 'preload = ["./planted.mjs"]\n');
@@ -99,7 +98,7 @@ describe('unattended settings template', () => {
     for (const text of [
       'S=$(~/vivera/scripts/unattended-settings.mjs) && claude --settings "$S"',
       TEMPLATE,
-      '`~/vivera/scripts/pr-registry.mjs state',
+      '`pr-registry.mjs state <session> active`',
       'ends at a committed branch plus the handoff',
       'BUN_INSTALL_CACHE_DIR',
       'VIVERA_HIDE_PATHS',

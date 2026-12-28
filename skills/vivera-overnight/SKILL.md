@@ -25,7 +25,7 @@ Every line must hold. If one does not, STOP, name the line, and write nothing. A
 
 Collect this gate while the user is present, as one question-tool call through the Confirmation Protocol (header `Overnight`, options `Start the overnight run (Recommended)` and `Not yet`) once the seven checks hold. The description of the `Start` option says that eligible debt-sweep follow-ups will run without a question (section 5), so the approval covers that class of work; nothing outside it. After the user leaves, nothing is asked: a mid-run decision follows the Unattended Continuation Rule (section 3).
 
-**Sandboxed launch (recommended in Claude Code).** An unattended run usually has prompts off, so limit what a wrong command or a planted instruction can reach. With the slot claimed and dependencies installed, start in the session worktree:
+**Sandboxed launch (recommended in Claude Code).** An unattended run usually has prompts off, so limit what a wrong command or a planted instruction can reach. Claim the slot, run `pr-registry.mjs state <session> active` and install dependencies first, then start in the session worktree:
 
 ```bash
 S=$(~/vivera/scripts/unattended-settings.mjs) && claude --settings "$S" --add-dir <folder that holds the plan>
@@ -35,7 +35,7 @@ The script prints `templates/unattended-settings.json` plus a deny entry for eac
 
 - **Where it ends.** A sandboxed run ends at a committed branch plus the handoff. The cloud gate, `verified`, push, pull request, plan sync and Telegram notice happen in the normal session afterwards, so write them under `Waiting on a human` with their commands. `gh` keeps its token in the keyring, which the sandbox cannot reach, so a push fails (measured 2026-12-28). An unsandboxed run is unchanged.
 - **What it limits.** Shell commands write only to the worktree, the added folder, the temp folder and the two paths in the template, and reach only `github.com` and `registry.npmjs.org`; when a host is refused, the owner adds it to the template. The Edit and Write tools are refused outside the worktree and the added folder, user skills, settings and auto memory included. The Read tool is refused on every hidden file. Merge, release, force push, branch deletion, hard reset and `git clean` are denied in their usual spelling. Without a working sandbox Claude Code does not start.
-- **Working inside it.** Write the registry with `~/vivera/scripts/pr-registry.mjs state <session> <state>`, without `bun` in front, alone on the line, with no redirect and no `&&`: only that form leaves the sandbox. Install a package with `BUN_INSTALL_CACHE_DIR="$TMPDIR/bun-cache"`.
+- **Working inside it.** No command leaves the sandbox, the registry included, because an exempt command would see the real environment. Install a package with `BUN_INSTALL_CACHE_DIR="$TMPDIR/bun-cache"`.
 - **What stays open.** GitHub and npm with a credential the attacker supplies; web tools, MCP servers, hooks; a variable whose name does not look like a secret, or that is set after launch; a credential file nobody listed; another spelling of a denied command (`git -C . push --force`).
 - **Check.** Rerun `bun run sandbox:probe` after a Claude Code update (exit 0 on 2.1.358, 2026-12-28, stub API). Linux needs `bubblewrap`, `socat` and a short `TMPDIR`. Sources: code.claude.com/docs/en/sandboxing, sandbox-reference and settings-reference, read 2026-12-28.
 

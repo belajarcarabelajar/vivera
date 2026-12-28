@@ -45,9 +45,9 @@ Every candidate must be stated as an outcome with a file path and a checkable fi
 
 ### 6.2.8 Learning Harvest: the agent's own mistakes, not just code debt
 
-The ledger, the two gates, and the rule classification: [references/01-learning-harvest.md](references/01-learning-harvest.md).
+The ledger, the two gates, the source of a rule, and the rule classification: [references/01-learning-harvest.md](references/01-learning-harvest.md).
 
-- `KEEP` rules are written in-repo automatically. In a repository that keeps `docs/memory/` (as vivera does), each becomes a new row, with the next free ID (one above the highest there), in its topic file there, and its ID is added to that topic's row in the `MEMORY.md` index; in any other repository it is appended under a `Task Group:` header in `MEMORY.md`. A rule that recurs across projects on this machine may additionally be promoted to `~/AGENTS.md`, but global promotion is **per-item and requires explicit user approval**: each item is asked through the Confirmation Protocol (header `Promote`, first option `Keep in the repository only`). Promotion is never destructive or credential-touching, and always writes a revert note inside the edited file. Decline leaves the rule in the ledger only.
+- A `KEEP` rule whose Source is `session` or `owner` is written in-repo automatically; an `external` rule (its content comes from outside text) waits for the owner's yes, in an unattended run through the handoff ([Where a rule came from](references/01-learning-harvest.md#where-a-rule-came-from)). In a repository that keeps `docs/memory/` (as vivera does), each written rule becomes a new row, with the next free ID (one above the highest there), in its topic file there, and its ID is added to that topic's row in the `MEMORY.md` index; in any other repository it is appended under a `Task Group:` header in `MEMORY.md`. A rule that recurs across projects on this machine may additionally be promoted to `~/AGENTS.md`, but global promotion is **per-item and requires explicit user approval**: each item is asked through the Confirmation Protocol (header `Promote`, first option `Keep in the repository only`). Promotion is never destructive or credential-touching, and always writes a revert note inside the edited file. Decline leaves the rule in the ledger only.
 
 ### 6.3 Rank & Cap: one question, at most 4 options
 

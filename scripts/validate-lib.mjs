@@ -220,7 +220,7 @@ const GATE_HEADER_MAX = 12;
 const GATE_ROWS_MIN = 10;
 // Rows whose action is risky: the safe option comes first, so none of them may
 // mark an option (Recommended), which would make Enter accept the action.
-const GATE_RISKY_HEADERS = new Set(['Publish', 'Merge', 'Destructive', 'Promote']);
+const GATE_RISKY_HEADERS = new Set(['Publish', 'Merge', 'Destructive', 'Promote', 'Save rule']);
 // Rows that are not a fixed two-option question: Blocked lists one option per way
 // forward, Follow-ups is a multi-select.
 const GATE_UNMARKED_HEADERS = new Set(['Blocked', 'Follow-ups']);

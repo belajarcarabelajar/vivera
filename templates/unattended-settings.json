@@ -4,20 +4,33 @@
     "enabled": true,
     "failIfUnavailable": true,
     "allowUnsandboxedCommands": false,
-    "excludedCommands": [
-      "~/vivera/scripts/pr-registry.mjs state *",
-      "~/vivera/scripts/pr-registry.mjs pr *",
-      "~/vivera/scripts/plan-sync.mjs *"
-    ],
     "filesystem": {
       "allowWrite": [
         "~/.cache/tmp",
         "~/.local/state/vivera-overnight"
       ]
+    },
+    "network": {
+      "strictAllowlist": true,
+      "allowedDomains": [
+        "github.com",
+        "registry.npmjs.org"
+      ]
+    },
+    "credentials": {
+      "files": [
+        { "path": "~/.config/gh", "mode": "deny" },
+        { "path": "~/.netrc", "mode": "deny" },
+        { "path": "~/.npmrc", "mode": "deny" },
+        { "path": "~/.docker/config.json", "mode": "deny" },
+        { "path": "~/.git-credentials", "mode": "deny" }
+      ]
     }
   },
   "permissions": {
+    "blockWritesOutsideWorkingDirectories": true,
     "deny": [
+      "Edit(~/.claude/projects/**)",
       "Bash(gh pr merge *)",
       "Bash(gh release *)",
       "Bash(git push --force *)",

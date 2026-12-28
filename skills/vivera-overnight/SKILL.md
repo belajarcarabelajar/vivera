@@ -28,6 +28,7 @@ Collect this gate while the user is present, as one question-tool call through t
 **Sandboxed launch (recommended in Claude Code).** An unattended run usually has prompts off, so limit what a wrong command or a planted instruction can reach. Claim the slot, run `pr-registry.mjs state <session> active` and install dependencies first, then start in the session worktree:
 
 ```bash
+mkdir -p ~/.local/state/vivera-overnight   # the sandbox cannot create it, and the marker goes there
 S=$(~/vivera/scripts/unattended-settings.mjs) && claude --settings "$S" --add-dir <folder that holds the plan>
 ```
 
@@ -47,7 +48,7 @@ A usage limit is not always a death. Claude Code, signed in with a claude.ai sub
 
 ## 2. What the run may and may not do
 
-A sandboxed run leaves push, `gh`, plan sync and `pr-registry pr` to the normal session afterwards (section 1).
+A sandboxed run has its slot claimed before it starts, and leaves push, `gh`, plan sync and `pr-registry pr` to the normal session afterwards (section 1).
 
 | Runs without a human | Always waits for a human |
 |---|---|

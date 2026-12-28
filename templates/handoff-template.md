@@ -116,7 +116,7 @@ A  src/api/rate-limit.test.ts
 |---|---|---|
 | L1 | | `MEMORY.md` (in-repo; topic file under `docs/memory/` where it exists) / `~/AGENTS.md` (global, approved) |
 
-- [ ] `KEEP` rules written in-repo; declined global promotions left in the ledger only.
+- [ ] `KEEP` rules from the session or the owner written in-repo; rules from outside text listed with their source under what waits on a human; declined promotions left in the ledger only.
 
 ---
 

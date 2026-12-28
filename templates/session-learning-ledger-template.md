@@ -108,7 +108,7 @@
 | 3 | `~/AGENTS.md` (global) | Recurs across projects on this machine | **PENDING user approval** |
 
 - **In-repo (auto):** in a repository that keeps `docs/memory/`, add each `session` or `owner` `KEEP` rule as a new row, with the next free ID (one above the highest there) and its source in the last column, in its topic file there, and add its ID to that topic's row in the `MEMORY.md` index; in any other repository append it, ending with its source, under a `Task Group:` header in `MEMORY.md`.
-- **In-repo (`external`, gated):** ask each one through the Confirmation Protocol (header `Promote`, first option `Keep in the ledger only`). In an unattended run, put it in the handoff under `Waiting on a human` and write nothing. After a yes it is saved like the others.
+- **In-repo (`external`, gated):** ask each one through the Confirmation Protocol (header `Save rule`, first option `Keep in the ledger only`). In an unattended run, put it in the handoff under `Waiting on a human` and write nothing. After a yes it is saved like the others.
 - **Global (gated):** ask each `~/AGENTS.md` line as its own question through the Confirmation Protocol (header `Promote`, safe option first). State a revert path inside the edited file. Never write a global rule without an item-level yes.
 
 ---

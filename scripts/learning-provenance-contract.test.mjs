@@ -102,7 +102,7 @@ describe('reference', () => {
   test('with the owner present, an external rule is asked and the safe option writes nothing', () => {
     const asked = item(/^\s+- Owner present/);
     expect(asked).toContain('Confirmation Protocol');
-    expect(asked).toContain('`Promote`');
+    expect(asked).toContain('header `Save rule`');
     expect(asked.match(/first option `([^`]+)`/)?.[1]).toBe('Keep in the ledger only');
   });
 

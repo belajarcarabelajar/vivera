@@ -7,7 +7,7 @@ description: Phase skill for vivera, unattended mode. Takes an already approved 
 
 > Part of `vivera`. The orchestrating agent reads `vivera-rules` too; a subagent follows the Rules card of its role instead. This skill adds no new gate to the normal path. It only fixes what "unattended" means, so the rules already in `vivera-rules` (Unattended Continuation, Autonomous Completion Bias, Isolated Worktree, Draft PR) and `vivera-ship` (5.1 to 5.3) apply with nobody watching. The HARD GATE and every approval gate stay in the orchestrator.
 
-The deliverable is a verified pull request that is waiting for a human. It is never a merge.
+The deliverable is a verified pull request that is waiting for a human, or, for a sandboxed run (section 1), a committed branch and the handoff. It is never a merge.
 
 ## 1. Entry gate (a human, before leaving)
 
@@ -25,7 +25,19 @@ Every line must hold. If one does not, STOP, name the line, and write nothing. A
 
 Collect this gate while the user is present, as one question-tool call through the Confirmation Protocol (header `Overnight`, options `Start the overnight run (Recommended)` and `Not yet`) once the seven checks hold. The description of the `Start` option says that eligible debt-sweep follow-ups will run without a question (section 5), so the approval covers that class of work; nothing outside it. After the user leaves, nothing is asked: a mid-run decision follows the Unattended Continuation Rule (section 3).
 
-**Sandboxed launch (recommended in Claude Code).** An unattended run usually has prompts off, so limit what a wrong command can reach: start the session in the session worktree with `claude --settings <vivera>/templates/unattended-settings.json --add-dir <folder that holds the plan>`. Shell commands then write only to the worktree, the added folder, the temp folder and the two paths the template lists; a retry outside the sandbox is refused, and Claude Code does not start without a working sandbox. The registry and the plan mirror live outside those paths, so in such a run call them as `~/vivera/scripts/pr-registry.mjs state|pr ...` and `~/vivera/scripts/plan-sync.mjs ...`, without `bun` in front, alone on the line, with no redirect and no `&&`: only that form leaves the sandbox. `pr-registry open` is left out because its push runs the worktree's git hooks, so push and `gh pr create` stay inside. Claim the slot and install dependencies before leaving, because the package cache is outside too. The template also denies merge, release, force push, remote branch deletion with `-d` or `--delete`, hard reset, forced branch deletion and `git clean`. Limits: the Edit and Write tools, hooks and MCP servers are not sandboxed; the deny rules match the usual spelling of a command (`git -C . push --force` and `git push origin :branch` pass); network access stays open under `bypassPermissions`. Linux needs `bubblewrap`, `socat` and a short `TMPDIR` (a long one stops the sandbox from starting, and every command then fails). Probed 2026-12-24 on Claude Code 2.1.357 with a stub API: an outside write failed with "Read-only file system", the listed registry form wrote and the same form in a chain did not, a commit in a linked worktree worked, a push over HTTPS was not probed. Source: code.claude.com/docs/en/sandboxing and settings-reference, read 2026-12-24.
+**Sandboxed launch (recommended in Claude Code).** An unattended run usually has prompts off, so limit what a wrong command or a planted instruction can reach. With the slot claimed and dependencies installed, start in the session worktree:
+
+```bash
+S=$(~/vivera/scripts/unattended-settings.mjs) && claude --settings "$S" --add-dir <folder that holds the plan>
+```
+
+The script prints `templates/unattended-settings.json` plus a deny entry for each environment variable whose name looks like a secret and each path in `VIVERA_HIDE_PATHS` (colon separated). Keep the `&&`: Claude Code given an empty `--settings` value starts with no sandbox.
+
+- **Where it ends.** A sandboxed run ends at a committed branch plus the handoff. The cloud gate, `verified`, push, pull request, plan sync and Telegram notice happen in the normal session afterwards, so write them under `Waiting on a human` with their commands. `gh` keeps its token in the keyring, which the sandbox cannot reach, so a push fails (measured 2026-12-28). An unsandboxed run is unchanged.
+- **What it limits.** Shell commands write only to the worktree, the added folder, the temp folder and the two paths in the template, and reach only `github.com` and `registry.npmjs.org`; when a host is refused, the owner adds it to the template. The Edit and Write tools are refused outside the worktree and the added folder, user skills, settings and auto memory included. The Read tool is refused on every hidden file. Merge, release, force push, branch deletion, hard reset and `git clean` are denied in their usual spelling. Without a working sandbox Claude Code does not start.
+- **Working inside it.** Write the registry with `~/vivera/scripts/pr-registry.mjs state <session> <state>`, without `bun` in front, alone on the line, with no redirect and no `&&`: only that form leaves the sandbox. Install a package with `BUN_INSTALL_CACHE_DIR="$TMPDIR/bun-cache"`.
+- **What stays open.** GitHub and npm with a credential the attacker supplies; web tools, MCP servers, hooks; a variable whose name does not look like a secret, or that is set after launch; a credential file nobody listed; another spelling of a denied command (`git -C . push --force`).
+- **Check.** Rerun `bun run sandbox:probe` after a Claude Code update (exit 0 on 2.1.358, 2026-12-28, stub API). Linux needs `bubblewrap`, `socat` and a short `TMPDIR`. Sources: code.claude.com/docs/en/sandboxing, sandbox-reference and settings-reference, read 2026-12-28.
 
 When every line holds, the first file the run writes is the handoff (path in section 5) with `Result: running`, the start time as ISO 8601 with its UTC offset, and `Last update: <time> <checklist item>`. A run that dies (sleep, crash, or a usage limit the harness does not wait out) then leaves a record on disk instead of nothing. A failed check still writes nothing.
 
@@ -34,6 +46,8 @@ Right after the handoff, write the overnight marker: `mkdir -p ~/.local/state/vi
 A usage limit is not always a death. Claude Code, signed in with a claude.ai subscription, waits in the open interactive session and continues the task after the reset (`autoContinueAtUsageLimit`, default `true`, read from user or managed settings; a project settings file that sets it turns it off). It does not wait in `-p` runs, in Remote Control sessions, or for a reset more than 24 hours away, and after a host sleep longer than about 30 minutes it waits for Enter. So the host must stay awake through a reset window that can last hours, and a handoff whose `Last update` stopped moving may belong to a waiting session. Source: code.claude.com/docs/en/interactive-mode and settings-reference, read 2026-11-08; no overnight run here has hit the wait yet.
 
 ## 2. What the run may and may not do
+
+A sandboxed run leaves push, `gh`, plan sync and `pr-registry pr` to the normal session afterwards (section 1).
 
 | Runs without a human | Always waits for a human |
 |---|---|
@@ -66,6 +80,8 @@ A usage limit is not always a death. Claude Code, signed in with a claude.ai sub
 - Work that never reaches `verified` gets **no pull request**. The registry refuses to record a PR before `verified`, and an unregistered PR is invisible to the merge order. Leave the committed branch and worktree intact and say so in the handoff.
 
 ## 5. Close
+
+A sandboxed run skips step 1, the push and PR body in step 3, and `plan-sync`. Its handoff says `Result: no PR, sandboxed run` with the branch and its last commit once step 4 is done.
 
 1. `verified`, then the PR from `templates/pull-request-template.md`, then `pr-registry pr <session> --number <N>`. When the telegram-ask bridge is installed, send `bun ~/vivera/mods/telegram-ask/bridge/notify.ts "<plan-id>: PR #<n> opened"`; it never fails the run.
 2. Finish the handoff started at the entry gate, as a sibling of the plan (never inside it, plans stay small): `<plan-dir>/<plan-id>-overnight-handoff.md`. Add the PR to the result line but keep the word `running` first (`Result: running, PR #<n> opened, follow-ups in progress`), and write `Follow-ups: running` under `Waiting on a human`, so the record is complete before the sweep starts and `plan-status` still flags a run that dies during the follow-ups. Keep the overnight marker until step 4 ends, so a run that dies during the follow-ups still sends its notice.

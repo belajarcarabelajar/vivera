@@ -11,7 +11,8 @@ import { requestCheck } from './lib/registry-request-check.mjs';
 import { BODY, fixture, git, using } from './lib/registry-extra-test-helpers.mjs';
 
 const HEAD = '| Item | Evidence | Result |\n|---|---|---|\n';
-const section = (rows, { heading = '## Request check', head = HEAD } = {}) => `intro\n\n${heading}\n\n${head}${rows}\n\n## Next\n\ntext\n`;
+const RISKS = '\n## Open risks\n\nnone\n'; // its own cases are in registry-open-risks.test.mjs
+const section = (rows, { heading = '## Request check', head = HEAD } = {}) => `intro\n\n${heading}\n\n${head}${rows}\n\n## Next\n\ntext\n${RISKS}`;
 const passes = (body, why) => assert.deepEqual(requestCheck(body), {}, why);
 const refuses = (body, pattern) => assert.match(requestCheck(body).error ?? 'accepted', pattern, body);
 const NO_TABLE = /no "## Request check" section with a table/;
@@ -33,7 +34,7 @@ test('a body without the section, the columns in order, or a data row is refused
   refuses(`## Request check\n\nnone\n\n## Other\n\n${HEAD}| a | exit 0 | done |\n`, NO_TABLE);
   const lines = requestCheck('body\n').error.split('\n');
   assert.equal(lines.filter((l) => l.startsWith('|')).length, 3);
-  passes(`## Request check\n\n${lines.filter((l) => l.startsWith('|')).join('\n')}\n`, 'the printed example is itself accepted');
+  passes(`## Request check\n\n${lines.filter((l) => l.startsWith('|')).join('\n')}\n${RISKS}`, 'the printed example is itself accepted');
 });
 
 test('a row without evidence or without a result is refused by the name of its item', () => {
@@ -59,7 +60,7 @@ test('a table inside a fenced code block does not count, also when the fence hol
   refuses(`${three}md\n${table}${three}\n`, NO_TABLE);
   refuses(`${three}\`md\n${three}\n${table}${three}\`\n`, NO_TABLE);
   refuses(`~~~\n${three}\n${table}~~~\n`, NO_TABLE);
-  passes(`${three}sh\nls\n${three}\n\n${table}`);
+  passes(`${three}sh\nls\n${three}\n\n${table}${RISKS}`);
 });
 
 test('a waiver with a reason replaces the check, an empty one does not', () => {

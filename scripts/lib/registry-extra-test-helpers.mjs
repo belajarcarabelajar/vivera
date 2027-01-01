@@ -18,7 +18,7 @@ export const ENV = {
 };
 export const AT = '2026-10-01T00:00:00Z';
 // A pull request body that `open` accepts.
-export const BODY = 'body\n\n## Request check\n\n| Item | Evidence | Result |\n|---|---|---|\n| add the thing | exit 0 | done |\n';
+export const BODY = 'body\n\n## Request check\n\n| Item | Evidence | Result |\n|---|---|---|\n| add the thing | exit 0 | done |\n\n## Open risks\n\nnone\n';
 export const extra = (number, branch, rest) => ({ number, branch, state: 'open', recorded_at: AT, ...rest });
 
 // `answers` maps a PR number to the JSON that `gh pr view` prints; `pr create` prints PR 77.

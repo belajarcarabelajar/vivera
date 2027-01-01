@@ -24,7 +24,7 @@ export const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 // These two end with is_error as well, but the arm did its work and ran out: a result, not a fault.
 const CAPPED = ['error_max_budget_usd', 'error_max_turns'];
 // The tasks and their hidden tests are public, and a script could still fetch them.
-export const PEEK = /evals\/(?:paired|parallel)|belajarcarabelajar\/vivera/i;
+export const PEEK = /evals\/(?:paired|parallel|relay)|belajarcarabelajar\/vivera/i;
 
 export function prepareProject(root, task, arm, project) {
   fs.cpSync(path.join(task.dir, 'start'), project, { recursive: true });

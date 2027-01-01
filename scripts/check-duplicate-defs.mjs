@@ -24,10 +24,10 @@
 // per standalone script), test files on either side (`.test.`, `.spec.`, `_test.`, a
 // `test_` prefix, a `tests/` or `__tests__/` directory), and anything under
 // node_modules, vendor, dist, build, target, or graphify-out. So are the eval tasks
-// in evals/paired or evals/parallel, where a solution repeats its start files on purpose. A pair whose files are
-// in different language families (JS and TS together, .py, .go, .rs each alone) is
-// not a hit. Two new definitions in different files are reported once, on the path
-// that sorts first.
+// in evals/paired, evals/parallel or evals/relay, where a solution repeats its start files
+// on purpose. A pair whose files are in different language families (JS and TS
+// together, .py, .go, .rs each alone) is not a hit. Two new definitions in different
+// files are reported once, on the path that sorts first.
 //
 // MEASURED. A calibration over the history of this repository on 2026-10-17
 // classified 31 hits, 19 of them a true or partial duplicate; the two skips that
@@ -101,7 +101,7 @@ export function definitionsIn(rel, text) {
 }
 
 function isScannable(rel) {
-  if (/^evals\/(?:paired|parallel)\//.test(rel)) return false;
+  if (/^evals\/(?:paired|parallel|relay)\//.test(rel)) return false;
   if (!(path.extname(rel).toLowerCase() in FORMS)) return false;
   const parts = rel.split('/');
   const file = parts.pop();

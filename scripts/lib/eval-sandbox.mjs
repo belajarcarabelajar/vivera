@@ -26,10 +26,10 @@ export function scratchRoot(env = process.env, home = os.homedir()) {
 const PASSED_ENV = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TERM', 'SHELL', 'XDG_RUNTIME_DIR', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR'];
 
 /** Only what claude needs: no cloud tokens or API keys of other services reach the agent under test. */
-export function childEnv(root, env = process.env) {
+export function childEnv(root, env = process.env, memory = false) {
   const out = {};
   for (const k of PASSED_ENV) if (env[k] !== undefined) out[k] = env[k];
-  return { ...out, TMPDIR: root, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', ENABLE_CLAUDEAI_MCP_SERVERS: 'false' };
+  return { ...out, TMPDIR: root, ...(memory ? {} : { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' }), ENABLE_CLAUDEAI_MCP_SERVERS: 'false' };
 }
 
 // --setting-sources project,local also drops the user's PreToolUse hooks (rm-tmp-guard),

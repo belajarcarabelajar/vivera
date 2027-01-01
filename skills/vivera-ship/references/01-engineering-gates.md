@@ -40,6 +40,16 @@
 - A failed required check blocks a completion claim. If an environment failure prevents verification, report the exact boundary instead of treating the check as passed.
 - Zero-Tolerance Clean Pass: A passing run must be clean. Test output must report 0 failures and lint/type/build output 0 errors and 0 warnings. A single failure or warning in the affected surface is not a pass, and it may not be explained away as cosmetic or silenced with a suppression; resolve it and re-run until the run is clean before claiming completion. Distinguish pre-existing warnings outside the changed surface from new ones, and report any pre-existing warning explicitly as a follow-up rather than carrying it as part of the deliverable.
 
+### Fresh Look
+For work a person sees or hears (page, image, slide, video, audio), before the done message:
+1. Dispatch one agent that did not make the result. It looks at it once, at full size, in the state the owner will see it in (signed in, real data, real length). Give it only the request and the artifact, never the maker's summary.
+2. It names every overlap, cut-off, empty area, uneven spacing, and wrong character, and for sound every leak or gap, or says none.
+3. The maker fixes what is named. There is no second round unless something was named.
+4. When nothing can render the result, the final message says it was not looked at.
+
+This is one look at one artifact, not a browser suite: those still run only on an explicit user request (see above).
+Basis: in 4 of 5 sessions that called a faulty result done, the maker had opened images of its work and still missed the defect (own session sample, 2026-12-24); the effect of the fresh look is unmeasured.
+
 ### Security, Compatibility & Operations
 - Treat authentication, authorization, input validation, secret handling, dependency changes, and sensitive data flows as explicit review surfaces.
 - For API, IPC, schema, database, event, or file-format changes, enumerate consumers and decide whether compatibility, versioning, migration, backfill, rollback, and data preservation are required.

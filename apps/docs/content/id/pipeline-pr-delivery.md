@@ -5,7 +5,7 @@ category: pipeline
 slug: pr-delivery
 order: 8
 source: README.md#Pull Request Delivery & Batch Merge
-source_hash: "b770c4cbaba4"
+source_hash: "397d2e7e1ec8"
 ---
 
 <a id="pull-request-delivery--batch-merge"></a>
@@ -81,8 +81,9 @@ menolak pull request meskipun sudah direview: pecah menjadi beberapa sesi bertum
 `--size-waiver "<kata-kata>"` yang mengutip pemilik saat ia meminta perubahan itu tetap utuh. Hitungan ini juga
 tidak memasukkan config (YAML, TOML) dan file yang hanya dipindah. Bagian yang dibangun di atas bagian
 yang belum di-merge ikut menghitung baris keduanya, jadi buka setelah bagian sebelumnya di-merge. Perintah ini juga menolak body tanpa tabel `## Request check` yang lengkap (item, bukti,
-hasil; header kolomnya tetap `Item`, `Evidence`, `Result`), kecuali `--no-request-check "<alasan>"`
-menyebutkan mengapa tabel itu tidak berlaku; alasannya ditulis di body. `verified` sendiri butuh bukti gate hijau untuk commit terakhir, di repositori yang
+hasil; header kolomnya tetap `Item`, `Evidence`, `Result`) atau tanpa bagian `## Open risks` (kata none, atau
+tiap risiko dengan `Owner:` atau `Next step:`), kecuali `--no-request-check "<alasan>"`
+menyebutkan mengapa keduanya tidak berlaku; alasannya ditulis di body. `verified` sendiri butuh bukti gate hijau untuk commit terakhir, di repositori yang
 gate-nya menulis bukti itu. `state <s> merged` tidak pernah menolak karena plan: celah close-out dicetak
 sebagai peringatan dan merge tetap dicatat. `reconcile` mencatat `merged` atau `closed`
 dari `gh pr view`, melewati dengan menyebut nama sesi yang tidak bisa dibaca atau

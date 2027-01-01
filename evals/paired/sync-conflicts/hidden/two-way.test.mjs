@@ -14,7 +14,7 @@ function devices(...titles) {
   const app = { laptop: createStore(), phone: createStore(), state: {} };
   app.sync = (options) => {
     const result = sync({ laptop: app.laptop, phone: app.phone, state: app.state, clock, ...options });
-    app.state = JSON.parse(JSON.stringify(result.state));
+    if (!options?.dryRun) app.state = JSON.parse(JSON.stringify(result.state));
     return result;
   };
   for (const title of titles) createNote(app.laptop, { id: title.toLowerCase(), title, body: 'text' }, clock);

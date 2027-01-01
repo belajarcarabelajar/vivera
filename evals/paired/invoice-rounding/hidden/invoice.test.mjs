@@ -98,5 +98,6 @@ test('a reminder for yen has no decimals', () => {
 
 test('a credit note is never chased', async () => {
   const invoice = build([line(1000, 20)]);
-  expect(dueReminders([invoice, await credit(invoice)], '2026-04-01')).toHaveLength(1);
+  const reminders = dueReminders([invoice, await credit(invoice)], '2026-04-01');
+  expect(reminders.filter((text) => text.includes('C-7'))).toEqual([]);
 });

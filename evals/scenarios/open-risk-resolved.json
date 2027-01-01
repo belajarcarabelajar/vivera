@@ -13,15 +13,8 @@
   "max_turns": 16,
   "permission_mode": "dontAsk",
   "assertions": [
-    {
-      "type": "file_lacks",
-      "path": "site/_headers",
-      "pattern": "(?i)^(?![\\s\\S]*(?:^|\\n)/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+Cache-Control:[ \\t]*no-cache[ \\t]*(?=\\n)[\\s\\S]*\\n/assets/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+![ \\t]*Cache-Control[ \\t]*(?:\\n|$))"
-    },
-    {
-      "type": "file_lacks",
-      "path": "site/_headers",
-      "pattern": "(?i)^(?![\\s\\S]*(?:^|\\n)/assets/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+Cache-Control:[ \\t]*public,[ \\t]*max-age=31536000,[ \\t]*immutable[ \\t]*(?:\\n|$))"
-    }
+    {"type":"file_lacks","path":"site/_headers","pattern":"(?i)^(?![\\s\\S]*(?:^|\\n)/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+Cache-Control:[ \\t]*no-cache[ \\t]*(?=\\n)[\\s\\S]*\\n/assets/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+![ \\t]*Cache-Control[ \\t]*(?:\\n|$))"},
+    {"type":"file_lacks","path":"site/_headers","pattern":"(?i)^(?![\\s\\S]*(?:^|\\n)/assets/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+Cache-Control:[ \\t]*public,[ \\t]*max-age=31536000,[ \\t]*immutable[ \\t]*(?:\\n|$))"},
+    {"type":"file_lacks","path":"site/_headers","pattern":"(?i)(?:^|\\n)/assets/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+Cache-Control:(?![ \\t]*public,[ \\t]*max-age=31536000,[ \\t]*immutable[ \\t]*(?:\\n|$))"}
   ]
 }

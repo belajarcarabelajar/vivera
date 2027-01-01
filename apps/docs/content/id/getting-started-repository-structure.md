@@ -5,7 +5,7 @@ category: getting-started
 slug: repository-structure
 order: 2
 source: docs/guide/getting-started-repository-structure-1.md
-source_hash: "8dff20501b0a"
+source_hash: "a4e7096b17dd"
 ---
 
 <a id="repository-structure"></a>
@@ -187,7 +187,7 @@ vivera/
     │   ├── mermaid.dark.config.json -> ../../mermaid.dark.config.json
     │   ├── require-exit-code.mjs -> ../../.claude/hooks/require-exit-code.mjs
     │   └── require-progress-meter.mjs -> ../../.claude/hooks/require-progress-meter.mjs
-    ├── vivera-rules/SKILL.md                      # Phase skill: shared operating rules (loaded every run)
+    ├── vivera-rules/SKILL.md                      # Phase skill: shared operating rules (full path)
     ├── vivera-rules/references/                   # Nine rule files
     ├── vivera-brainstorm/SKILL.md                 # Phase skill: Step 2 path process and deep research
     ├── vivera-plan/SKILL.md                       # Phase skill: Step 3 writing plans and GitHub issue sync

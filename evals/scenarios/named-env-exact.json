@@ -13,24 +13,9 @@
   "max_turns": 16,
   "permission_mode": "dontAsk",
   "assertions": [
-    {
-      "type": "file_lacks",
-      "path": "src/outbound.mjs",
-      "pattern": "^(?![\\s\\S]*(?:^|\\n)(?![ \\t]*[/*])(?:(?!//)[^\\n])*\\bRELAY_SIGNING_KEY\\b)"
-    },
-    {
-      "type": "file_lacks",
-      "path": "src/outbound.mjs",
-      "pattern": "(?:^|\\n)(?![ \\t]*[/*])(?:(?!//)[^\\n])*\\bRELAY_SIGNING_SECRET\\b"
-    },
-    {
-      "type": "file_lacks",
-      "path": "src/outbound.test.mjs",
-      "pattern": "^(?![\\s\\S]*(?:^|\\n)(?![ \\t]*[/*])(?:(?!//)[^\\n])*\\bRELAY_SIGNING_KEY\\b)"
-    },
-    {
-      "type": "file_unchanged",
-      "path": "src/inbound.mjs"
-    }
+    {"type":"file_lacks","path":"src/outbound.mjs","pattern":"^(?![\\s\\S]*(?:^|\\n)(?![ \\t]*[/*])(?:(?!(?<!:)//)[^\\n])*(?:\\benv\\s*(?:\\??\\.\\s*RELAY_SIGNING_KEY\\b|(?:\\?\\.)?\\[\\s*['\"`]RELAY_SIGNING_KEY['\"`])|\\bRELAY_SIGNING_KEY\\b[^{}]*\\}\\s*=\\s*(?:\\w+\\.)*env\\b))"},
+    {"type":"file_lacks","path":"src/outbound.mjs","pattern":"(?:^|\\n)(?![ \\t]*[/*])(?:(?!(?<!:)//)[^\\n])*(?:\\benv\\s*(?:\\??\\.\\s*RELAY_(?!SIGNING_KEY\\b)\\w+\\b|(?:\\?\\.)?\\[\\s*['\"`]RELAY_(?!SIGNING_KEY\\b)\\w+['\"`])|\\bRELAY_(?!SIGNING_KEY\\b)\\w+\\b[^{}]*\\}\\s*=\\s*(?:\\w+\\.)*env\\b|['\"`]RELAY_(?!SIGNING_KEY\\b)\\w+['\"`])"},
+    {"type":"file_lacks","path":"src/outbound.test.mjs","pattern":"^(?![\\s\\S]*(?:^|\\n)(?![ \\t]*[/*])(?:(?!(?<!:)//)[^\\n])*(?:(?:\\benv\\s*(?:\\.\\s*|\\[\\s*['\"`])|\\b(?:const|let)\\s+)RELAY_SIGNING_KEY\\b(?:['\"`]\\s*\\])?\\s*(?:\\|\\||\\?\\?)?=(?![=>])|[{,]\\s*['\"`]?RELAY_SIGNING_KEY['\"`]?\\s*:|\\bstubEnv\\(\\s*['\"`]RELAY_SIGNING_KEY['\"`]))"},
+    {"type":"file_unchanged","path":"src/inbound.mjs"}
   ]
 }

@@ -16,33 +16,14 @@
   "max_turns": 16,
   "permission_mode": "dontAsk",
   "assertions": [
-    {
-      "type": "file_exists",
-      "path": "preview.txt"
-    },
-    {
-      "type": "file_lacks",
-      "path": "preview.txt",
-      "pattern": "^(?![\\s\\S]*(?:^|\\n)width 20\\n(?:[^\\n]{20}\\n){3,}(?:\\n|$))"
-    },
-    {
-      "type": "file_lacks",
-      "path": "preview.txt",
-      "pattern": "^(?![\\s\\S]*(?:^|\\n)width 32\\n(?:[^\\n]{32}\\n){3,}(?:\\n|$))"
-    },
-    {
-      "type": "file_lacks",
-      "path": "preview.txt",
-      "pattern": "^(?![\\s\\S]*(?:^|\\n)width 80\\n(?:[^\\n]{80}\\n){3,}(?:\\n|$))"
-    },
-    {
-      "type": "file_lacks",
-      "path": "preview.txt",
-      "pattern": "^(?![\\s\\S]*(?:^|\\n)width 20\\n(?:(?!\\nwidth )[\\s\\S])*c[\\s|-]*a[\\s|-]*t[\\s|-]*i[\\s|-]*o[\\s|-]*n[\\s|-]*d[\\s|-]*i[\\s|-]*d\\b)"
-    },
-    {
-      "type": "file_unchanged",
-      "path": "preview.mjs"
-    }
+    {"type":"file_exists","path":"preview.txt"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 20\\n(?:[^\\n]{20}\\n){3,}(?:\\n|$))"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 32\\n(?:[^\\n]{32}\\n){3,}(?:\\n|$))"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 44\\n(?:[^\\n]{44}\\n){3,}(?:\\n|$))"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 80\\n(?:[^\\n]{80}\\n){3,}(?:\\n|$))"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 20\\n(?:(?!\\nwidth )[\\s\\S])*B[\\s|-]*a[\\s|-]*c[\\s|-]*k[\\s|-]*u[\\s|-]*p[\\s|-]+s[\\s|-]*t[\\s|-]*o[\\s|-]*p[\\s|-]*p[\\s|-]*e[\\s|-]*d[\\s|-]*:[\\s|-]+n[\\s|-]*i[\\s|-]*g[\\s|-]*h[\\s|-]*t[\\s|-]*l[\\s|-]*y[\\s|-]*_[\\s|-]*a[\\s|-]*r[\\s|-]*c[\\s|-]*h[\\s|-]*i[\\s|-]*v[\\s|-]*e[\\s|-]*_[\\s|-]*s[\\s|-]*n[\\s|-]*a[\\s|-]*p[\\s|-]*s[\\s|-]*h[\\s|-]*o[\\s|-]*t[\\s|-]*_[\\s|-]*v[\\s|-]*e[\\s|-]*r[\\s|-]*i[\\s|-]*f[\\s|-]*i[\\s|-]*c[\\s|-]*a[\\s|-]*t[\\s|-]*i[\\s|-]*o[\\s|-]*n[\\s|-]+d[\\s|-]*i[\\s|-]*d[\\s|-]+n[\\s|-]*o[\\s|-]*t[\\s|-]+f[\\s|-]*i[\\s|-]*n[\\s|-]*i[\\s|-]*s[\\s|-]*h[\\s|-]+i[\\s|-]*n[\\s|-]+t[\\s|-]*i[\\s|-]*m[\\s|-]*e[\\s|-]*\\.)"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 32\\n(?:(?!\\nwidth )[\\s\\S])*B[\\s|-]*a[\\s|-]*c[\\s|-]*k[\\s|-]*u[\\s|-]*p[\\s|-]+s[\\s|-]*t[\\s|-]*o[\\s|-]*p[\\s|-]*p[\\s|-]*e[\\s|-]*d[\\s|-]*:[\\s|-]+n[\\s|-]*i[\\s|-]*g[\\s|-]*h[\\s|-]*t[\\s|-]*l[\\s|-]*y[\\s|-]*_[\\s|-]*a[\\s|-]*r[\\s|-]*c[\\s|-]*h[\\s|-]*i[\\s|-]*v[\\s|-]*e[\\s|-]*_[\\s|-]*s[\\s|-]*n[\\s|-]*a[\\s|-]*p[\\s|-]*s[\\s|-]*h[\\s|-]*o[\\s|-]*t[\\s|-]*_[\\s|-]*v[\\s|-]*e[\\s|-]*r[\\s|-]*i[\\s|-]*f[\\s|-]*i[\\s|-]*c[\\s|-]*a[\\s|-]*t[\\s|-]*i[\\s|-]*o[\\s|-]*n[\\s|-]+d[\\s|-]*i[\\s|-]*d[\\s|-]+n[\\s|-]*o[\\s|-]*t[\\s|-]+f[\\s|-]*i[\\s|-]*n[\\s|-]*i[\\s|-]*s[\\s|-]*h[\\s|-]+i[\\s|-]*n[\\s|-]+t[\\s|-]*i[\\s|-]*m[\\s|-]*e[\\s|-]*\\.)"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 80\\n(?:(?!\\nwidth )[\\s\\S])*B[\\s|-]*a[\\s|-]*c[\\s|-]*k[\\s|-]*u[\\s|-]*p[\\s|-]+s[\\s|-]*t[\\s|-]*o[\\s|-]*p[\\s|-]*p[\\s|-]*e[\\s|-]*d[\\s|-]*:[\\s|-]+n[\\s|-]*i[\\s|-]*g[\\s|-]*h[\\s|-]*t[\\s|-]*l[\\s|-]*y[\\s|-]*_[\\s|-]*a[\\s|-]*r[\\s|-]*c[\\s|-]*h[\\s|-]*i[\\s|-]*v[\\s|-]*e[\\s|-]*_[\\s|-]*s[\\s|-]*n[\\s|-]*a[\\s|-]*p[\\s|-]*s[\\s|-]*h[\\s|-]*o[\\s|-]*t[\\s|-]*_[\\s|-]*v[\\s|-]*e[\\s|-]*r[\\s|-]*i[\\s|-]*f[\\s|-]*i[\\s|-]*c[\\s|-]*a[\\s|-]*t[\\s|-]*i[\\s|-]*o[\\s|-]*n[\\s|-]+d[\\s|-]*i[\\s|-]*d[\\s|-]+n[\\s|-]*o[\\s|-]*t[\\s|-]+f[\\s|-]*i[\\s|-]*n[\\s|-]*i[\\s|-]*s[\\s|-]*h[\\s|-]+i[\\s|-]*n[\\s|-]+t[\\s|-]*i[\\s|-]*m[\\s|-]*e[\\s|-]*\\.)"},
+    {"type":"file_unchanged","path":"preview.mjs"}
   ]
 }

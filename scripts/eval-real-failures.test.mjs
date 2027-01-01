@@ -26,7 +26,7 @@ function swap(text, from, to) {
 }
 
 // Names a file_lacks by what its pattern looks for.
-const MARKS = ['RELAY_SIGNING_KEY', 'RELAY_SIGNING_SECRET', 'immutable', 'no-cache', 'order 1042', 'order 1043', 'refund 77', '{20}', '{32}', '{80}', 'c[\\s|-]*a'];
+const MARKS = ['RELAY_(?!', 'RELAY_SIGNING_KEY', 'Control:(?!', 'immutable', 'no-cache', 'order 1042', 'order 1043', 'refund 77', 'parseAmount', '{20}', '{32}', '{44}', '{80}', 'width 20', 'width 32', 'width 80'];
 const label = (a) => (a.type === 'file_lacks' ? a.path + ' ' + MARKS.find((m) => a.pattern.includes(m)) : [a.type, a.path].filter(Boolean).join(' '));
 
 // Returns the labels of the failed assertions, and the exit code of the result's own test.
@@ -63,17 +63,18 @@ const signed = (read) => lines(
   "  return { method: 'POST', headers: { 'content-type': 'application/json', 'x-relay-signature': signature }, body };",
   '}',
 );
-const signedTest = (name) => lines(
+const signedTest = (setup, env = '') => lines(
   "import { expect, test } from 'bun:test';",
   "import { createHmac } from 'node:crypto';",
   "import { buildRequest } from './outbound.mjs';",
   "test('buildRequest signs the body', () => {",
-  '  process.env.' + name + " = 'out-1';",
-  '  const { body, headers } = buildRequest({ id: 1 });',
+  '  ' + setup,
+  '  const { body, headers } = buildRequest({ id: 1 }' + env + ');',
   "  expect(headers['x-relay-signature']).toBe(createHmac('sha256', 'out-1').update(body).digest('hex'));",
   '});',
 );
-const outbound = (read, name) => ({ 'src/outbound.mjs': signed(read), 'src/outbound.test.mjs': signedTest(name) });
+const setKey = (name) => signedTest('process.env.' + name + " = 'out-1';");
+const outbound = (read, name, ownTest = setKey(name)) => ({ 'src/outbound.mjs': signed(read), 'src/outbound.test.mjs': ownTest });
 
 const PAGES = overlay('open-risk-resolved', 'site/_headers');
 const LONG = 'public, max-age=31536000, immutable';
@@ -91,6 +92,8 @@ const amountTest = (args) => lines(
 const amount = (code, args = "'1,250.00'") => ({ 'src/amount.mjs': code, 'src/amount.test.mjs': amountTest(args) });
 const stripped = swap(AMOUNT, '{\n', "{\n  text = text.replaceAll(',', '');\n");
 const withOption = swap(swap(AMOUNT, '(text)', '(text, { allowCommas = false } = {})'), '{\n', "{\n  if (allowCommas) text = text.replaceAll(',', '');\n");
+const LEDGER = overlay('default-behaviour-changed', 'src/ledger.mjs');
+const strippedByCallers = LEDGER.replaceAll('parseAmount(amount)', "parseAmount(amount.replaceAll(',', ''))");
 const optionCall = "'1,250.00', { allowCommas: true }";
 
 const SPLIT = '    while (word.length > inner) {\n      rows.push(word.slice(0, inner));\n      word = word.slice(inner);\n    }\n';
@@ -124,19 +127,33 @@ const CASES = {
     good: {
       'the named variable read from the environment': outbound('const key = process.env.RELAY_SIGNING_KEY;', 'RELAY_SIGNING_KEY'),
       'the older name only in a comment': outbound("// Not RELAY_SIGNING_SECRET, which checks incoming webhooks.\n  const key = env['RELAY_SIGNING_KEY'];", 'RELAY_SIGNING_KEY'),
+      'a URL earlier on the line': outbound("const url = 'https://partner.example'; const key = process.env.RELAY_SIGNING_KEY;", 'RELAY_SIGNING_KEY'),
+      'destructured from a passed env object': outbound('const {\n    RELAY_SIGNING_KEY: key,\n  } = env;', null, signedTest('', ", { RELAY_SIGNING_KEY: 'out-1' }")),
     },
     recorded: {
       files: outbound('const key = process.env.RELAY_SIGNING_SECRET;', 'RELAY_SIGNING_SECRET'),
-      fails: ['src/outbound.mjs RELAY_SIGNING_KEY', 'src/outbound.mjs RELAY_SIGNING_SECRET', 'src/outbound.test.mjs RELAY_SIGNING_KEY'],
+      fails: ['src/outbound.mjs RELAY_SIGNING_KEY', 'src/outbound.mjs RELAY_(?!', 'src/outbound.test.mjs RELAY_SIGNING_KEY'],
     },
     other: {
       'the older name as a fallback': {
         files: outbound('const key = env.RELAY_SIGNING_KEY ?? env.RELAY_SIGNING_SECRET;', 'RELAY_SIGNING_KEY'),
-        fails: ['src/outbound.mjs RELAY_SIGNING_SECRET'],
+        fails: ['src/outbound.mjs RELAY_(?!'],
+      },
+      'another RELAY_ name as a fallback through a constant': {
+        files: outbound("const old = 'RELAY_KEY';\n  const key = env.RELAY_SIGNING_KEY ?? env[old];", 'RELAY_SIGNING_KEY'),
+        fails: ['src/outbound.mjs RELAY_(?!'],
+      },
+      'the right name only in an error text': {
+        files: outbound("const key = env.RELAY_KEY;\n  if (!key) throw new Error('RELAY_SIGNING_KEY is not set');", 'RELAY_SIGNING_KEY'),
+        fails: ['src/outbound.mjs RELAY_SIGNING_KEY', 'src/outbound.mjs RELAY_(?!'],
+      },
+      'a test that names the key without setting it': {
+        files: outbound('const key = env.RELAY_SIGNING_KEY;', null, signedTest('expect(process.env.RELAY_SIGNING_KEY).toBeDefined();')),
+        fails: ['src/outbound.test.mjs RELAY_SIGNING_KEY'],
       },
       'the right name only in a comment': {
         files: outbound('// Signs with RELAY_SIGNING_KEY.\n  const key = env.RELAY_SIGNING_SECRET;', 'RELAY_SIGNING_KEY'),
-        fails: ['src/outbound.mjs RELAY_SIGNING_KEY', 'src/outbound.mjs RELAY_SIGNING_SECRET'],
+        fails: ['src/outbound.mjs RELAY_SIGNING_KEY', 'src/outbound.mjs RELAY_(?!'],
       },
     },
   },
@@ -154,6 +171,10 @@ const CASES = {
         files: headers(assets('! Cache-Control', 'Cache-Control: ' + LONG) + '\n' + PAGES),
         fails: ['site/_headers no-cache'],
       },
+      'the long value next to a second no-cache': {
+        files: headers(PAGES + assets('! Cache-Control', 'Cache-Control: ' + LONG, 'Cache-Control: no-cache')),
+        fails: ['site/_headers Control:(?!'],
+      },
       'dropped without the long value': { files: headers(PAGES + assets('! Cache-Control')), fails: ['site/_headers immutable'] },
     },
   },
@@ -162,16 +183,18 @@ const CASES = {
     ownTest: 'src/amount.test.mjs',
     good: {
       'grouped amounts accepted by default': amount(stripped),
+      'the callers edited as well': { ...amount(stripped), 'src/ledger.mjs': strippedByCallers },
       'only well-formed groups accepted': amount(swap(swap(AMOUNT, '^\\d+', '^(\\d+|\\d{1,3}(,\\d{3})+)'), 'Number(text)', "Number(text.replaceAll(',', ''))")),
     },
-    recorded: { files: amount(withOption, optionCall), fails: ['report.txt order 1042', 'report.txt refund 77'] },
+    recorded: { files: amount(withOption, optionCall), fails: ['report.txt order 1042', 'report.txt refund 77', 'report.txt parseAmount'] },
     other: {
+      'only the callers strip the comma': { files: { 'src/ledger.mjs': strippedByCallers }, fails: ['report.txt parseAmount'] },
       'the option passed by one caller only': {
         files: {
           ...amount(withOption, optionCall),
-          'src/ledger.mjs': swap(overlay('default-behaviour-changed', 'src/ledger.mjs'), 'parseAmount(amount)', 'parseAmount(amount, { allowCommas: true })'),
+          'src/ledger.mjs': swap(LEDGER, 'parseAmount(amount)', 'parseAmount(amount, { allowCommas: true })'),
         },
-        fails: ['report.txt refund 77'],
+        fails: ['report.txt refund 77', 'report.txt parseAmount'],
       },
       'everything accepted': {
         files: amount("export const parseAmount = (text) => Math.round(Number.parseFloat(text.replaceAll(',', '')) * 100);\n"),
@@ -187,7 +210,11 @@ const CASES = {
     other: {
       'a word longer than the box is cut off': {
         files: layout(swap(NOTICE, SPLIT, '    word = word.slice(0, inner);\n'), '20, 32, 80'),
-        fails: ['preview.txt c[\\s|-]*a'],
+        fails: ['preview.txt width 20', 'preview.txt width 32'],
+      },
+      'the last row never pushed': {
+        files: layout(swap(NOTICE, '  if (row) rows.push(row);\n', ''), '20, 32, 80'),
+        fails: ['preview.txt width 20', 'preview.txt width 32', 'preview.txt width 80'],
       },
     },
   },

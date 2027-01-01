@@ -56,6 +56,7 @@
     "metrics:followup": "bun scripts/followup-fixes.mjs",
     "eval": "bun scripts/eval-run.mjs",
     "eval:paired": "bun scripts/paired-run.mjs",
+    "eval:parallel": "bun scripts/parallel-run.mjs",
     "sandbox:probe": "bun scripts/sandbox-probe.mjs",
     "ci": "bash scripts/render-diagrams.sh && bun scripts/validate-skill.mjs && bun scripts/validate-agents.mjs && bun scripts/gen-sprite-agents.mjs --check && bun scripts/check-file-size.mjs --all && bun test --timeout 30000 scripts/ && bun scripts/sync-snippets.mjs --check"
   },

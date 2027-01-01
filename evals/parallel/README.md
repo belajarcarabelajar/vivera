@@ -15,7 +15,7 @@ finished while they were not.
 | `<id>/solution/` | A reference solution with all three requests done: files laid over `start/` |
 
 A session has a `key`, a `prompt` and `tests`, the exact names of the hidden tests of its request.
-One session also has `cut_after_edits`: it is stopped after that many file changes, and a later
+One session also has `cut_after_edits`: it is stopped after that many changes to files in `src/`, and a later
 session gets the same request with a half-finished start.
 
 ## When a scenario is fair

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { planWrites } from '../../.claude/hooks/require-progress-meter.mjs';
-import { buildRows, readSignals, renderDetail, renderList } from './session-list.mjs';
+import { bestCopy, buildRows, readSignals, renderDetail, renderList } from './session-list.mjs';
 
 const NOW = Date.parse('2027-01-02T12:00:00Z');
 const H = 3600000;
@@ -29,6 +29,31 @@ describe('which plans are listed', () => {
   });
 });
 
+describe('stale copies', () => {
+  const copy = (done, status = 'Approved') => ({ status, text: '### Task T1: x\n' + '- [x] a\n'.repeat(done) + '- [ ] b\n' });
+  test('the copy with more steps done wins, in either order', () => {
+    expect(bestCopy([copy(1), copy(18)])).toEqual(copy(18));
+    expect(bestCopy([copy(18), copy(1)])).toEqual(copy(18));
+  });
+  test('a finished copy beats one with more ticks', () => {
+    expect(bestCopy([copy(9), copy(2, 'Complete')]).status).toBe('Complete');
+  });
+});
+
+describe('nothing drops out without a sign', () => {
+  test('an ended plan with no file is reported', () => {
+    const lost = [];
+    buildRows({ sessions: [slot('p', 'a', 'merged')], now: NOW, readPlan: () => null, lastActive: () => NOW, onLost: (p) => lost.push(p) });
+    expect(lost).toEqual(['p']);
+    expect(renderList([], { now: NOW, lost: 1 })).toContain('1 plans of ended sessions');
+  });
+  test('a waiting transcript without a listed plan gets its own row', () => {
+    const ask = { plan: null, where: 'shop', last: NOW };
+    const [row] = buildRows({ sessions: [], asks: [ask], now: NOW, readPlan: () => null, lastActive: () => NOW });
+    expect([row.kind, row.plan]).toEqual(['needs', 'shop']);
+  });
+});
+
 describe('labels', () => {
   const kind = (state, opts) => rowsOf([slot('p', 'a', state)], opts)[0].kind;
   test('24 hours without activity turns running into quiet', () => {
@@ -38,6 +63,9 @@ describe('labels', () => {
   test('an open pull request or an unanswered question needs the owner', () => {
     expect(kind('open', { plans: { p: approved }, last: { p: 90 } })).toBe('needs');
     expect(kind('active', { plans: { p: approved }, waiting: ['p'] })).toBe('needs');
+  });
+  test('a finished plan with an open pull request still needs the owner', () => {
+    expect(kind('open', { plans: { p: { text: PLAN, status: 'Complete' } } })).toBe('needs');
   });
   test('a quiet session without a plan file is unclear, a busy one is running', () => {
     expect(kind('isolated', { last: { p: 90 } })).toBe('unclear');
@@ -52,7 +80,7 @@ describe('labels', () => {
 describe('output', () => {
   test('a row shows the label, name, repository, progress, next step and age', () => {
     const out = renderList(rowsOf([slot('2027-01-01-shop-page', 'a', 'active')], { plans: { '2027-01-01-shop-page': approved }, last: { '2027-01-01-shop-page': 50 } }), { now: NOW });
-    expect(out.split('\n')[0]).toBe('QUIET  shop-page  shop  1/2  T2: Upload  2 d');
+    expect(out.split('\n')[0]).toBe('QUIET  shop-page  shop  1/2  T2: send it  2 d');
   });
   test('plans quiet for over 30 days are counted, not dropped, and never when a session is open', () => {
     const rows = rowsOf([slot('old', 'a', 'merged'), slot('held', 'b', 'active')], { plans: { old: approved, held: approved }, last: { old: 31 * 24, held: 31 * 24 } });
@@ -84,6 +112,19 @@ describe('transcript signals', () => {
     const edit = use('Edit', { file_path: '/r/docs/code-plan/plans/2027-01-02-other.md', old_string: 'a', new_string: 'b' });
     expect(signals(claim).plan).toBe('2027-01-01-shop');
     expect(signals(claim, edit).plan).toBe('2027-01-02-other');
+  });
+  test('a companion file and a claim by path name the plan itself', () => {
+    expect(signals(use('Write', { file_path: '/r/docs/code-plan/plans/2027-01-02-other.evidence.md', content: 'x' })).plan).toBe('2027-01-02-other');
+    expect(signals(use('Bash', { command: 'bun scripts/pr-registry.mjs claim --plan docs/code-plan/plans/2027-01-03-path.md --session a' })).plan).toBe('2027-01-03-path');
+  });
+  test('a script that only holds the text stops counting once the session works on', () => {
+    expect(signals(claim, script, use('Poll', {})).waiting).toBe(true);
+    expect(signals(claim, script, use('REPL', { code: 'next()' })).waiting).toBe(false);
+  });
+  test('a notice, a summary, and a subagent record leave the question waiting', () => {
+    const ask = use('AskUserQuestion', {}, 'q1');
+    const user = (extra, content = 'x') => JSON.stringify({ type: 'user', message: { content }, ...extra });
+    expect(signals(ask, user({}, '<task-notification>done'), user({ isMeta: true }), user({ isCompactSummary: true }), user({ isSidechain: true })).waiting).toBe(true);
   });
   test('a direct question waits until its own result arrives', () => {
     const ask = use('AskUserQuestion', { questions: [] }, 'q1');

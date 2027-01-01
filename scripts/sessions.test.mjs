@@ -6,6 +6,7 @@ import path from 'node:path';
 
 const CLI = path.join(import.meta.dirname, 'sessions.mjs');
 const PLAN = '---\nstatus: Approved\n---\n### Task T1: Upload\n- [ ] send it\n';
+const AHEAD = PLAN.replace('- [ ]', '- [x] write it\n- [ ]');
 const rel = (plan) => path.join('docs', 'code-plan', 'plans', `${plan}.md`);
 let root;
 const git = (...args) => {
@@ -28,7 +29,8 @@ beforeAll(() => {
     base: 'main', state: 'active', pr: null, depends_on: [], claimed_at: new Date().toISOString(),
   });
   put(path.join('shop', rel('2027-01-01-main')), PLAN);
-  put(path.join('wt', 'b', rel('2027-01-01-tree')), PLAN);
+  put(path.join('shop', rel('2027-01-01-tree')), PLAN);
+  put(path.join('wt', 'b', rel('2027-01-01-tree')), AHEAD);
   git('init', '-q', '-b', 'main');
   git('commit', '-q', '--allow-empty', '-m', 'start');
   git('switch', '-q', '-c', '2027-01-01-branch/c');
@@ -42,10 +44,22 @@ beforeAll(() => {
 });
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
-test('a plan is found in the main checkout, the session worktree, or the session branch', () => {
+test('each plan is read from its most advanced copy: main checkout, session worktree, or session branch', () => {
+  const before = fs.readFileSync(path.join(root, 'registry.json'), 'utf8');
   const { code, out } = run();
   expect(code).toBe(0);
-  for (const name of ['main', 'tree', 'branch']) expect(out).toMatch(new RegExp(`\\b${name}\\s+shop\\s+0/1`));
+  for (const [name, steps] of [['main', '0/1'], ['tree', '1/2'], ['branch', '0/1']]) expect(out).toMatch(new RegExp(`\\b${name}\\s+shop\\s+${steps}`));
+  expect(fs.readFileSync(path.join(root, 'registry.json'), 'utf8')).toBe(before);
+});
+
+test('a plan file rewritten by a pull does not count as activity', () => {
+  const day = 24 * 3600 * 1000;
+  const old = new Date(Date.now() - 9 * day).toISOString();
+  put('old.json', JSON.stringify({ version: 1, sessions: [{ ...JSON.parse(fs.readFileSync(path.join(root, 'registry.json'), 'utf8')).sessions[0], plan: '2027-01-01-pulled', branch: '2027-01-01-pulled/a', claimed_at: old }] }));
+  put(path.join('shop', rel('2027-01-01-pulled')), PLAN);
+  git('add', rel('2027-01-01-pulled'));
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'pulled'], { cwd: path.join(root, 'shop'), env: { ...process.env, GIT_COMMITTER_DATE: old, GIT_AUTHOR_DATE: old } });
+  expect(run('--registry', path.join(root, 'old.json')).out).toMatch(/^QUIET\s+pulled.*9 d$/m);
 });
 
 test('a question left open in a transcript puts its plan first', () => {

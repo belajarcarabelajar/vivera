@@ -14,16 +14,15 @@ import path from 'node:path';
 import { planWrites } from '../.claude/hooks/require-progress-meter.mjs';
 import { splitFrontmatter } from './lib/plan-issue-render.mjs';
 import { planFileOf } from './lib/registry-plan-file.mjs';
-import { buildRows, LANGS, readSignals, renderDetail, renderList } from './lib/session-list.mjs';
+import { bestCopy, buildRows, ENDED, isFinished, LANGS, readSignals, renderDetail, renderList } from './lib/session-list.mjs';
 import { DEFAULT_REGISTRY, loadRegistry } from './pr-registry.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 // A question older than this is found through its quiet plan instead; reading every old transcript would take minutes.
 const TRANSCRIPT_MS = 3 * 24 * 60 * 60 * 1000;
-// A transcript can pass 700 MB. Its last question sits at the end; only a waiting one is read further back for its plan.
+// A transcript can pass 700 MB. Its last question sits at the end; it is read further back only when that part names no plan.
 const TAIL_BYTES = 2 * 1024 * 1024;
-const WAITING_TAIL_BYTES = 64 * 1024 * 1024;
-const ENDED = new Set(['merged', 'closed']);
+const PLAN_TAIL_BYTES = 32 * 1024 * 1024;
 
 function usage(msg) {
   console.error(`${msg}\nusage: bun scripts/sessions.mjs [name] [--all] [--lang ${LANGS.join('|')}] [--registry <file>] [--transcripts <dir>]`);
@@ -70,19 +69,38 @@ function readTail(file, bytes) {
 }
 const statusOf = (text) => /^status[ \t]*:[ \t]*["']?([^"'#\n]*)/m.exec(splitFrontmatter(text).frontmatter ?? '')?.[1].trim() ?? '';
 
-// The main checkout first, then where an open session may hold the only copy: its worktree, then its branch.
+// The plan files origin/<base> holds, one git call per repository. The last fetched state: nothing is fetched here.
+const onOrigin = new Map();
+function originHas(repo, ref, rel) {
+  const key = `${repo} ${ref}`;
+  if (!onOrigin.has(key)) onOrigin.set(key, new Set((git(repo, ['ls-tree', '-r', '--name-only', ref, '--', 'docs/code-plan/plans/']) ?? '').split('\n')));
+  return onOrigin.get(key).has(rel);
+}
+
+// Every copy of the plan: the main checkout, origin, and where an open session may hold a newer one
+// (its worktree, or its branch when the worktree is gone). bestCopy picks.
 function readPlan(list) {
-  const tries = [...list].reverse();
-  for (const s of tries) {
-    const text = read(planFileOf(s, ROOT));
-    if (text !== null) return { text, status: statusOf(text) };
+  const copies = [];
+  const add = (text) => text !== null && copies.push({ text, status: statusOf(text) });
+  for (const s of list) {
+    const repo = s.plan_repo ?? s.repo ?? ROOT;
+    const file = planFileOf(s, ROOT);
+    const rel = path.relative(repo, file);
+    const ref = `origin/${s.base ?? 'main'}`;
+    add(read(file));
+    if (copies.some(isFinished)) break;
+    if (originHas(repo, ref, rel)) add(git(repo, ['show', `${ref}:${rel}`]));
+    if (!ENDED.has(s.state)) add(read(path.join(s.worktree, rel)) ?? git(s.repo ?? ROOT, ['show', `${s.branch}:${rel}`]));
   }
-  for (const s of tries.filter((x) => !ENDED.has(x.state))) {
-    const rel = path.relative(s.plan_repo ?? s.repo ?? ROOT, planFileOf(s, ROOT));
-    const text = read(path.join(s.worktree, rel)) ?? git(s.repo ?? ROOT, ['show', `${s.branch}:${rel}`]);
-    if (text !== null) return { text, status: statusOf(text) };
-  }
-  return null;
+  return bestCopy(copies);
+}
+
+// When a person or agent last changed the plan. A pull rewrites the file's mtime, so a clean tracked file counts by its commit.
+function planChanged(file) {
+  const dir = path.dirname(file);
+  if (!fs.existsSync(file)) return 0;
+  const commit = Number(git(dir, ['log', '-1', '--format=%ct', '--', file]) ?? 0) * 1000;
+  return commit && git(dir, ['status', '--porcelain', '--', file]) === '' ? commit : mtime(file);
 }
 
 function transcripts(dir, now) {
@@ -102,10 +120,13 @@ function main(argv) {
   const now = Date.now();
   const { sessions } = loadRegistry(opts.registry);
   const waiting = new Set();
+  const asks = [];
+  let lost = 0;
   const seen = new Map();
   for (const file of fs.existsSync(opts.transcripts) ? transcripts(opts.transcripts, now) : []) {
     let s = readSignals(readTail(file, TAIL_BYTES), { planWrites });
-    if (s.waiting && !s.plan) s = readSignals(readTail(file, WAITING_TAIL_BYTES), { planWrites });
+    if (!s.plan && fs.statSync(file).size > TAIL_BYTES) s = { ...readSignals(readTail(file, PLAN_TAIL_BYTES), { planWrites, planOnly: true }), waiting: s.waiting };
+    if (s.waiting) asks.push({ plan: s.plan, where: path.basename(path.dirname(file)).split('-').filter(Boolean).pop() ?? '-', last: mtime(file) });
     if (!s.plan) continue;
     if (s.waiting) waiting.add(s.plan);
     seen.set(s.plan, Math.max(seen.get(s.plan) ?? 0, mtime(file)));
@@ -113,11 +134,11 @@ function main(argv) {
   const lastActive = (plan, list) => Math.max(seen.get(plan) ?? 0, ...list.map((s) => {
     const commit = ENDED.has(s.state) ? 0 : Number(git(s.repo ?? ROOT, ['log', '-1', '--format=%ct', s.branch, '--']) ?? 0) * 1000;
     // closed_at is left out: closing an old record is bookkeeping, not work on the plan.
-    return Math.max(Date.parse(s.merged_at ?? s.claimed_at) || 0, commit, mtime(planFileOf(s, ROOT)));
+    return Math.max(Date.parse(s.merged_at ?? s.claimed_at) || 0, commit, planChanged(planFileOf(s, ROOT)));
   }));
-  const rows = buildRows({ sessions, readPlan, lastActive, waiting, now });
+  const rows = buildRows({ sessions, readPlan, lastActive, waiting, asks, onLost: () => lost++, now });
   if (!opts.name) {
-    console.log(renderList(rows, { lang: opts.lang, now, showOld: opts.all }));
+    console.log(renderList(rows, { lang: opts.lang, now, showOld: opts.all, lost }));
     return 0;
   }
   const hits = rows.filter((r) => r.plan.includes(opts.name) || r.sessions.some((s) => s.session.includes(opts.name)));

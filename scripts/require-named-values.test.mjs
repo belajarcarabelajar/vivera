@@ -104,6 +104,12 @@ describe("stays quiet", () => {
     expect(run([SHIP, ASK, OTHER], "The client is done. Should I rename the variable?")).toBeNull();
   });
 
+  test("within a second when the user typed one very long word", () => {
+    const started = performance.now();
+    expect(run([SHIP, user("Decode " + "A".repeat(100_000)), OTHER])).toBeNull();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   test("on the stop right after a block", () => {
     expect(run([SHIP, ASK, OTHER], DONE, { stop_hook_active: true })).toBeNull();
   });

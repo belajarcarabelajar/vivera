@@ -19,7 +19,7 @@ const NO_SECTION = /no "## Open risks" section with the word none, or a list or 
 const THREE = '`'.repeat(3);
 
 test('the word none passes in any letter case, with a period, bold, as a list item, or above a divider', () => {
-  for (const text of ['none', 'None.', 'NONE', '**None.**', '- none', '* None.', 'none\n\n---']) passes(text);
+  for (const text of ['none', 'None.', 'NONE', '**None.**', '- none', '* None.', 'none\n\n---', '- None known.', 'No open risks.', 'None.\n<!-- checked\ntwice -->']) passes(text);
   passes('none', '### OPEN Risks');
   assert.deepEqual(requestCheck(withRisks('None.').replaceAll('\n', '\r\n')), {}, 'CRLF');
 });

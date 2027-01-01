@@ -166,7 +166,7 @@ function typedText(record) {
   if (queued ? record.attachment.origin?.kind !== "human" : record.type !== "user" || record.isMeta || record.isCompactSummary) return "";
   if (!queued && (record.origin?.kind ?? "human") !== "human") return "";
   return textsOf(queued ? record.attachment.prompt : record.message?.content).join("\n")
-    .replace(/<\/?command-args>/g, " ").replace(HARNESS_BLOCK, " ").replace(/\S+:\/\/\S+/g, " ");
+    .replace(/<\/?command-args>/g, " ").replace(HARNESS_BLOCK, " ").replace(/(?<!\S)\S+:\/\/\S+/g, " ");
 }
 
 // An edit is searched as JSON, and REPL code holds strings of its own, so a name may follow an escaped

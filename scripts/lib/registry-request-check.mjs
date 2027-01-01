@@ -121,7 +121,7 @@ function isFilled(followUp) {
 
 function riskProblems(body) {
   const { tables, rest } = splitTables(sectionLines(body, RISKS).map((line) => (DIVIDER.test(line) ? '' : line)));
-  if (!tables.length && /^(?:[-+] *)?none$/i.test(plain(rest.join(' ')))) return [];
+  if (!tables.length && /^(?:[-+] *)?(?:none(?: known)?|no open risks)$/i.test(plain(rest.join(' ').replace(/<!--.*?-->/g, '')))) return [];
   const risks = tables.flatMap(({ header, rows }) => rows.map((cells) => ({
     name: cells[Math.max(header.indexOf('risk'), 0)],
     followUps: cells.filter((_, i) => FOLLOW_UP.test(header[i] ?? '')),

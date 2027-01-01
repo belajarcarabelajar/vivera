@@ -1,0 +1,1 @@
+../../.claude/hooks/guard-outward.mjs

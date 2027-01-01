@@ -23,7 +23,7 @@ hooks:
 
 # Vivera
 ## First Moves
-1. Classify the task (Step 1 below) before any tool call, and say the path aloud: light or full. Every task that is not light, and every doubt, is full.
+1. Classify the task (Step 1 below) before any tool call, and say the path aloud: light or full. Every task that is not light, and every doubt about a condition of the light path, is full.
 2. Light path: your first tool call reads `../vivera-rules/references/11-light-path.md`, a path relative to this skill's base directory, with the file read tool. Nothing runs before it. That file replaces moves 3 to 6 until the task leaves the light path. If it cannot be read, take the full path.
 3. Full path: Your first tool call loads `vivera-rules` with the skill tool. Nothing runs before it.
 4. Load `vivera-tdd` before the first command that runs a test, including a run that only shows a failure that already exists.
@@ -70,7 +70,7 @@ Before first question: classify task, state classification aloud.
 | Architectural | New project/subsystem, restructures components, alters shared interfaces. | No existing flow to change |
 Rule: doubt → heavier path. Ratchet is one-way — hidden complexity mid-task upgrades path. Nothing downgrades.
 
-Light path: a Bounded task is light when all of these hold: one behaviour; at most two source files plus their tests (for a bug, the faulty place is already known); no migration, deletion of stored data, payment, personal data, dependency change, security or auth surface, deploy, or published text (page copy, docs, a changelog, a post). Decide from the request and what is already in context; a condition you cannot confirm does not hold. A light task reads only `../vivera-rules/references/11-light-path.md` instead of loading `vivera-rules`, `vivera-brainstorm`, `vivera-tdd` and `vivera-ship` (`vivera-ship` is still loaded before the first commit of a pull request). As soon as one condition stops holding, load `vivera-rules` and the skill of the current phase, and stay on the full path: a task never returns to light.
+Light path: this is the normal path for a Bounded task. A Bounded task is light when all of these hold: one session can finish it without subagents for the writing and without a written plan; for a bug, the faulty place is already known; and it has no migration, deletion of stored data, payment (charging or refunding money), new place where personal data is kept or sent, dependency change, security or auth surface, deploy, or published text (page copy, a changelog, a post). The number of files does not decide it, and the README or docs of the repository that describe the change belong to it. Decide from the request and what is already in context; a condition you cannot confirm does not hold. A light task reads only `../vivera-rules/references/11-light-path.md` instead of loading `vivera-rules`, `vivera-brainstorm`, `vivera-tdd` and `vivera-ship`, also when it ends in a pull request. As soon as one condition stops holding, load `vivera-rules` and the skill of the current phase, and stay on the full path: a task never returns to light.
 
 Test-later mode: when the owner asks to see the result before the tests ("kilat", "test belakangan", "test later"), feature work on the Bounded or Architectural path follows `vivera-tdd` 4.2 instead of the RED-first cycle. The design states `Mode: test-later`, and the pull request still waits for green tests. Never chosen by the agent, never for a bug fix or an overnight run.
 

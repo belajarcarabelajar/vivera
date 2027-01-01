@@ -20,8 +20,8 @@
 // redirected into a shell, a command sent over ssh, a $( ) inside a heredoc body, a target held in
 // a variable this command line does not set or printed by another program, a default branch with
 // another name, an upstream or push config that sends a bare push elsewhere, a shortened long
-// option (--forc), a git checkout of a deleted file, which looks like a branch switch, and other gh
-// api writes, such as moving or deleting a ref.
+// option (--forc), a git checkout of a deleted file, which looks like a branch switch, a switch
+// followed by a cd into a subfolder, and other gh api writes, such as moving or deleting a ref.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -47,7 +47,7 @@ const VALUED = {
   "update-ref": ["-m"],
 };
 // The names and lookups that stand for the checked-out branch.
-const HERE = /^(?:HEAD|@|\$\(\s*git (?:-C \S+ )?(?:branch --show-current|(?:rev-parse --abbrev-ref|symbolic-ref (?:-q )?--short) HEAD)(?: 2>\/dev\/null)?\s*\))$/;
+const HERE = /^(?:HEAD|@|\$\(\s*git (?:-C \S+ )?(?:branch --show-current|(?:rev-parse --abbrev-ref|symbolic-ref (?:-q )?--short) (?:HEAD|@))(?: 2>\/dev\/null)?\s*\))$/;
 const HEREDOC = /<<(-?)[ \t]*((?:'[^'\n]*'|"[^"\n]*"|\\.|[^\s;&|()<>'"\\])+)/y;
 
 // Splits a command line into commands, each an array of words, in the order the shell runs them.
@@ -265,7 +265,7 @@ export function refusal(command, cwd, branchOf = checkedOutBranch) {
     let repo = shell.dir;
     let k = 0;
     while (args[k]?.startsWith("-")) {
-      if (args[k] === "-C") repo = path.resolve(repo, tildePath(args[k + 1] ?? ""));
+      if (args[k] === "-C" && !args[k + 1]?.includes("$")) repo = path.resolve(repo, tildePath(args[k + 1] ?? ""));
       k += GIT_GLOBALS.includes(args[k]) ? 2 : 1;
     }
     const [sub, ...rest] = args.slice(k);
@@ -278,11 +278,11 @@ export function refusal(command, cwd, branchOf = checkedOutBranch) {
       case "switch": {
         const [now, before] = shell.switched.get(repo) ?? [branchOf(repo), branchOf(repo, "@{-1}")];
         const made = rest.findIndex((a) => /^(?:-[bBcC]|--(?:force-)?create|--orphan)$/.test(a));
-        const to = made >= 0 ? rest[made + 1] : pos.length === 1 && !rest.includes("--") ? pos[0] : ".";
+        const to = (made >= 0 ? rest[made + 1] : pos.length === 1 && !rest.includes("--") && pos[0]) || ".";
         // git checkout also takes a path, which leaves the branch as it is.
         const isPath = HERE.test(to) || (sub === "checkout" && existsSync(path.resolve(repo, to)));
         if (to === "-") shell.switched.set(repo, [before, now]);
-        else if (made >= 0 || (to !== "." && !isPath)) shell.switched.set(repo, [to, now]);
+        else if (to !== "." && (made >= 0 || !isPath)) shell.switched.set(repo, [to, now]);
         return null;
       }
       case "push":

@@ -117,6 +117,7 @@ describe("refused", () => {
     'git push origin "HEAD:`git branch --show-current`"', "git checkout . && git push", "git checkout HEAD && git push",
     "(cd /feature && git log -1); git push", 'cd "$(git rev-parse --show-toplevel)" && git push',
     'cd "$WORKTREE" && git push', "git checkout -b x && git checkout - && git push", "(git checkout feature); git push",
+    'git -C "$(git rev-parse --show-toplevel)" push', "git push origin $(git rev-parse --abbrev-ref @)", "git checkout -b; git push",
   ]) {
     test("on main: " + command, () => expect(judge(command, "main")).toBe("git push to the default branch"));
   }

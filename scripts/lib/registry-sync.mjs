@@ -7,7 +7,7 @@
 //
 //   reconcile [--dry-run] [--stale-days N] [--close-stale] [--no-cleanup]
 //   claim ... --worktree
-//   open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--owner-waiver <words>] [--no-request-check <reason>] [--draft]
+//   open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--owner-waiver <words>] [--size-waiver <words>] [--no-request-check <reason>] [--draft]
 //   open <session> --branch <head-branch> ... [--gate-waiver <reason>]   (an extra PR)
 
 import { spawnSync } from 'node:child_process';
@@ -18,7 +18,7 @@ import { addExtra, applyExtras, extraTarget, openExtras, readExtras } from './re
 import { maskUserinfo } from './sync-guards.mjs';
 import { closeoutVerdict, resolveMergeRepo } from './closeout-verdict.mjs';
 import { runCleanup } from './session-cleanup.mjs';
-import { bodyWithReview, codeLines, gateLine, gateRefusal, reviewEvidence, sizeEvidence } from './registry-evidence.mjs';
+import { bodyWithReview, gateLine, gateRefusal, prCodeLines, reviewEvidence, sizeEvidence } from './registry-evidence.mjs';
 import { requestCheck } from './registry-request-check.mjs';
 
 const DAY_MS = 86400000;
@@ -312,7 +312,7 @@ export function openPr({ registryPath, rootDir, positional, flags }) {
     console.error(`❌ ${request.error}`);
     return 2;
   }
-  const size = sizeEvidence({ lines: codeLines(cwd, `origin/${s.base}`, s.branch), waiver: flags['size-waiver'], base: `origin/${s.base}` });
+  const size = sizeEvidence({ lines: prCodeLines(cwd, `origin/${s.base}`, s.branch), waiver: flags['size-waiver'], base: `origin/${s.base}` });
   if (size.error) {
     console.error(`❌ ${size.error}`);
     return 2;

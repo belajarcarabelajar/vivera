@@ -16,11 +16,14 @@ const COST_TARGETS = {
   startupPrefixShare: { label: 'startup-prefix share of subagents', target: 0.4 },
 };
 
-// A null value was not measured, so its status is unknown, never within.
-export function costTargets(values) {
+// A null value was not measured, so its status is unknown, never within. The same holds for a cost
+// that leaves calls without a price out: it is a lower bound, which can only prove "over".
+export function costTargets(values, { costIsPartial = false } = {}) {
   return Object.fromEntries(Object.entries(COST_TARGETS).map(([key, { target }]) => {
     const value = values[key];
-    return [key, { value, target, status: value === null ? 'unknown' : value > target ? 'over' : 'within' }];
+    const isLowerBound = costIsPartial && key === 'costUsdPerMergedPr';
+    const status = value !== null && value > target ? 'over' : value === null || isLowerBound ? 'unknown' : 'within';
+    return [key, { value, target, status }];
   }));
 }
 

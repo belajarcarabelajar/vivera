@@ -75,6 +75,13 @@ describe('summarize', () => {
     expect(targets.startupPrefixShare).toEqual({ value: null, target: 0.4, status: 'unknown' });
   });
 
+  test('a cost that leaves unpriced calls out is unknown, unless it is already over', () => {
+    const withUnpriced = (input) => ({ ...main, calls: [call('m1', input), { ...call('m2', 1000), model: 'model-without-a-price' }] });
+    const status = (input) => sum([withUnpriced(input)], [], { sessions: [MERGED] }).targets.costUsdPerMergedPr;
+    expect(status(1000)).toEqual({ value: 0.004, target: 8, status: 'unknown' });
+    expect(status(2500000)).toEqual({ value: 10, target: 8, status: 'over' });
+  });
+
   test('no sessions at all leaves every target unknown', () => {
     expect(Object.values(sum([], [], null).targets).map((t) => t.status)).toEqual(['unknown', 'unknown', 'unknown']);
   });

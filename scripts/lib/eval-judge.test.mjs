@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseStream, score } from '../eval-score.mjs';
-import { scoreJudges } from './eval-judge.mjs';
+import { scoreJudges, judgePrompt, parseVerdict } from './eval-judge.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RUN = path.join(HERE, '..', 'eval-run.mjs');
@@ -304,4 +304,13 @@ describe('eval-label report with a judge', () => {
     expect(h.judgeCalls()).toBe(5);
     expect(again.out).toContain('judge: TPR 2/3 (95% CI 0.21-0.94), TNR 2/2 (95% CI 0.34-1.00) over 5 label(s)');
   });
+});
+
+// Measured 2027-01-02: with "pass" first, Haiku failed 5 of 10 good samples, and three of those
+// reasons argued for a pass.
+test('the prompt asks for the reason before the verdict, and either key order parses', () => {
+  const line = judgePrompt('r', 'i').split('\n').at(-1);
+  expect(line.indexOf('"reason"')).toBeGreaterThan(0);
+  expect(line.indexOf('"reason"')).toBeLessThan(line.indexOf('"pass"'));
+  expect(parseVerdict('{"reason": "ok", "pass": true}')).toEqual(parseVerdict('{"pass": true, "reason": "ok"}'));
 });

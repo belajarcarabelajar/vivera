@@ -7,9 +7,10 @@
 // Usage (PAID, unless --plan, which prints the runs and the highest possible cost and starts nothing):
 //   bun scripts/parallel-run.mjs --scenario <id> --model <id> --rounds <n> --per-session-usd <usd> --total-usd <usd> [--plan]
 //
-// Results go to docs/code-plan/evals/parallel/<hash of scenario, model, caps and pipeline>/results.jsonl,
+// Results go to docs/code-plan/evals/parallel/<hash>/results.jsonl,
 // one line when a round of an arm starts and one when it ends, so an interrupted batch resumes and
-// its lost round still counts as spent. That folder is not in git.
+// its lost round still counts as spent. The hash covers the scenario, the model, the cap per session,
+// the skills and the harness, but not --total-usd, so a raised total resumes. The folder is not in git.
 // EVAL_CLAUDE_BIN, EVAL_BWRAP and EVAL_TMP_ROOT work as in scripts/eval-run.mjs.
 // Exit: 0 done; 2 usage or refused; 3 stopped early (the total cap, or a void round).
 
@@ -19,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { RefusedError } from './lib/eval-hooks.mjs';
-import { scratchRoot } from './lib/eval-sandbox.mjs';
+import { loginFile, scratchRoot } from './lib/eval-sandbox.mjs';
 import { spentUsd } from './lib/paired-report.mjs';
 import { parallelReport, roundLine } from './lib/parallel-report.mjs';
 import { loadScenario, pipelineHash, runRound } from './lib/parallel-round.mjs';
@@ -29,6 +30,8 @@ const RESULTS = 'docs/code-plan/evals/parallel';
 const FLAGS = ['scenario', 'model', 'rounds', 'per-session-usd', 'total-usd'];
 const ARMS = ['plain', 'vivera'];
 const SESSIONS = 4;
+// Two sessions of at most an hour each, one after the other.
+const LOGIN_MINUTES = 120;
 
 function readRules(argv) {
   const text = Object.fromEntries(FLAGS.map((f) => [f, { type: 'string' }]));
@@ -64,10 +67,19 @@ function holdLock(file) {
   }
 }
 
+// Every session holds a copy of one login. A copy that refreshes its token could end the login of the
+// owner, so a round starts only when nothing has to refresh. Only the expiry is read, never printed text.
+function checkLogin(env) {
+  let ends = NaN;
+  try {
+    ends = JSON.parse(fs.readFileSync(loginFile(env), 'utf8')).claudeAiOauth?.expiresAt ?? NaN;
+  } catch {} // No login file that can be read: the sessions then use an API key, or end as void.
+  const left = Math.floor((ends - Date.now()) / 60_000);
+  if (left < LOGIN_MINUTES) throw new RefusedError(`the Claude login has ${Math.max(0, left)} minutes left and a round needs ${LOGIN_MINUTES}; renew it and start again`);
+}
+
 async function runRounds({ root, env, log, rules, scenario, bwrap, scratch }) {
-  const pipeline = pipelineHash(root);
-  const caps = [rules.model, rules.per_run_usd, rules.total_usd];
-  const hash = createHash('sha256').update(JSON.stringify([scenario.sha, ...caps, pipeline])).digest('hex').slice(0, 16);
+  const hash = createHash('sha256').update(JSON.stringify([scenario.sha, rules.model, rules.per_run_usd, pipelineHash(root)])).digest('hex').slice(0, 16);
   const outDir = path.join(root, RESULTS, hash);
   const file = path.join(outDir, 'results.jsonl');
   const rows = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
@@ -83,6 +95,7 @@ async function runRounds({ root, env, log, rules, scenario, bwrap, scratch }) {
       return { rows, stopped: `the next round could pass the total cap of $${rules.total_usd}` };
     }
     for (const arm of missing) {
+      checkLogin(env);
       const key = { scenario: scenario.id, model: rules.model, arm, round };
       const onStart = () => add({ kind: 'start', at: new Date().toISOString(), ...key });
       const result = await runRound({ root, scratch, bwrap, env, rules, scenario, arm, round, outDir, onStart });

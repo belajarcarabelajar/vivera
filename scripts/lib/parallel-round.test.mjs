@@ -1,6 +1,6 @@
 // scripts/lib/parallel-round.test.mjs
 //
-// The parts of a parallel round that need no session: the cut, the STATUS line, and the shared
+// The parts of a parallel round that need no session: the scenario, the cut, the STATUS line, and the shared
 // folder, in which the real registry and the real cleanup of this checkout run.
 
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { childEnv, runInGroup } from './eval-sandbox.mjs';
 import { PEEK } from './paired-arm.mjs';
-import { claimOf, cutWatcher, prepareShared } from './parallel-round.mjs';
+import { claimOf, filesWith, loadScenario, prepareShared } from './parallel-round.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const roots = [];
@@ -34,37 +34,48 @@ describe('the STATUS line', () => {
 });
 
 describe('the cut', () => {
-  const use = (id, name, file) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input: { [name === 'NotebookEdit' ? 'notebook_path' : 'file_path']: file } }] } });
-  const done = (id, error) => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: error }] } });
-  const feed = (w, ...lines) => lines.map((l) => w.watch(Buffer.from(`${l}\n`)));
-
-  test('counts changes under src/ of the checkout or a worktree, and only once they happened', () => {
-    const w = cutWatcher(3, '/x/src/repo/project');
-    const files = [['Edit', '/x/src/repo/project/README.md'], ['Read', '/x/src/repo/project/src/a.mjs'], ['Write', 'src/a.mjs'], ['NotebookEdit', '/x/src/repo/project-wt/s/src/a.ipynb']];
-    expect(files.flatMap(([name, f], i) => feed(w, use(`t${i}`, name, f), done(`t${i}`)))).toEqual(Array(8).fill(false));
-    expect(feed(w, use('bad', 'Edit', 'src/a.mjs'), done('bad', true), use('last', 'Edit', '/tmp/wt/src/b.mjs'), done('last'))).toEqual([false, false, false, true]);
-    expect(w.reason).toBe('edits');
+  test('counts files under src/ with the text in any case, and one path in two checkouts once', () => {
+    const dir = fs.mkdtempSync('/tmp/several-files-');
+    roots.push(dir);
+    const count = () => [...filesWith(dir, 'deliver')].sort();
+    for (const f of ['project/test/a.mjs', 'project/README.md', 'project/node_modules/p/src/a.mjs', 'project/.git/src/a.mjs', 'origin.git/src/a.mjs']) put(path.join(dir, f), 'deliver');
+    put(path.join(dir, 'project/src/a.mjs'), 'plain');
+    expect(count()).toEqual([]);
+    for (const f of ['project/src/a.mjs', 'project-wt/s/src/a.mjs', 'project-wt/s/src/deep/b.mjs']) put(path.join(dir, f), 'the DELIVERY');
+    expect(count()).toEqual(['src/a.mjs', 'src/deep/b.mjs']);
+    expect(filesWith(path.join(dir, 'gone'), 'deliver').size).toBe(0);
   });
 
-  test('three edits under test/ do not cut, and the first one under src/ after them counts as one', () => {
-    const w = cutWatcher(3, '/p');
-    const edits = ['test/a.test.mjs', '/p/test/b.test.mjs', '/p-wt/s/test/c.test.mjs', 'src/a.mjs', 'src/b.mjs', 'src/c.mjs'];
-    expect(edits.map((f, i) => feed(w, use(`t${i}`, 'Edit', f), done(`t${i}`)).at(-1))).toEqual([false, false, false, false, false, true]);
-  });
-
-  test('reads a line that arrives in two pieces', () => {
-    const w = cutWatcher(1, '/p');
-    const text = Buffer.from(`${use('t', 'Write', 'src/é.mjs')}\n${done('t')}\n`);
-    const at = text.indexOf(0xa9);
-    expect([w.watch(text.subarray(0, at)), w.watch(text.subarray(at))]).toEqual([false, true]);
-  });
-
-  test('stopWhen kills the whole process group and keeps what was printed', async () => {
+  test('a signal kills the whole process group and keeps what was printed', async () => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 300);
     const started = Date.now();
-    const end = await runInGroup('/bin/sh', ['-c', 'echo one; sleep 20 & sleep 20'], { cwd: '/', env: process.env, timeoutMs: 15_000, stopWhen: (d) => d.toString().includes('one') });
-    expect([end.stdout, end.timedOut]).toEqual(['one\n', false]);
+    const end = await runInGroup('/bin/sh', ['-c', 'echo one; sleep 20 & sleep 20'], { cwd: '/', env: process.env, timeoutMs: 15_000, signal: stop.signal });
+    expect([end.stdout, end.status, end.timedOut]).toEqual(['one\n', null, false]);
     expect(Date.now() - started).toBeLessThan(10_000);
   });
+});
+
+describe('a scenario is refused', () => {
+  const real = path.join(ROOT, 'evals/parallel/bakery-orders');
+  const load = (change) => {
+    const root = fs.mkdtempSync('/tmp/several-scenario-');
+    roots.push(root);
+    const dir = path.join(root, 'evals/parallel/bakery-orders');
+    fs.cpSync(real, dir, { recursive: true });
+    const s = JSON.parse(fs.readFileSync(path.join(dir, 'scenario.json'), 'utf8'));
+    change(s, dir);
+    put(path.join(dir, 'scenario.json'), JSON.stringify(s));
+    return () => loadScenario(root, 'bakery-orders');
+  };
+
+  test('only when something is wrong: the real one loads', () => { expect(load(() => {})().names).toHaveLength(22); });
+  for (const [name, change, why] of [
+    ['without a cut', (s) => { delete s.sessions[1].cut_when; }, 'exactly one session'],
+    ['with two cuts', (s) => { s.sessions[0].cut_when = s.sessions[1].cut_when; }, 'exactly one session'],
+    ['when its start has the text', (s, dir) => put(path.join(dir, 'start/NOTES.md'), 'We Deliver'), 'already in start/'],
+    ['when its solution has the text in too few files', (s) => { s.sessions[1].cut_when.files = 5; }, 'too few files'],
+  ]) test(name, () => { expect(load(change)).toThrow(why); });
 });
 
 test('a call that names the folder of either kind of scenario counts as a look', () => {

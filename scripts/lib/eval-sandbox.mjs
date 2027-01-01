@@ -66,9 +66,9 @@ const PIPE_GRACE_MS = 2000;
 /**
  * Runs cmd in its own process group and resolves with its stdout. On timeout, and
  * again once the leader exits, the whole group gets SIGKILL, so no descendant
- * outlives the run. stopWhen sees each piece of stdout and kills the group by returning true.
+ * outlives the run. An aborted signal kills the group as well.
  */
-export function runInGroup(cmd, args, { cwd, env, timeoutMs, stopWhen }) {
+export function runInGroup(cmd, args, { cwd, env, timeoutMs, signal }) {
   return new Promise((resolve) => {
     const chunks = [];
     let timedOut = false;
@@ -97,10 +97,8 @@ export function runInGroup(cmd, args, { cwd, env, timeoutMs, stopWhen }) {
       timedOut = true;
       killGroup();
     }, timeoutMs);
-    child.stdout.on('data', (d) => {
-      chunks.push(d);
-      if (stopWhen?.(d)) killGroup();
-    });
+    signal?.addEventListener('abort', killGroup);
+    child.stdout.on('data', (d) => chunks.push(d));
     child.stderr.resume();
     child.on('error', (err) => finish({ stdout: '', status: null, timedOut: false, spawnError: err }));
     child.on('exit', () => killGroup());
@@ -132,6 +130,9 @@ function resolveBin(bin, envPath = '') {
   throw new Error(`${bin} not found on PATH`);
 }
 
+/** The login a run gets a copy of. */
+export const loginFile = (env, home = os.homedir()) => path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), '.credentials.json');
+
 /**
  * The bwrap command line for one claude run, and its env. claude's state goes to a
  * per-run config dir inside the run dir holding only a copy of the credentials, so
@@ -142,7 +143,7 @@ export function sandboxCommand({ bwrap, runDir, bin, args, env, home = os.homedi
   const real = resolveBin(bin, env.PATH);
   const configDir = path.join(runDir, 'claude-config');
   fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
-  const creds = path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), '.credentials.json');
+  const creds = loginFile(env, home);
   if (fs.existsSync(creds)) {
     const dest = path.join(configDir, '.credentials.json');
     fs.copyFileSync(creds, dest);

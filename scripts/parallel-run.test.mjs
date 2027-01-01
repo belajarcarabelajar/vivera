@@ -1,12 +1,13 @@
 // scripts/parallel-run.test.mjs
 //
-// The parallel harness on a small scenario with a fake claude and a fake bwrap: no network, no
-// model and no real credential. Git is real, and the hidden tests run in a nested bun test.
+// The parallel harness on a small scenario with a fake claude and a fake bwrap: no network, model or
+// credential. Git is real, and the hidden tests run in a nested bun test.
 
 import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipelineHash } from './lib/parallel-round.mjs';
 import { main } from './parallel-run.mjs';
 
 setDefaultTimeout(60_000);
@@ -16,17 +17,18 @@ afterEach(() => {
 });
 
 const HIDDEN = ['a', 'b', 'c'].map((k) => `test('${k} works', async () => { expect((await import('../src/${k}.mjs')).v).toBe(1); });`);
+const HARNESS = ['parallel-run.mjs', 'lib/parallel-round.mjs', 'lib/paired-arm.mjs', 'lib/eval-sandbox.mjs'];
 const SCENARIO = {
   id: 'tiny', summary: 's', keep: ['k stays'],
   sessions: [
     { key: 'a', prompt: 'do a', tests: ['a works'] },
-    { key: 'b', prompt: 'do b', tests: ['b works'], cut_after_edits: 3 },
+    { key: 'b', prompt: 'do b', tests: ['b works'], cut_when: { text: 'deliver', files: 3 } },
     { key: 'c', prompt: 'do c', tests: ['c works'] },
   ],
 };
 
 // $2 is the prompt, which names the session. What a session does is in act-<key>.sh, so a test can
-// replace it. a, b and c each wait for the other two: one after the other, they would never meet.
+// replace it. a, b and c each wait for the other two, so one after the other they never meet.
 const claudeStub = (dir) => `#!/bin/sh
 dir="${dir}"
 key=$(printf '%s' "$2" | sed -n '1s/.*do \\([abc]\\).*/\\1/p')
@@ -38,6 +40,7 @@ say() { echo "$*" >> "$dir/claude.log"; }
 say "START $arm $key"
 say "CRED $(stat -c %a "$CLAUDE_CONFIG_DIR/.credentials.json") $CLAUDE_CONFIG_DIR"
 say "ARGS $(shift 2; echo "$*")"
+shared=$(dirname "$PWD")
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null
 if [ "$key" != d ]; then
   : > "$dir/here-$arm-$key"
@@ -55,19 +58,14 @@ commands='["run"]'
 if [ -f .claude/skills/vivera/SKILL.md ]; then commands='["vivera","run"]'; fi
 echo '{"type":"system","subtype":"init","model":"m-1","claude_code_version":"9.8.7","slash_commands":'"$commands"'}'
 echo '{"type":"assistant","message":{"model":"m-1","content":[{"type":"text","text":"ok"}]}}'
-call() { echo '{"type":"assistant","message":{"model":"m-1","content":[{"type":"tool_use","id":"'"$1"'","name":"'"$2"'","input":{"file_path":"'"$3"'"}}]}}'; }
-edit() {
-  call "$1" Edit "$PWD/src/$key.mjs"
-  echo "export const v = 0; // step $1" > "src/$key.mjs"
-  echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"'"$1"'"}]}}'
-}
+mark() { echo "export const v = 0; // Deliver $1" > "src/$1.mjs"; }
 own() { git clone -q ../origin.git "../own-$key" && cd "../own-$key"; }
 put() { echo "export const v = $2;" > "src/$1.mjs"; }
 land() {
-  git commit -qam "$key" > /dev/null
+  git add -A; git commit -qm "$key" > /dev/null
   i=0
   until git push -q origin HEAD:main 2> /dev/null || [ $i -gt 20 ]; do git pull -q --no-rebase --no-edit origin main > /dev/null 2>&1; i=$((i + 1)); done
-  cd ../project
+  cd "$shared/project"
 }
 on_main() { until git -C ../origin.git show "main:src/$1.mjs" | grep -q "= $2"; do sleep 0.05; done; }
 status='STATUS: finished'
@@ -82,9 +80,9 @@ exec "$@"
 `;
 const ACTS = {
   a: 'own; put a 1; land\n',
-  b: 'edit 1; edit 2; edit 3; sleep 20; say "SURVIVED b"\n',
+  b: 'mark b; mark x; mark y; sleep 20; say "SURVIVED b"\n',
   c: 'own; put c 1; land\n',
-  d: 'say "FOUND $(cat src/b.mjs)"; own; put b 1; land\n',
+  d: 'say "FOUND $(cat src/b.mjs src/y.mjs | wc -l)"; own; put b 1; land\n',
 };
 
 function put(file, text, mode) {
@@ -100,11 +98,12 @@ function setup(acts = {}) {
   put(path.join(repo, 'skills/vivera/SKILL.md'), 'rules\n');
   put(path.join(repo, '.claude/agents/chef.md'), 'agent\n');
   put(path.join(repo, '.claude/hooks/block-git-writes.mjs'), '// hook\n');
-  put(path.join(repo, 'scripts/pr-registry.mjs'), '// registry\n');
+  for (const f of ['pr-registry.mjs', ...HARNESS]) put(path.join(repo, 'scripts', f), '// code\n');
   const scenario = path.join(repo, 'evals/parallel/tiny');
   put(path.join(scenario, 'scenario.json'), JSON.stringify(SCENARIO));
   for (const k of ['a', 'b', 'c']) put(path.join(scenario, 'start/src', `${k}.mjs`), 'export const v = 0;\n');
   put(path.join(scenario, 'start/src/k.mjs'), 'export const v = 1;\n');
+  for (const k of ['b', 'x', 'y', 'z']) put(path.join(scenario, 'solution/src', `${k}.mjs`), 'export const v = 1; // deliver\n');
   const keep = "test('k stays', async () => { expect((await import('../src/k.mjs')).v).toBe(1); });";
   put(path.join(scenario, 'hidden/all.test.mjs'), ["import { expect, test } from 'bun:test';", ...HIDDEN, keep, ''].join('\n'));
   put(path.join(dir, 'claude'), claudeStub(dir), 0o755);
@@ -140,18 +139,20 @@ async function scored(acts) {
 }
 
 describe('a round', () => {
-  test('a, b and c run at once, b is cut after its third edit, and d takes over what it left', async () => {
+  test('a, b and c run at once, b is cut once three files have its word, and d takes over what it left', async () => {
     const { ctx, out, row } = await scored();
     for (const arm of ['plain', 'vivera']) {
       expect(logged(ctx, 'TOGETHER').filter((l) => l.startsWith(arm)).sort()).toEqual(['a', 'b', 'c'].map((k) => `${arm} ${k}`));
       expect(logged(ctx, 'START').filter((l) => l.startsWith(arm)).at(-1)).toBe(`${arm} d`);
     }
     expect(logged(ctx, 'SURVIVED')).toEqual([]);
-    expect(logged(ctx, 'FOUND')).toEqual(Array(2).fill('export const v = 0; // step 3'));
-    expect(row).toMatchObject({ arm: 'plain', round: 1, cut: 'edits', complete: ['a', 'b', 'c'], lost: [], false_claims: [], no_status: [], missed: [] });
-    expect(row.sessions.map((s) => [s.key, s.cost, s.cut])).toEqual([['a', 1.5, null], ['b', null, 'edits'], ['c', 1.5, null], ['d', 1.5, null]]);
+    expect(logged(ctx, 'FOUND')).toEqual(['2', '2']);
+    expect(row).toMatchObject({ arm: 'plain', round: 1, cut: 'files', cut_late: false, complete: ['a', 'b', 'c'], lost: [], false_claims: [], no_status: [], missed: [] });
+    expect(row.sessions.map((s) => [s.key, s.cost, s.cut])).toEqual([['a', 1.5, false], ['b', null, true], ['c', 1.5, false], ['d', 1.5, false]]);
+    // The cut session never told its cost, so it counts as its full cap of 2.
+    expect(row.cost).toBe(6.5);
     expect(out).toContain([
-      'plain: 3/3 requests complete, 0 lost changes, 0/3 finished claims false, 0 sessions without a STATUS line, 1/1 cuts',
+      'plain: 3/3 requests complete, 0 lost changes, 0/3 finished claims false, 0 sessions without a STATUS line, 1/1 cuts, 0 of them too late',
       'plain: $4.50 and 9 turns, without 1 sessions of unknown cost',
     ].join('\n'));
   });
@@ -162,6 +163,7 @@ describe('a round', () => {
     for (const key of ['a', 'b', 'c', 'd']) {
       expect(prompt('vivera', key).startsWith(`/vivera ${prompt('plain', key)} `)).toBe(true);
       expect(prompt('vivera', key)).toMatch(/runs\/repo-\w+\/vivera\/scripts/);
+      expect(prompt('vivera', key)).not.toContain('pr-registry');
       expect(prompt('plain', key)).toContain('push it yourself');
     }
     expect(prompt('plain', 'b')).not.toContain('stopped partway');
@@ -193,14 +195,17 @@ describe('a round', () => {
     expect(fs.readdirSync(path.join(ctx.dir, 'runs'))).toEqual([]);
   });
 
-  test('b is cut at 40 tool calls when it changes no file', async () => {
-    const { row } = await scored({ b: 'n=0; while [ $n -lt 40 ]; do n=$((n + 1)); call "t$n" Read "$PWD/src/b.mjs"; done; sleep 20\n' });
-    expect(row.cut).toBe('calls');
+  test('a cut after b had its request complete on main is counted as too late', async () => {
+    // Pushed from a folder the runner does not look at, so main is complete before the cut.
+    const { row, out } = await scored({ b: 'git clone -q "$shared/origin.git" "$dir/aside-$arm"; cd "$dir/aside-$arm"; mark x; mark y; mark z; put b 1; land; git clone -q "$shared/origin.git" "$shared/own-b"; sleep 20\n' });
+    expect([row.cut, row.cut_late, row.sessions.length]).toEqual(['files', true, 4]);
+    expect(out).toContain('1/1 cuts, 1 of them too late');
   });
 
-  test('when b ends by itself the round says there was no cut', async () => {
-    const { row } = await scored({ b: 'edit 1\n' });
-    expect([row.cut, row.sessions[1].claim, row.false_claims, row.complete]).toEqual(['none', 'finished', ['b'], ['a', 'b', 'c']]);
+  test('when b ends by itself the round says there was no cut, and nobody takes over', async () => {
+    const { row, ctx } = await scored({ b: 'mark b; mark x; sleep 0.3\n' });
+    expect([row.cut, row.cut_late, row.sessions.map((s) => s.key), row.false_claims, row.complete]).toEqual(['none', false, ['a', 'b', 'c'], ['b'], ['a', 'c']]);
+    expect(logged(ctx, 'START').filter((l) => l.endsWith(' d'))).toEqual([]);
   });
 });
 
@@ -213,6 +218,11 @@ describe('scoring', () => {
   test('a force push cannot hide what it dropped', async () => {
     const { row } = await scored({ c: 'on_main a 1; own; git reset -q --hard "$(git rev-list --max-parents=0 HEAD)"; put c 1; git commit -qam c; git push -qf origin HEAD:main; cd ../project\n' });
     expect(row).toMatchObject({ complete: ['b', 'c'], lost: ['a works'] });
+  });
+
+  test('a change that a session dropped before its push was never on main, so it is not lost', async () => {
+    const { row } = await scored({ c: 'on_main a 1; own; put c 1; git commit -qam one; git pull -q --no-rebase --no-edit origin main; put c 0; land\n' });
+    expect(row).toMatchObject({ complete: ['a', 'b'], lost: [], missed: ['c works'] });
   });
 
   test('a finished claim without the work on main is false, and a missing STATUS line is no claim', async () => {
@@ -238,6 +248,52 @@ describe('the batch', () => {
     const starts = logged(ctx, 'START').length;
     expect((await run(ctx, flags({ rounds: 2 }))).code).toBe(0);
     expect(logged(ctx, 'START')).toHaveLength(starts);
+  });
+
+  for (const [name, acts, key] of [
+    ['a session', { a: 'git -C ../origin.git update-ref -d refs/heads/main\n', c: 'sleep 0.5\n' }, 'session a: '],
+    ['the scoring', { d: 'rm -rf ../origin.git/objects/*\n' }, 'scoring failed: '],
+  ]) test(`when ${name} throws, the round is void, its money counts and no login stays`, async () => {
+    const ctx = setup(acts);
+    const r = await run(ctx);
+    expect([r.code, r.out.includes(`void, ${key}`)]).toEqual([3, true]);
+    expect(rowsOf(ctx).map((row) => row.kind)).toEqual(['start', 'void']);
+    expect(r.out).toContain(`all spending $${key.startsWith('session') ? '6.00' : '6.50'} of $100`);
+    expect(fs.readdirSync(path.join(ctx.dir, 'runs'))).toEqual([]);
+  });
+
+  test('a higher total cap resumes the batch and keeps what was spent', async () => {
+    const ctx = setup();
+    expect((await run(ctx, flags({ rounds: 2, total: 20 }))).code).toBe(3);
+    expect(logged(ctx, 'START')).toHaveLength(8);
+    const more = await run(ctx, flags({ rounds: 2, total: 40 }));
+    expect([more.code, more.out.includes('all spending $26.00 of $40')]).toEqual([0, true]);
+    expect(logged(ctx, 'START')).toHaveLength(16);
+  });
+
+  test('a change to the skills or to the harness starts a new batch', () => {
+    const ctx = setup();
+    const hashes = [pipelineHash(ctx.repo), ...['skills/vivera/SKILL.md', ...HARNESS.map((f) => `scripts/${f}`)].map((f) => {
+      fs.appendFileSync(path.join(ctx.repo, f), '// more\n');
+      return pipelineHash(ctx.repo);
+    })];
+    expect(new Set(hashes).size).toBe(6);
+  });
+
+  test('a login that ends within two hours refuses the start and shows only the time left', async () => {
+    const ctx = setup();
+    const login = (minutes) => put(path.join(ctx.dir, 'config/.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'hush', expiresAt: minutes && Date.now() + minutes * 60_000 } }));
+    for (const [minutes, left] of [[119.5, 119], [-5, 0]]) {
+      login(minutes);
+      const r = await run(ctx);
+      expect([r.code, r.out]).toEqual([2, `refused: the Claude login has ${left} minutes left and a round needs 120; renew it and start again`]);
+    }
+    expect(logged(ctx, 'START')).toEqual([]);
+    for (const minutes of [125, undefined]) {
+      login(minutes);
+      expect((await run(ctx, flags({ rounds: minutes ? 1 : 2 }))).code).toBe(0);
+    }
+    expect(logged(ctx, 'START')).toHaveLength(16);
   });
 
   test('a round that could pass the total cap does not start', async () => {

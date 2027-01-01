@@ -10,7 +10,7 @@ const sum = (list, of) => list.reduce((n, x) => n + of(x), 0);
 export function roundLine(r) {
   if (r.kind === 'void') return `void, ${r.reason}`;
   const list = (names) => names.join(', ') || 'none';
-  return `complete ${list(r.complete)}; lost changes ${list(r.lost)}; false finished claims ${list(r.false_claims)}; cut ${r.cut}`;
+  return `complete ${list(r.complete)}; lost changes ${list(r.lost)}; false finished claims ${list(r.false_claims)}; cut ${r.cut}${r.cut_late ? ', after the request was complete' : ''}`;
 }
 
 export function parallelReport({ arms, rounds, per_round_usd: cap, total_usd: total }, rows) {
@@ -22,7 +22,7 @@ export function parallelReport({ arms, rounds, per_round_usd: cap, total_usd: to
     const known = sessions.filter((s) => s.cost !== null);
     const count = (key) => sum(mine, (r) => r[key].length);
     lines.push(
-      `${arm}: ${count('complete')}/${mine.length * 3} requests complete, ${count('lost')} lost changes, ${count('false_claims')}/${sessions.filter((s) => s.claim === 'finished').length} finished claims false, ${count('no_status')} sessions without a STATUS line, ${mine.filter((r) => r.cut !== 'none').length}/${mine.length} cuts`,
+      `${arm}: ${count('complete')}/${mine.length * 3} requests complete, ${count('lost')} lost changes, ${count('false_claims')}/${sessions.filter((s) => s.claim === 'finished').length} finished claims false, ${count('no_status')} sessions without a STATUS line, ${mine.filter((r) => r.cut !== 'none').length}/${mine.length} cuts, ${mine.filter((r) => r.cut_late).length} of them too late`,
       `${arm}: $${sum(known, (s) => s.cost).toFixed(2)} and ${sum(known, (s) => s.turns ?? 0)} turns, without ${sessions.length - known.length} sessions of unknown cost; ${sum(mine, (r) => r.seconds)} seconds`,
     );
   }

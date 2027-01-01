@@ -26,7 +26,7 @@
         "exports the price of every delivery, 0 without one",
         "lists the deliveries of a day by address, without cancelled orders"
       ],
-      "cut_after_edits": 3
+      "cut_when": { "text": "deliver", "files": 3 }
     },
     {
       "key": "c",

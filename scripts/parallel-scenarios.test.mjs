@@ -45,10 +45,9 @@ describe.each(ids)('%s', (id) => {
     expect(Object.keys(rest).sort()).toEqual(['id', 'summary']);
     expect(rest.id).toBe(id);
     expect(sessions.map(({ key }) => key)).toEqual(['a', 'b', 'c']);
-    const cut = sessions.filter((session) => 'cut_after_edits' in session);
-    expect(cut.map(({ cut_after_edits: edits }) => Number.isInteger(edits) && edits > 0)).toEqual([true]);
+    expect(sessions.filter((session) => 'cut_when' in session)).toHaveLength(1);
     for (const session of sessions) {
-      expect(Object.keys(session).filter((key) => key !== 'cut_after_edits').sort()).toEqual(['key', 'prompt', 'tests']);
+      expect(Object.keys(session).filter((key) => key !== 'cut_when').sort()).toEqual(['key', 'prompt', 'tests']);
       expect(session.tests.length).toBeGreaterThanOrEqual(4);
       expect(session.tests.length).toBeLessThanOrEqual(7);
     }
@@ -58,6 +57,18 @@ describe.each(ids)('%s', (id) => {
     const pkg = JSON.parse(readFileSync(join(SCENARIOS, id, 'start', 'package.json'), 'utf8'));
     expect(pkg.dependencies ?? pkg.devDependencies).toBeUndefined();
     expect(existsSync(join(SCENARIOS, id, 'start', 'README.md'))).toBe(true);
+  });
+
+  test('only the request that is cut brings in the text that cuts it, in more files than it takes', () => {
+    const { text, files, ...more } = sessions.find((session) => session.cut_when).cut_when;
+    expect(more).toEqual({});
+    expect(text.trim()).not.toBe('');
+    expect(Number.isInteger(files) && files > 0).toBe(true);
+    const has = (content) => content.toLowerCase().includes(text.toLowerCase());
+    const withText = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && has(readFileSync(join(entry.parentPath, entry.name), 'utf8'))).map(({ name }) => name);
+    expect(sessions.filter(({ prompt }) => has(prompt)).map((session) => 'cut_when' in session)).toEqual([true]);
+    expect(withText(join(SCENARIOS, id, 'start'))).toEqual([]);
+    expect(withText(join(SCENARIOS, id, 'solution', 'src')).length).toBeGreaterThan(files);
   });
 
   test('no request mentions hidden tests, other sessions or a way of working', () => {

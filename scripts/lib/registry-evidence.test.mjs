@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { writeReceipt } from './gate-receipt.mjs';
-import { bodyWithReview, codeLines, gateLine, gateRefusal, reviewEvidence, sizeWarning } from './registry-evidence.mjs';
+import { bodyWithReview, codeLines, gateLine, gateRefusal, prCodeLines, reviewEvidence, sizeEvidence } from './registry-evidence.mjs';
 
 let dir;
 let repo;
@@ -159,12 +159,49 @@ describe('open needs a review or a stated reason for none', () => {
   });
 });
 
-describe('size warning', () => {
-  test('tests and docs are not code, and only more than 400 lines warns', () => {
-    const n = codeLines(repo, 'main', 'work');
-    expect(n).toBe(402);
-    expect(sizeWarning(n)).toContain('402 changed code lines');
-    expect(sizeWarning(400)).toBeNull();
-    expect(sizeWarning(null)).toBeNull();
+describe('open takes at most 400 changed code lines', () => {
+  const size = (lines, waiver) => sizeEvidence({ lines, waiver, base: 'origin/main' });
+
+  test('tests and docs are not code', () => {
+    expect(codeLines(repo, 'main', 'work')).toBe(402);
+    expect(prCodeLines(repo, 'main', 'work')).toBe(402);
+  });
+
+  test('the size leaves out config and a pure move, and counts source in any folder', () => {
+    git('checkout', '-q', '-b', 'moved-base', 'main');
+    put('src/long.mjs', 'x\n'.repeat(300));
+    commit('long file');
+    git('checkout', '-q', '-b', 'moved');
+    git('mv', 'src/long.mjs', 'src/renamed.mjs');
+    put('config/a.yaml', 'x\n'.repeat(500));
+    put('data/seed.json', 'x\n'.repeat(500));
+    commit('move and config');
+    expect(prCodeLines(repo, 'moved-base', 'moved')).toBe(0);
+    put('packages/data/src/repo.ts', 'x\n'.repeat(7));
+    put('app/plans/page é.tsx', 'x\n'.repeat(5));
+    commit('twelve lines');
+    git('checkout', '-q', 'work');
+    expect(prCodeLines(repo, 'moved-base', 'moved')).toBe(12);
+    expect(prCodeLines(repo, 'origin/gone', 'moved')).toBeNull();
+  });
+
+  test('400 pass without a line in the body, 401 are refused with both ways forward', () => {
+    expect(size(400)).toEqual({});
+    const { error, line } = size(401);
+    expect(line).toBeUndefined();
+    expect(error).toContain('at most 400 changed code lines and this change has 401');
+    expect(error).toContain('--depends-on');
+    expect(error).toContain('a part built on an unmerged one counts the lines of both');
+    expect(error).toContain('--size-waiver');
+  });
+
+  test('the words of the owner allow a larger one and stay in the line', () => {
+    expect(size(401, 'keep it\nwhole')).toEqual({ line: 'Size: 401 changed code lines, above the limit of 400, allowed by the owner: "keep it whole"' });
+    for (const empty of [' ', true]) expect(size(401, empty).error).toContain('--size-waiver');
+    expect(size(400, 'keep it whole')).toEqual({});
+  });
+
+  test('a size git cannot count is refused, with a waiver too', () => {
+    for (const waiver of [undefined, 'keep it whole']) expect(size(null, waiver).error).toContain('cannot count the changed lines against origin/main');
   });
 });

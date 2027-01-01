@@ -5,7 +5,7 @@ category: pipeline
 slug: pr-delivery
 order: 8
 source: README.md#Pull Request Delivery & Batch Merge
-source_hash: "03d192f487ee"
+source_hash: "b770c4cbaba4"
 ---
 
 <a id="pull-request-delivery--batch-merge"></a>
@@ -76,7 +76,11 @@ dan bersifat idempoten: claim yang diulang setelah sesi crash mengembalikan slot
 `--self-review "<alasan>"`, lalu mendorong branch-nya, menjalankan `gh pr create`, dan mencatat
 nomornya. Review sendiri hanya berlaku sampai 50 baris kode yang berubah (tes, docs, dan data tidak
 dihitung); perubahan yang lebih besar butuh review independen, atau `--owner-waiver "<kata-kata>"`
-yang mengutip pemilik saat ia meminta review dilewati. Perintah ini juga menolak body tanpa tabel `## Request check` yang lengkap (item, bukti,
+yang mengutip pemilik saat ia meminta review dilewati. Di atas 400 baris kode yang berubah, `open`
+menolak pull request meskipun sudah direview: pecah menjadi beberapa sesi bertumpuk, atau pakai
+`--size-waiver "<kata-kata>"` yang mengutip pemilik saat ia meminta perubahan itu tetap utuh. Hitungan ini juga
+tidak memasukkan config (YAML, TOML) dan file yang hanya dipindah. Bagian yang dibangun di atas bagian
+yang belum di-merge ikut menghitung baris keduanya, jadi buka setelah bagian sebelumnya di-merge. Perintah ini juga menolak body tanpa tabel `## Request check` yang lengkap (item, bukti,
 hasil; header kolomnya tetap `Item`, `Evidence`, `Result`), kecuali `--no-request-check "<alasan>"`
 menyebutkan mengapa tabel itu tidak berlaku; alasannya ditulis di body. `verified` sendiri butuh bukti gate hijau untuk commit terakhir, di repositori yang
 gate-nya menulis bukti itu. `state <s> merged` tidak pernah menolak karena plan: celah close-out dicetak

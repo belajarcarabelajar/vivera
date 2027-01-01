@@ -83,6 +83,7 @@ describe('ci.yml checks every pull request, on a clean checkout, with a read-onl
     const runs = steps('checks').map((s) => s.run ?? '').join('\n');
     for (const cmd of ['bash scripts/render-diagrams.sh', 'git diff --quiet -- diagrams/', 'bun scripts/validate-skill.mjs',
       'bun scripts/validate-agents.mjs', 'bun scripts/gen-sprite-agents.mjs --check', 'bun scripts/check-file-size.mjs --all',
+      'bun scripts/check-copy-rules.mjs --diff origin/main',
       'bun run snippets:check', './install.sh --dry-run']) {
       expect(runs).toContain(cmd);
     }

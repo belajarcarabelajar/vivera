@@ -41,6 +41,20 @@ export const WATERMARK_PATTERNS = [
   { re: /^\s*signed-off-by\b[^\n]*<[^<>@\s]+@[^<>\s]+>\s*$/i, label: 'sign-off trailer', strict: true },
 ];
 
+// A commit's author or committer is a credit too: GitHub lists it as a contributor. A cloud session
+// commits as "Claude <noreply@anthropic.com>" by default, and one such commit reached main (PR #38).
+// A product name must match whole, because Claude is also a person's first name; an app account
+// ("name[bot]") matches on the tool's name inside it, which leaves dependabot and the like alone.
+const AI_NAME = /^(?:claude(?: code)?|(?:openai )?codex|(?:github )?copilot|cursor agent|gemini cli|devin ai|opencode|openhands|aider)$|\(aider\)$/i;
+const AI_BOT = /(?:claude|codex|copilot|cursor|gemini|devin|opencode|openhands|jules|amazon-q)[\w-]*\[bot\]/i;
+const AI_EMAIL = /^noreply@(?:anthropic|openai)\.com$|^cursoragent@cursor\.com$|^\d+\+copilot@users\.noreply\.github\.com$/i;
+
+/** Whether "Name <address>" is an AI tool's identity. */
+export function isAiIdentity(ident) {
+  const m = ident.match(/^(.*?)\s*<([^>]*)>$/);
+  return Boolean(m) && (AI_NAME.test(m[1].trim()) || AI_EMAIL.test(m[2].trim()) || AI_BOT.test(ident));
+}
+
 /**
  * Emoji as rendered: a code point with emoji presentation by default, or a
  * pictograph forced to emoji style by U+FE0F. Plain symbols such as an arrow or

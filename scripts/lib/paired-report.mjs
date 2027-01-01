@@ -1,32 +1,32 @@
 // scripts/lib/paired-report.mjs
 //
 // The analysis of a paired test (scripts/paired-run.mjs), fixed by its rules file: the share of
-// solved runs per arm and task, the mean difference over tasks, and a bootstrap interval.
+// solved runs per arm and task, the mean difference over tasks, and its 95% t interval.
 
-const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+const meanOf = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 // Thirds that cancel leave a dust like 5e-17, which would read as "above 0".
 const tidy = (x) => Math.round(x * 1e9) / 1e9;
 const signed = (x) => (x > 0 ? '+' : '') + x.toFixed(2);
 
-// mulberry32: a seeded generator, so anyone with the results gets the same interval.
-function seededRandom(seed) {
-  let s = seed | 0;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+// Two-sided 95% critical values of Student's t for 1 to 30 degrees of freedom: NIST/SEMATECH
+// e-Handbook of Statistical Methods, section 1.3.6.7.2, column 0.975.
+const T_95 = [
+  12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131,
+  2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042,
+];
+
+/** The 95% interval of the mean of the task differences, or null below two tasks. */
+export function tInterval(diffs) {
+  const n = diffs.length;
+  if (n < 2) return null;
+  const mean = meanOf(diffs);
+  const sd = Math.sqrt(diffs.reduce((sum, d) => sum + (d - mean) ** 2, 0) / (n - 1));
+  // Past 31 tasks the last value stays in use, which makes the interval a little too wide, never too narrow.
+  const half = (T_95[Math.min(n - 1, T_95.length) - 1] * sd) / Math.sqrt(n);
+  return { low: tidy(mean - half), high: tidy(mean + half) };
 }
 
-/** The middle 95% of the mean when the tasks are drawn again with replacement. */
-export function bootstrapInterval(diffs, { seed, rounds }) {
-  const random = seededRandom(seed);
-  const means = Array.from({ length: rounds }, () => average(diffs.map(() => diffs[Math.floor(random() * diffs.length)]))).sort((a, b) => a - b);
-  return { low: tidy(means[Math.floor(rounds * 0.025)]), high: tidy(means[Math.ceil(rounds * 0.975) - 1]) };
-}
-
-export const pairedVerdict = ({ low, high }) => (low > 0 ? 'positive' : high < 0 ? 'negative' : 'undecided');
+export const pairedVerdict = (ci) => (ci?.low > 0 ? 'positive' : ci?.high < 0 ? 'negative' : 'undecided');
 
 /** Money spent so far. A run with unknown cost, or one that started and never reported, counts as its full cap. */
 export function spentUsd(rows, perRunUsd) {
@@ -50,14 +50,11 @@ export function pairedReport(rules, rows) {
   }
   lines.push(`solved runs: ${rules.arms.map((arm) => `${arm} ${score(of(arm))}`).join(', ')}`);
   const planned = Object.keys(rules.tasks).length * rules.repeats * rules.arms.length;
-  let verdict = 'undecided';
-  if (diffs.length) {
-    const ci = bootstrapInterval(diffs, { seed: rules.bootstrap_seed, rounds: rules.bootstrap_rounds });
-    lines.push(`mean difference per task (vivera minus plain): ${signed(tidy(average(diffs)))}, 95% interval ${signed(ci.low)} to ${signed(ci.high)} (bootstrap over ${diffs.length} tasks, seed ${rules.bootstrap_seed}, ${rules.bootstrap_rounds} rounds)`);
-    if (scored.length === planned) verdict = pairedVerdict(ci);
-  }
+  const ci = tInterval(diffs);
+  if (ci) lines.push(`mean difference per task (vivera minus plain): ${signed(tidy(meanOf(diffs)))}, 95% interval ${signed(ci.low)} to ${signed(ci.high)} (Student t over ${diffs.length} tasks)`);
+  const verdict = scored.length === planned ? pairedVerdict(ci) : 'undecided';
   const usd = (list) => `$${spentUsd(list, rules.per_run_usd).toFixed(2)}`;
-  lines.push(`cost: ${rules.arms.map((arm) => `${arm} ${usd(of(arm))}`).join(', ')}; all spending ${usd(rows)} of $${rules.total_usd}, with ${rows.filter((r) => r.kind === 'void').length} void runs`);
+  lines.push(`cost: ${rules.arms.map((arm) => `${arm} ${usd(of(arm))}`).join(', ')}; all spending ${usd(rows)} of $${rules.total_usd}, with ${rows.filter((r) => r.kind === 'void').length} void and ${scored.filter((r) => r.peeked).length} peeked runs`);
   lines.push(`verdict: ${verdict}${scored.length === planned ? '' : ` (incomplete: ${scored.length} of ${planned} runs)`}`);
   return lines;
 }

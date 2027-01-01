@@ -57,7 +57,7 @@ function assertRules(r) {
   need(typeof r?.model === 'string' && r.model, 'model must be a model id');
   need(Number.isInteger(r.repeats) && r.repeats > 0, 'repeats must be a whole number, at least 1');
   need(r.per_run_usd >= 0.01 && r.total_usd > 0 && Number.isFinite(r.total_usd), 'per-run-usd and total-usd must be positive numbers');
-  need(JSON.stringify(r.arms) === JSON.stringify(ARMS) && r.primary === 'solved', 'arms or primary differ from what this harness measures');
+  need(JSON.stringify(r.arms) === JSON.stringify(ARMS) && r.primary === 'solved' && r.interval === 't-95', 'arms, primary or interval differ from what this harness measures');
   need(Object.keys(r.tasks ?? {}).length, `no task found under ${TASKS_REL}`);
 }
 
@@ -71,7 +71,7 @@ export function lockRules(root, { model, repeats, perRunUsd, totalUsd }) {
   const dir = path.join(root, TASKS_REL);
   const ids = fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort() : [];
   const rules = {
-    model, repeats, arms: ARMS, per_run_usd: perRunUsd, total_usd: totalUsd, primary: 'solved', bootstrap_seed: 20270102, bootstrap_rounds: 20000,
+    model, repeats, arms: ARMS, per_run_usd: perRunUsd, total_usd: totalUsd, primary: 'solved', interval: 't-95',
     tasks: Object.fromEntries(ids.map((id) => [id, readPairedTask(root, id).sha])),
   };
   assertRules(rules);

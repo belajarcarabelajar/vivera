@@ -11,15 +11,17 @@
 //
 // Results go to docs/code-plan/evals/paired/<rules hash>/results.jsonl, one line when a run starts
 // and one when it ends, so an interrupted batch resumes and its lost run still counts as spent.
+// That folder is not in git, so a batch resumes only in the checkout it was started in.
 // EVAL_CLAUDE_BIN, EVAL_BWRAP and EVAL_TMP_ROOT work as in scripts/eval-run.mjs.
 // Exit: 0 done; 2 usage or refused; 3 stopped early (the total cap, or a run that measured nothing).
 
+import { Database } from 'bun:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { RefusedError } from './lib/eval-hooks.mjs';
 import { scratchRoot } from './lib/eval-sandbox.mjs';
-import { PIPELINE_DIRS, runArm } from './lib/paired-arm.mjs';
+import { PIPELINE, runArm } from './lib/paired-arm.mjs';
 import { pairedReport, spentUsd } from './lib/paired-report.mjs';
 import { checkLocked, loadRules, lockRules, plannedPairs, treeHash } from './lib/paired-rules.mjs';
 
@@ -43,6 +45,21 @@ function showPairs(locked, log) {
   return 0;
 }
 
+// A database lock and not a file with a process id: the kernel drops it with the process, however
+// that ends, so a crash never blocks the next start and two starts can never both get it.
+function takeLock(file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new Database(file);
+  try {
+    db.exec('BEGIN EXCLUSIVE');
+  } catch (err) {
+    db.close();
+    if (err.code !== 'SQLITE_BUSY') throw err;
+    throw new RefusedError('another paired run is going on in this checkout');
+  }
+  return db;
+}
+
 async function runPairs({ root, env, log, locked }) {
   const { rules, hash, outDir } = locked;
   checkLocked(root, locked);
@@ -50,10 +67,10 @@ async function runPairs({ root, env, log, locked }) {
   if (!fs.existsSync(bwrap)) throw new RefusedError(`bwrap not found at ${bwrap}; without it a run could read the hidden tests`);
   const { root: scratch, error } = scratchRoot(env);
   if (error) throw new RefusedError(error);
-  const pipeline = treeHash(...PIPELINE_DIRS.map((d) => path.join(root, d)));
+  const pipeline = treeHash(...PIPELINE.map((d) => path.join(root, d)));
   const file = path.join(outDir, 'results.jsonl');
   const rows = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
-  if (rows.some((r) => r.pipeline !== pipeline)) throw new RefusedError('the skills or agents changed since the first run of this batch; go back to that version to resume');
+  if (rows.some((r) => r.pipeline !== pipeline)) throw new RefusedError('the skills, agents or hook changed since the first run of this batch; go back to that version to resume');
   fs.mkdirSync(outDir, { recursive: true });
   const add = (row) => {
     rows.push(row);
@@ -70,7 +87,7 @@ async function runPairs({ root, env, log, locked }) {
       const onStart = () => add({ kind: 'start', at: new Date().toISOString(), ...key });
       const result = await runArm({ root, scratch, bwrap, env, rules, task, arm, repeat, outDir, onStart });
       add({ at: new Date().toISOString(), ...key, ...result });
-      log(`round ${repeat} ${task.id} ${arm}: ${result.kind === 'void' ? `void, ${result.reason}` : `${result.solved ? 'solved' : 'not solved'}, core ${result.core}, edge ${result.edge}`}`);
+      log(`round ${repeat} ${task.id} ${arm}: ${result.kind === 'void' ? `void, ${result.reason}` : `${result.solved ? 'solved' : 'not solved'}, core ${result.core}, edge ${result.edge}${result.unreported.length ? `, no test ran in ${result.unreported.join(', ')}` : ''}`}`);
       if (result.kind === 'void') return { rows, stopped: 'a run measured nothing; fix the cause and start again, and it is repeated' };
     }
   }
@@ -88,10 +105,15 @@ export async function main(argv, { root = ROOT, env = process.env, log = console
     }
     const locked = loadRules(root);
     if (flags.plan) return showPairs(locked, log);
-    const { rows, stopped } = await runPairs({ root, env, log, locked });
-    for (const l of pairedReport(locked.rules, rows)) log(l);
-    if (stopped) log(`stopped early: ${stopped}`);
-    return stopped ? 3 : 0;
+    const held = takeLock(path.join(path.dirname(locked.outDir), 'run.lock'));
+    try {
+      const { rows, stopped } = await runPairs({ root, env, log, locked });
+      for (const l of pairedReport(locked.rules, rows)) log(l);
+      if (stopped) log(`stopped early: ${stopped}`);
+      return stopped ? 3 : 0;
+    } finally {
+      held.close();
+    }
   } catch (err) {
     if (!(err instanceof RefusedError) && !String(err?.code).startsWith('ERR_PARSE_ARGS')) throw err;
     log(`refused: ${err.message}`);

@@ -69,13 +69,18 @@ describe('a robot emoji that is not a credit badge', () => {
 });
 
 describe('an AI tool as the author of a commit', () => {
+  // Each row matches one rule only, so dropping that rule fails its row.
   test.each([
-    'Claude <noreply@anthropic.com>', 'Somebody <bot@mail.anthropic.com>', 'Claude <claude@example.com>', 'codex <x@example.com>',
-    'Cursor Agent <cursoragent@cursor.com>', 'Copilot <198982749+Copilot@users.noreply.github.com>', 'devin-ai-integration[bot] <1+devin-ai-integration[bot]@users.noreply.github.com>',
+    'Somebody <noreply@anthropic.com>', 'Somebody <noreply@openai.com>', 'Somebody <cursoragent@cursor.com>', 'Somebody <198982749+Copilot@users.noreply.github.com>',
+    'Claude <claude@example.com>', 'codex <x@example.com>', 'Ann (aider) <ann@example.com>', 'openhands <openhands@example.com>',
+    'claude[bot] <1+claude[bot]@users.noreply.github.com>', 'chatgpt-codex-connector[bot] <x@example.com>', 'google-labs-jules[bot] <x@example.com>', 'opencode-agent[bot] <x@example.com>',
   ])('%s is an AI identity', (ident) => {
     expect(isAiIdentity(ident)).toBe(true);
   });
-  test.each(['Claude Monet <claude@example.com>', 'GitHub <noreply@github.com>', 'Iwan <1+owner@users.noreply.github.com>', 'Ann <ann@notanthropic.com>'])('%s is not', (ident) => {
+  test.each([
+    'Claude Monet <claude@example.com>', 'Devin <devin@example.com>', 'Ann <ann@anthropic.com>', 'GitHub <noreply@github.com>', 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>',
+    'Iwan <1+owner@users.noreply.github.com>',
+  ])('%s is not', (ident) => {
     expect(isAiIdentity(ident)).toBe(false);
   });
 
@@ -96,5 +101,7 @@ describe('an AI tool as the author of a commit', () => {
     expect(branch({})).toEqual([]);
     expect(branch({ GIT_AUTHOR_NAME: 'Claude', GIT_AUTHOR_EMAIL: 'noreply@anthropic.com' })).toEqual(['AI tool as author']);
     expect(branch({ GIT_COMMITTER_NAME: 'Claude', GIT_COMMITTER_EMAIL: 'noreply@anthropic.com' })).toEqual(['AI tool as committer']);
+    // A control character in the author's name cannot move the committer out of its field.
+    expect(branch({ GIT_AUTHOR_NAME: 'Ann\u001fx', GIT_COMMITTER_NAME: 'Claude', GIT_COMMITTER_EMAIL: 'noreply@anthropic.com' })).toEqual(['AI tool as committer']);
   });
 });

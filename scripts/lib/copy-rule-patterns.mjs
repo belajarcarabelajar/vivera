@@ -43,14 +43,16 @@ export const WATERMARK_PATTERNS = [
 
 // A commit's author or committer is a credit too: GitHub lists it as a contributor. A cloud session
 // commits as "Claude <noreply@anthropic.com>" by default, and one such commit reached main (PR #38).
-// The name must match whole, because Claude is also a person's first name.
-const AI_NAME = /^(?:claude(?: code)?|codex|openai codex|copilot|github copilot|cursor(?: agent)?|gemini(?: cli)?|devin(?: ai)?|opencode|aider)(?:\[bot\])?$/i;
-const AI_EMAIL = /@(?:[\w-]+\.)*(?:anthropic|openai)\.com$|^cursoragent@|\bcopilot(?:\[bot\])?@|devin-ai-integration/i;
+// A product name must match whole, because Claude is also a person's first name; an app account
+// ("name[bot]") matches on the tool's name inside it, which leaves dependabot and the like alone.
+const AI_NAME = /^(?:claude(?: code)?|(?:openai )?codex|(?:github )?copilot|cursor agent|gemini cli|devin ai|opencode|openhands|aider)$|\(aider\)$/i;
+const AI_BOT = /(?:claude|codex|copilot|cursor|gemini|devin|opencode|openhands|jules|amazon-q)[\w-]*\[bot\]/i;
+const AI_EMAIL = /^noreply@(?:anthropic|openai)\.com$|^cursoragent@cursor\.com$|^\d+\+copilot@users\.noreply\.github\.com$/i;
 
 /** Whether "Name <address>" is an AI tool's identity. */
 export function isAiIdentity(ident) {
   const m = ident.match(/^(.*?)\s*<([^>]*)>$/);
-  return Boolean(m) && (AI_NAME.test(m[1].trim()) || AI_EMAIL.test(m[2].trim()));
+  return Boolean(m) && (AI_NAME.test(m[1].trim()) || AI_EMAIL.test(m[2].trim()) || AI_BOT.test(ident));
 }
 
 /**

@@ -15,18 +15,18 @@ export const ENDED = new Set(['merged', 'closed']);
 const FINISHED = /^(?:complete|completed|done|superseded|abandoned|cancelled|closed)\b/i;
 
 // Sort order of the list: what waits on a person comes first.
-export const KINDS = ['needs', 'quiet', 'running', 'close', 'unclear'];
+export const KINDS = ['needs', 'quiet', 'running', 'waiting', 'close', 'unclear'];
 
 const TEXT = {
   en: {
-    needs: 'NEEDS YOU', quiet: 'QUIET', running: 'RUNNING', close: 'CLOSE IT', unclear: 'UNCLEAR',
+    needs: 'NEEDS YOU', quiet: 'QUIET', running: 'RUNNING', waiting: 'WAITS FOR DATE', until: (d) => `until ${d}: `, close: 'CLOSE IT', unclear: 'UNCLEAR',
     question: 'a question waits for your answer', pr: (p) => `PR ${p} is open`,
     finished: (n) => `plan finished, ${n} session(s) still open`, noPlan: 'plan file not found', noSteps: 'no steps in the plan', allDone: 'all steps ticked, plan not closed',
     lost: (n) => `${n} plans of ended sessions have no file here, so their steps cannot be checked`,
     now: 'just now', hours: (n) => `${n} h`, days: (n) => `${n} d`, empty: 'No unfinished sessions.', old: (n) => `${n} more without activity for over 30 days: --all shows them`, total: (n, needs) => `${n} unfinished, ${needs} waiting on you`,
   },
   id: {
-    needs: 'BUTUH LU', quiet: 'DIAM', running: 'JALAN', close: 'TUTUP', unclear: 'NGGAK JELAS',
+    needs: 'BUTUH LU', quiet: 'DIAM', running: 'JALAN', waiting: 'NUNGGU TANGGAL', until: (d) => `sampai ${d}: `, close: 'TUTUP', unclear: 'NGGAK JELAS',
     question: 'ada pertanyaan yang belum lu jawab', pr: (p) => `PR ${p} masih terbuka`,
     finished: (n) => `rencana beres, ${n} sesi masih terbuka`, noPlan: 'rencana nggak ketemu', noSteps: 'rencana tanpa langkah', allDone: 'semua langkah dicentang, rencana belum ditutup',
     lost: (n) => `${n} rencana dari sesi lama berkasnya nggak ada, jadi langkahnya nggak bisa dicek`,
@@ -80,15 +80,18 @@ export function buildRows({ sessions, readPlan, lastActive, waiting = new Set(),
     let kind = now - last > QUIET_MS ? 'quiet' : 'running';
     if (!file && kind === 'quiet') kind = 'unclear';
     else if (finished) kind = 'close';
+    const step = file && firstOpenStep(file.text, current);
     if (asked || prs.length) kind = 'needs';
+    const due = kind === 'quiet' ? dueDate(step, now) : null;
+    if (due) kind = 'waiting';
     const repos = [...new Set(list.map((s) => nameOf(s.repo)))];
-    rows.push({ plan, kind, repos, done, total, current, step: file && firstOpenStep(file.text, current), last, asked, prs: prs.map(prLabel), open, sessions: list, hasPlan: Boolean(file) });
+    rows.push({ plan, kind, repos, done, total, current, step, due, last, asked, prs: prs.map(prLabel), open, sessions: list, hasPlan: Boolean(file) });
   }
   const listed = new Set(rows.map((r) => r.plan));
   for (const a of asks.filter((x) => !listed.has(x.plan))) {
     rows.push({ plan: a.plan ?? `session ${a.id.slice(0, 8)}`, id: a.id, dir: a.dir, kind: 'needs', repos: [a.where], done: 0, total: 0, current: null, last: a.last, asked: true, prs: [], open: [], sessions: [], hasPlan: false });
   }
-  return rows.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || b.last - a.last || a.plan.localeCompare(b.plan));
+  return rows.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (a.due ?? '').localeCompare(b.due ?? '') || b.last - a.last || a.plan.localeCompare(b.plan));
 }
 
 // The open step itself, not its task's heading: "Upload" stood for a comment due after the upload.
@@ -102,11 +105,29 @@ function firstOpenStep(text, current) {
   return from < 0 ? null : (text.slice(from).match(/^\s*[-*+]\s+\[ \]\s+(.+)$/m)?.[1].trim() ?? null);
 }
 
+// Plans are written in English or Indonesian.
+const MONTHS = ['january januari', 'february februari', 'march maret', 'april', 'may mei', 'june juni', 'july juli', 'august agustus', 'september', 'october oktober', 'november', 'december desember'].map((m) => m.split(' '));
+const two = (n) => String(n).padStart(2, '0');
+
+/** The last day a step names (`2027-01-05` or `5 January 2027`, not a date inside a file name), or null once that day is over. */
+function dueDate(step, now) {
+  const text = step ?? '';
+  const days = [...text.matchAll(/(?<![\w/-])\d{4}-\d{2}-\d{2}(?![\w/-])/g)].map(([d]) => d);
+  for (const [, d, m, y] of text.matchAll(/\b(\d{1,2}) ([a-z]+) (\d{4})\b/gi)) {
+    const month = MONTHS.findIndex((names) => names.includes(m.toLowerCase())) + 1;
+    if (month) days.push(`${y}-${two(month)}-${two(d)}`);
+  }
+  const last = days.sort().pop();
+  const at = new Date(now);
+  return last >= `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}` ? last : null;
+}
+
 function reason(row, t) {
   if (row.asked) return t.question;
   if (row.prs.length) return t.pr(row.prs.join(', '));
   if (row.kind === 'close') return t.finished(row.open.length);
   if (!row.hasPlan) return t.noPlan;
+  if (row.kind === 'waiting') return t.until(row.due) + nextStep(row);
   return nextStep(row) ?? (row.total ? t.allDone : t.noSteps);
 }
 
@@ -121,7 +142,7 @@ const plain = (plan) => plan.replace(/^\d{4}-\d{2}-\d{2}-/, '');
 
 export function renderList(all, { lang = 'en', now = Date.now(), showOld = false, lost = 0 } = {}) {
   const t = TEXT[lang];
-  const rows = showOld ? all : all.filter((r) => r.open.length || r.asked || now - r.last <= OLD_MS);
+  const rows = showOld ? all : all.filter((r) => r.open.length || r.asked || r.kind === 'waiting' || now - r.last <= OLD_MS);
   const hidden = all.length - rows.length;
   const tail = [...(hidden ? [t.old(hidden)] : []), ...(lost ? [t.lost(lost)] : [])];
   if (!rows.length) return [t.empty, ...tail].join('\n');

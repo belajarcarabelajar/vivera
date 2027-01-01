@@ -45,6 +45,7 @@ echo '{"type":"result","subtype":"success","num_turns":3,"total_cost_usd":1.5,"r
 `;
 const bwrapStub = (dir) => `#!/bin/sh
 echo "BWRAP $*" >> "${dir}/bwrap.log"
+echo "LOGIN $([ -e ../claude-config/.credentials.json ] && echo here || echo gone)" >> "${dir}/bwrap.log"
 while [ "$1" != "--" ]; do shift; done
 shift
 exec "$@"
@@ -203,6 +204,8 @@ describe('a batch', () => {
     const creds = logged(ctx, 'CRED');
     expect(creds.map((l) => l.split(' ')[0])).toEqual(['600', '600', '600', '600']);
     expect(new Set(creds).size).toBe(4);
+    // Scoring runs code the session wrote, so the login is gone before it.
+    expect(logged(ctx, 'LOGIN', 'bwrap.log')).toEqual(['here', 'gone', 'here', 'gone', 'here', 'gone', 'here', 'gone']);
     expect(fs.readdirSync(path.join(ctx.dir, 'runs'))).toEqual([]);
     expect(fs.readFileSync(path.join(ctx.dir, 'config/.credentials.json'), 'utf8')).toBe('fake');
   });

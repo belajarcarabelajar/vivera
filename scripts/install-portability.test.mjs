@@ -1,4 +1,4 @@
-// Defects found by an adversarial run of the copy-mode design and a portability review of the installer
+// Defects found by an adversarial run of the copy mode and a portability review of the installer
 // (scripts/install/place.sh, targets.sh, uninstall.sh), one describe each:
 //   D2  a marker shared through a symlinked skills dir loses its entry lines when the second target places
 //       nothing, so --update backs up untouched copies and --uninstall keeps outdated ones;
@@ -7,8 +7,8 @@
 //   P1  the "own checkout" test compared two spellings of one path (Git Bash C:/..., bash pwd -P /c/...);
 //   P2  a bare "${array[@]}" is an unbound variable on bash before 4.4 when the array is empty;
 //   P3  a plain file named vivera-<tab>x was reported as an unusual stale phase dir.
-// Every run uses the sandbox from scripts/lib/install-sandbox.mjs; the bash functions under test are also
-// called straight in a clean shell with the sandbox PATH.
+// Every run uses the sandbox from scripts/lib/install-sandbox.mjs; the bash functions are also
+// called alone in a clean shell with the sandbox PATH.
 
 import { afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs';
@@ -100,7 +100,7 @@ describe('D2: a marker reached through a symlinked skills dir keeps the entry li
     const sb = shared();
     expect(sb.run(ARGS).status).toBe(0);
     const held = (d) => entryLines(read(sb, `${d}/${MARKER}`)).map((l) => l.split(' ')[1]);
-    expect(held(PKG).sort()).toEqual(['SKILL.md', 'examples', 'mermaid.config.json', 'mermaid.dark.config.json', 'require-exit-code.mjs', 'require-progress-meter.mjs', 'templates']);
+    expect(held(PKG).sort()).toEqual(['SKILL.md', 'examples', 'guard-outward.mjs', 'mermaid.config.json', 'mermaid.dark.config.json', 'require-exit-code.mjs', 'require-progress-meter.mjs', 'templates']);
     expect(phases(sb).flatMap((p) => held(`${SKILLS}/${p}`).map((n) => `${p}/${n}`))).toEqual(phaseEntries(sb.repo));
   });
 

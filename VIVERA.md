@@ -8,6 +8,11 @@ triggers:
   - refactoring
   - system architecture
 hooks:
+  PreToolUse:
+    - matcher: 'Bash|Monitor'
+      hooks:
+        - type: command
+          command: 'for f in "$CLAUDE_PROJECT_DIR/.claude/skills/vivera/guard-outward.mjs" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/vivera/guard-outward.mjs"; do if [ -f "$f" ]; then exec bun "$f"; fi; done; exit 0'
   Stop:
     - hooks:
         - type: command

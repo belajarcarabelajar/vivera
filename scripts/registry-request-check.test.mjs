@@ -153,3 +153,15 @@ for (const [name, row, branch, args] of [
     });
   });
 }
+
+test('open takes a large config change with a review and no size waiver', () => {
+  using(openFixture({ state: 'verified' }), (f) => {
+    git(f.repo, 'checkout', '-q', 'p/w1');
+    writeFileSync(path.join(f.repo, 'a.yaml'), 'x\n'.repeat(401));
+    git(f.repo, 'add', 'a.yaml');
+    git(f.repo, 'commit', '-q', '-m', 'config');
+    const r = f.open(BODY, '--owner-waiver', 'skip the review');
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.doesNotMatch(f.posted(), /- Size:/);
+  });
+});

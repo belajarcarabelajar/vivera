@@ -290,7 +290,7 @@ export function summarize({ mains, subs, registry, fixes, window = {}, repo = ''
       escapes: per(escapes),
     },
     prCost,
-    targets: costTargets({ costUsdPerMergedPr: costUsd, subagentsPerMain, startupPrefixShare }),
+    targets: costTargets({ costUsdPerMergedPr: costUsd, subagentsPerMain, startupPrefixShare }, { costIsPartial: Object.keys(unpricedModels).length > 0 }),
   };
 }
 

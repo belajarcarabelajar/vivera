@@ -77,6 +77,26 @@ describe('labels', () => {
     expect(kind('isolated', { last: { p: 90 } })).toBe('unclear');
     expect(kind('isolated')).toBe('running');
   });
+  test('a quiet plan whose next step names a day that is not over waits for that day', () => {
+    const due = (text, last = 50) => {
+      const [row] = rowsOf([slot('p', 'a', 'merged')], { plans: { p: { text: `### Task T1: x\n- [ ] ${text}\n- [ ] later, 2029-01-01\n`, status: 'Approved' } }, last: { p: last } });
+      return [row.kind, row.due];
+    };
+    expect(due('comment (timer posts it on 2027-01-05 19:05)')).toEqual(['waiting', '2027-01-05']);
+    expect(due('closeout, due on 2, 3 and 4 January 2027')).toEqual(['waiting', '2027-01-04']);
+    expect(due('today, 2027-01-02')).toEqual(['waiting', '2027-01-02']);
+    expect(due('was due on 2027-01-01')).toEqual(['quiet', null]);
+    expect(due('no day at all')).toEqual(['quiet', null]);
+    expect(due('publish on 2027-01-05', 1)).toEqual(['running', null]);
+  });
+  test('the next date comes first, shows in the row, and is never hidden as old', () => {
+    const on = (day) => ({ text: `### Task T8: Publish\n- [ ] Step 4: read back on ${day}\n`, status: 'Approved' });
+    const rows = rowsOf([slot('late', 'a', 'merged'), slot('soon', 'b', 'merged')], { plans: { late: on('2027-01-08'), soon: on('2027-01-03') }, last: { late: 50, soon: 40 * 24 } });
+    expect(renderList(rows, { now: NOW }).split('\n').slice(0, 2)).toEqual([
+      'WAITS FOR DATE  soon  shop  0/1  until 2027-01-03: T8: read back on 2027-01-03  40 d',
+      'WAITS FOR DATE  late  shop  0/1  until 2027-01-08: T8: read back on 2027-01-08  2 d',
+    ]);
+  });
   test('what waits on the owner comes first', () => {
     const rows = rowsOf([slot('run', 'a', 'active'), slot('old', 'b', 'active'), slot('ask', 'c', 'open', { pr: 9 })], { plans: { run: approved, old: approved, ask: approved }, last: { old: 50, ask: 70 } });
     expect(rows.map((r) => r.plan)).toEqual(['ask', 'old', 'run']);

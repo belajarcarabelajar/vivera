@@ -59,16 +59,19 @@ export function junitCases(xml) {
   });
 }
 
-/** The wanted names that did not pass: a name matches with or without its describe block, and every match counts. */
+// A name matches with or without its describe block.
+const isNamed = (c, n) => c.name === n || c.full === flat(n);
+
+/** The wanted names that did not pass. Every match counts. */
 export function missedTests(cases, names) {
   return names.filter((n) => {
-    const hits = cases.filter((c) => c.name === n || c.full === flat(n));
+    const hits = cases.filter((c) => isNamed(c, n));
     return !hits.length || hits.some((c) => !c.pass);
   });
 }
 
-// unreported names the files in which no test ran (they did not load, or bun died), so that
-// "failed" can be told from "never ran".
+// unreported names the files in which no listed test ran (they did not load, or bun died), so that
+// "failed" can be told from "never ran". bun reports such a file as one case, "(unhandled error)".
 async function scoreHidden({ root, scratch, bwrap, env, home, task, runDir, project }) {
   fs.rmSync(path.join(project, 'hidden'), { recursive: true, force: true });
   fs.cpSync(path.join(task.dir, 'hidden'), path.join(project, 'hidden'), { recursive: true });
@@ -86,7 +89,7 @@ async function scoreHidden({ root, scratch, bwrap, env, home, task, runDir, proj
       { cwd: project, env: childEnv(scratch, { ...env, ANTHROPIC_API_KEY: undefined }), timeoutMs: SCORE_TIMEOUT_MS });
     if (!fs.existsSync(started)) return null;
     const found = fs.existsSync(xml) ? junitCases(fs.readFileSync(xml, 'utf8')) : [];
-    if (!found.length) unreported.push(f);
+    if (!found.some((c) => [...task.core, ...task.edge].some((n) => isNamed(c, n)))) unreported.push(f);
     cases.push(...found);
   }
   return { cases, unreported };
@@ -143,7 +146,7 @@ export async function runArm({ root, scratch, bwrap, env, rules, task, arm, repe
     const facts = { cost: end.spawnError ? 0 : parsed.result.total_cost_usd, seconds, turns: parsed.result.num_turns, subtype: parsed.result.subtype, timed_out: end.timedOut,
       model_id: initModel(parsed.events), cli: initEvent(parsed)?.claude_code_version ?? null, peeked: parsed.toolUses.some((t) => PEEK.test(JSON.stringify(t.input))) };
     const reason = voidReason(end, parsed, arm, rules.model);
-    if (reason) return { kind: 'void', reason, ...facts };
+    if (reason) return { kind: 'void', reason, said: parsed.final.slice(0, 300), ...facts };
     const score = await scoreHidden({ root, scratch, bwrap, env, home, task, runDir, project });
     if (!score) return { kind: 'void', reason: 'bwrap could not start the hidden tests', ...facts };
     const [core, edge] = [task.core, task.edge].map((names) => missedTests(score.cases, names));

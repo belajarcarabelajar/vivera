@@ -73,4 +73,8 @@ describe('the report', () => {
     expect(lines).toContain('beta: plain 0/0, vivera 1/1, difference unknown');
     expect(lines.at(-1)).toBe('verdict: undecided (incomplete: 3 of 4 runs)');
   });
+
+  test('gives no verdict before the last round, however clear the first one is', () => {
+    expect(pairedReport({ ...rules, repeats: 2 }, rows).at(-1)).toBe('verdict: undecided (incomplete: 4 of 8 runs)');
+  });
 });

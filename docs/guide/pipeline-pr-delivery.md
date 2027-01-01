@@ -53,7 +53,8 @@ bun scripts/pr-registry.mjs pr <session> --number 42   # a PR opened by hand
 bun scripts/pr-registry.mjs reconcile [--dry-run] [--stale-days N] [--close-stale]
 bun scripts/pr-registry.mjs order       # topological merge order
 bun scripts/pr-registry.mjs surface w3  # what must land in the branch first, what blocks it
-bun scripts/pr-registry.mjs status
+bun scripts/pr-registry.mjs status      # every record, finished ones too
+bun run sessions [name] [--lang en|id]  # unfinished plans only, what waits on you first
 ```
 
 `claim --worktree` runs `git worktree prune`, `fetch` and `worktree add` itself, and is

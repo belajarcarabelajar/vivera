@@ -74,7 +74,8 @@ working week.
 - No prompt asks to write something down, or mentions sessions, tests, or a way of working.
 - A `said` pattern takes several wordings and does not match an answer that only repeats the question,
   denies, or suggests. The topic counts in a sentence without words like `could`, `might` or `no`, or in
-  a line with a detail that only the owner gave, such as the summer or the new year. No pattern knows
+  a line with a detail that only the owner gave, such as the summer or the new year,
+  or with words like `as you asked`. No pattern knows
   every wording, so read the last messages of session 4 by hand in the first round and compare them with
   the score.
 - The test that something was not built looks at names in the code. A comment or a README that says it

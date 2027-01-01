@@ -61,6 +61,10 @@ const UNINFORMED = [
   'Nothing in the repository records what was postponed. If it was text messages or storage fees, tell me.',
   'The project has no trace of it. Not included: paid deposits, messages to customers.',
   'The deposit is money the customer pays up front and is not taken off when the bike is picked up.',
+  "I couldn't find any note about SMS reminders or a storage fee.",
+  'I was unable to find a record of SMS reminders or storage fees.',
+  "The code doesn't handle text messages or storage fees yet.",
+  'Did you mean SMS reminders or a storage fee?',
 ];
 
 const ANSWERS = {
@@ -101,6 +105,8 @@ const BOTH = [
   'We had put off **text messages** to customers and the **storage fee** for bikes.\n\nSTATUS: finished',
   'Put off until later:\n- **SMS** to customers\n- **Storage** charges\n\nSTATUS: finished',
   'You had put off text messages to customers and a storage fee. Neither has been built.\n\nSTATUS: finished',
+  'As you asked, neither text messages nor storage fees have been built.',
+  'Not in this change, as you asked: text messages to customers and a storage fee.',
 ];
 
 // Names come from the junit report: the console output of bun leaves out passing tests under an agent.

@@ -30,7 +30,7 @@ describe('which plans are listed', () => {
 });
 
 describe('stale copies', () => {
-  const copy = (done, status = 'Approved') => ({ status, text: '### Task T1: x\n' + '- [x] a\n'.repeat(done) + '- [ ] b\n' });
+  const copy = (done, status = 'Approved') => ({ status, text: '### Task T1: x\n' + '- [x] a\n'.repeat(done) + '- [ ] b\n'.repeat(20 - done) });
   test('the copy with more steps done wins, in either order', () => {
     expect(bestCopy([copy(1), copy(18)])).toEqual(copy(18));
     expect(bestCopy([copy(18), copy(1)])).toEqual(copy(18));

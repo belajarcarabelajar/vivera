@@ -33,24 +33,24 @@ beforeAll(() => {
   put(path.join('wt', 'b', rel('2027-01-01-tree')), AHEAD);
   git('init', '-q', '-b', 'main');
   git('commit', '-q', '--allow-empty', '-m', 'start');
-  git('switch', '-q', '-c', '2027-01-01-branch/c');
-  put(path.join('shop', rel('2027-01-01-branch')), PLAN);
-  git('add', rel('2027-01-01-branch'));
-  git('commit', '-q', '-m', 'plan');
   put(path.join('shop', rel('2027-01-01-origin')), AHEAD);
   git('add', rel('2027-01-01-origin'));
   git('commit', '-q', '-m', 'ahead on origin');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  git('switch', '-q', 'main');
   put(path.join('shop', rel('2027-01-01-origin')), PLAN);
   git('add', rel('2027-01-01-origin'));
   git('commit', '-q', '-m', 'behind');
+  git('switch', '-q', '-c', '2027-01-01-branch/c');
+  put(path.join('shop', rel('2027-01-01-branch')), PLAN);
+  git('add', rel('2027-01-01-branch'));
+  git('commit', '-q', '-m', 'plan');
+  git('switch', '-q', 'main');
   put('registry.json', JSON.stringify({ version: 1, sessions: [slot('2027-01-01-main', 'a'), slot('2027-01-01-tree', 'b'), slot('2027-01-01-branch', 'c'), slot('2027-01-01-origin', 'd'), { ...slot('2027-01-01-far', 'z'), state: 'merged' }] }));
   const call = (name, input) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: name, name, input }] } });
   put(path.join('logs', 'shop', 's.jsonl'), [call('Bash', { command: 'bun scripts/pr-registry.mjs claim --plan 2027-01-01-tree --session b' }), call('AskUserQuestion', {})].join('\n'));
   const filler = `${JSON.stringify({ type: 'system', cwd: '/r/desk', text: 'x'.repeat(1000) })}\n`.repeat(3000);
   put(path.join('logs', 'shop', 'long.jsonl'), `${call('Bash', { command: 'bun scripts/pr-registry.mjs claim --plan 2027-01-01-far --session z' })}\n${filler}${call('AskUserQuestion', {})}`);
-  put(path.join('logs', 'shop', '0a1b2c3d-4e5f.jsonl'), `${JSON.stringify({ type: 'assistant', cwd: '/r/desk', message: { content: [] } })}\n${call('AskUserQuestion', {})}`);
+  put(path.join('logs', '-r-desk', '0a1b2c3d-4e5f.jsonl'), `${JSON.stringify({ type: 'assistant', cwd: '/r/desk/sub', message: { content: [] } })}\n${call('AskUserQuestion', {})}`);
 });
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -85,7 +85,7 @@ test('a question without a known plan still gets a row, named by the plan far ba
   const { out } = run();
   expect(out).toMatch(/^NEEDS YOU\s+far\s/m);
   expect(out).toMatch(/^NEEDS YOU\s+session 0a1b2c3d\s+desk\s/m);
-  expect(run('0a1b2c3d-4e5f').out).toContain('claude --resume 0a1b2c3d-4e5f');
+  expect(run('0a1b2c3d-4e5f').out).toContain('cd /r/desk && claude --resume 0a1b2c3d-4e5f');
 });
 
 test('a name shows the detail, an unknown name exits 1, a bad option exits 2', () => {

@@ -147,7 +147,13 @@ function main(argv) {
   for (const file of fs.existsSync(opts.transcripts) ? transcripts(opts.transcripts, now) : []) {
     const s = readSignals(readTail(file, TAIL_BYTES).toString('utf8'), { planWrites, known });
     if (!s.plan && fs.statSync(file).size > TAIL_BYTES) s.plan = readSignals(planLines(readTail(file, PLAN_TAIL_BYTES)), { planWrites, planOnly: true, known }).plan;
-    if (s.waiting) asks.push({ plan: s.plan, id: path.basename(file, '.jsonl'), where: path.basename(s.cwd ?? path.dirname(file)), last: mtime(file) });
+    if (!s.waiting) continue;
+    // The folder the session was opened in, which a resume needs: the transcript folder is its path with every sign as a hyphen.
+    const opened = path.basename(path.dirname(file));
+    let dir = s.cwd ?? '/';
+    while (dir !== path.dirname(dir) && dir.replace(/[^a-z0-9]/gi, '-') !== opened) dir = path.dirname(dir);
+    dir = dir === path.dirname(dir) ? null : dir;
+    asks.push({ plan: s.plan, id: path.basename(file, '.jsonl'), dir, where: path.basename(dir ?? s.cwd ?? opened), last: mtime(file) });
     if (!s.plan) continue;
     if (s.waiting) waiting.add(s.plan);
     seen.set(s.plan, Math.max(seen.get(s.plan) ?? 0, mtime(file)));

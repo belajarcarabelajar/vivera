@@ -86,7 +86,7 @@ export function buildRows({ sessions, readPlan, lastActive, waiting = new Set(),
   }
   const listed = new Set(rows.map((r) => r.plan));
   for (const a of asks.filter((x) => !listed.has(x.plan))) {
-    rows.push({ plan: a.plan ?? `session ${a.id.slice(0, 8)}`, id: a.id, kind: 'needs', repos: [a.where], done: 0, total: 0, current: null, last: a.last, asked: true, prs: [], open: [], sessions: [], hasPlan: false });
+    rows.push({ plan: a.plan ?? `session ${a.id.slice(0, 8)}`, id: a.id, dir: a.dir, kind: 'needs', repos: [a.where], done: 0, total: 0, current: null, last: a.last, asked: true, prs: [], open: [], sessions: [], hasPlan: false });
   }
   return rows.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || b.last - a.last || a.plan.localeCompare(b.plan));
 }
@@ -139,7 +139,7 @@ export function renderDetail(row, { lang = 'en', now = Date.now() } = {}) {
   const t = TEXT[lang];
   const out = [`${t[row.kind]}  ${row.plan}`, `  ${row.done}/${row.total}  ${reason(row, t)}  (${age(now - row.last, t)})`];
   for (const s of row.sessions) out.push(`  ${s.state.padEnd(9)} ${prLabel(s).padEnd(6)} ${s.session}  ${ENDED.has(s.state) ? '' : s.worktree}`.trimEnd());
-  if (row.id) out.push(`  claude --resume ${row.id}`);
+  if (row.id) out.push(`  ${row.dir ? `cd ${row.dir} && ` : ''}claude --resume ${row.id}`);
   return out.join('\n');
 }
 

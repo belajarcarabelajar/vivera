@@ -5,7 +5,7 @@
 // all are things a reviewer reads rather than something a test executes:
 //
 //   1. No em dash (U+2014) in user-visible copy.
-//   2. No attribution footer, watermark, badge, or co-author line.
+//   2. No attribution footer, watermark, badge, or co-author line, and no AI tool as a commit's author.
 //   3. No decorative emoji.
 //
 // WHY THIS EXISTS, measured.
@@ -63,7 +63,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const EM_DASH = '\u2014';
 
-import { WATERMARK_PATTERNS, decorativeEmoji } from './lib/copy-rule-patterns.mjs';
+import { WATERMARK_PATTERNS, decorativeEmoji, isAiIdentity } from './lib/copy-rule-patterns.mjs';
 import { commitMessages } from './lib/commit-messages.mjs';
 
 export { WATERMARK_PATTERNS };
@@ -181,7 +181,12 @@ function checkCommitRange(revArgs, cwd) {
   }
   // A commit message is user-visible copy, and its subject is read first, so the
   // whole message is checked.
-  const violations = commits.flatMap((c) => checkText(c.text, { where: `commit ${c.sha.slice(0, 8)}` }));
+  const violations = commits.flatMap((c) => {
+    const where = `commit ${c.sha.slice(0, 8)}`;
+    const ident = ['author', 'committer'].filter((who) => isAiIdentity(c[who]))
+      .map((who) => ({ where, rule: `AI tool as ${who}`, detail: 'set user.name and user.email to the owner, then rewrite this commit before the pull request', line: c[who] }));
+    return [...ident, ...checkText(c.text, { where })];
+  });
   return { error: null, violations, count: commits.length };
 }
 

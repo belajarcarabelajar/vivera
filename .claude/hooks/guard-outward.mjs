@@ -18,11 +18,13 @@
 //
 // Does not catch: git run by a script or another program, an alias or a function, text piped or
 // redirected into a shell, a command sent over ssh, a $( ) inside a heredoc body, a target held in
-// a variable this command line does not set, a default branch with another name, an upstream or
-// push config that sends a bare push elsewhere, a shortened long option (--forc), and other gh api
-// writes, such as moving or deleting a ref.
+// a variable this command line does not set or printed by another program, a default branch with
+// another name, an upstream or push config that sends a bare push elsewhere, a shortened long
+// option (--forc), a git checkout of a deleted file, which looks like a branch switch, and other gh
+// api writes, such as moving or deleting a ref.
 
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -32,7 +34,7 @@ const ASSIGNMENT = /^([A-Za-z_]\w*)=(.*)$/s;
 const LEADING = new Set(["{", "}", "!", "if", "then", "else", "elif", "do", "while", "until"]);
 const WRAPPERS = new Set([
   "time", "nohup", "exec", "command", "builtin", "env", "sudo", "doas", "xargs", "timeout", "nice",
-  "ionice", "stdbuf", "flock", "setsid", "taskset", "chrt",
+  "ionice", "stdbuf", "flock", "setsid", "taskset", "chrt", "rtk",
 ]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
 const TARGETS = new Set(["git", "gh", "eval", ...SHELLS]);
@@ -44,16 +46,18 @@ const VALUED = {
   branch: ["-u", "--set-upstream-to"],
   "update-ref": ["-m"],
 };
-const SUBSTITUTION = "$()";
+// The names and lookups that stand for the checked-out branch.
+const HERE = /^(?:HEAD|@|\$\(\s*git (?:-C \S+ )?(?:branch --show-current|(?:rev-parse --abbrev-ref|symbolic-ref (?:-q )?--short) HEAD)(?: 2>\/dev\/null)?\s*\))$/;
 const HEREDOC = /<<(-?)[ \t]*((?:'[^'\n]*'|"[^"\n]*"|\\.|[^\s;&|()<>'"\\])+)/y;
 
 // Splits a command line into commands, each an array of words, in the order the shell runs them.
 // Redirections, comments and heredoc bodies are dropped; the body of $( ), backticks and ( )
-// becomes commands of its own.
+// becomes commands between "(" and ")", and a word keeps the source of its substitution.
 function readCommandLine(src) {
   const commands = [];
 
   function read(start, closer) {
+    if (closer) commands.push("(");
     let i = start;
     let words = [];
     let word = null;
@@ -82,14 +86,15 @@ function readCommandLine(src) {
         return end < 0 ? at + 3 : end + 2;
       }
       if (src.startsWith("$(", at)) {
-        add(SUBSTITUTION);
-        return read(at + 2, ")");
+        const end = read(at + 2, ")");
+        add(src.slice(at, end));
+        return end;
       }
       if (src[at] !== "`") return 0;
       let end = at + 1;
       while (end < src.length && src[end] !== "`") end += src[end] === "\\" ? 2 : 1;
-      commands.push(...readCommandLine(src.slice(at + 1, end)));
-      add(SUBSTITUTION);
+      commands.push("(", ...readCommandLine(src.slice(at + 1, end)), ")");
+      add("$(" + src.slice(at + 1, end) + ")");
       return end + 1;
     };
 
@@ -97,10 +102,8 @@ function readCommandLine(src) {
       const c = src[i];
       const after = substitution(i);
       if (after) i = after;
-      else if (c === closer) {
-        endCommand();
-        return i + 1;
-      } else if (c === "\\") {
+      else if (c === closer) break;
+      else if (c === "\\") {
         if (src[i + 1] !== "\n") add(src[i + 1] ?? "");
         i += 2;
       } else if (c === "'") {
@@ -143,7 +146,7 @@ function readCommandLine(src) {
           }
         }
       } else if ((c === "<" || c === ">") && src[i + 1] === "(") {
-        add(SUBSTITUTION);
+        add("$()");
         i = read(i + 2, ")");
       } else if (c === "<" || c === ">") {
         if (/^\d+$/.test(word ?? "")) word = null;
@@ -173,7 +176,8 @@ function readCommandLine(src) {
       }
     }
     endCommand();
-    return i;
+    if (closer) commands.push(")");
+    return i + 1;
   }
 
   read(0);
@@ -207,8 +211,9 @@ function readOptions(args, valued = []) {
 
 const tildePath = (p) => p.replace(/^~(?=\/|$)/, () => homedir());
 
-function checkedOutBranch(dir) {
-  const r = spawnSync("git", ["-C", dir, "symbolic-ref", "--short", "-q", "HEAD"], { encoding: "utf8", timeout: 2000 });
+function checkedOutBranch(dir, ref = "HEAD") {
+  const ask = ref === "HEAD" ? ["symbolic-ref", "--short", "-q"] : ["rev-parse", "--abbrev-ref"];
+  const r = spawnSync("git", ["-C", dir, ...ask, ref], { encoding: "utf8", timeout: 2000 });
   return r.stdout?.trim() || null;
 }
 
@@ -220,8 +225,8 @@ function pushLabel({ flags, pos }, currentBranch) {
   if (has("-d", "--delete", "--prune") || refspecs.some((r) => /^:./.test(r))) return "deleting a remote branch";
   if (!refspecs.length && has("--tags")) return null;
   const toDefault = (refspec) => {
-    const target = ["HEAD", "@", SUBSTITUTION].includes(refspec) ? currentBranch() : refspec.split(":").pop();
-    return DEFAULT_BRANCHES.includes(target?.replace(/^(?:refs\/)?heads\//, ""));
+    const target = refspec.split(":").pop();
+    return DEFAULT_BRANCHES.includes((HERE.test(target) ? currentBranch() : target)?.replace(/^(?:refs\/)?heads\//, ""));
   };
   // A lone ":" pushes every branch that exists on both sides.
   const hit = has("--all", "--branches") || refspecs.includes(":") || (refspecs.length ? refspecs : ["HEAD"]).some(toDefault);
@@ -231,7 +236,7 @@ function pushLabel({ flags, pos }, currentBranch) {
 function ghLabel(args) {
   const { flags, pos } = readOptions(args, ["-R", "--repo", "--hostname"]);
   const verb = pos.slice(0, 2).join(" ");
-  if (flags.has("--help")) return null;
+  if (args.some((a) => /^(?:-h|--help|--disable-auto)$/.test(a))) return null;
   if (verb === "pr merge" || verb === "repo delete") return "gh " + verb;
   if (verb === "pr close" && (flags.has("-d") || flags.has("--delete-branch"))) return "deleting a remote branch";
   if (pos[0] !== "api") return null;
@@ -243,20 +248,21 @@ function ghLabel(args) {
   return writes && mergePath ? "gh api merge" : null;
 }
 
-// Names the action to refuse, or null. branchOf(dir) gives the branch checked out in dir.
+// Names the action to refuse, or null. branchOf(dir) gives the branch checked out in dir, and
+// branchOf(dir, "@{-1}") the one before it.
 export function refusal(command, cwd, branchOf = checkedOutBranch) {
-  const vars = new Map([["HOME", homedir()]]);
-  const switched = new Map();
-  let dir = cwd;
+  // switched: per directory, the branch this command line put there and the one before it.
+  let shell = { dir: cwd, back: cwd, vars: new Map([["HOME", homedir()]]), switched: new Map() };
+  const outer = [];
 
   const fill = (word) => {
     const whole = /^\$(?:(\w+)|\{(\w+)\})$/.exec(word);
-    const text = word.replace(/\$(?:(\w+)|\{(\w+)\})/g, (raw, a, b) => vars.get(a ?? b) ?? raw);
-    return whole && text !== word ? text.split(/\s+/).filter(Boolean) : [text];
+    const text = word.replace(/\$(?:(\w+)|\{(\w+)\})/g, (raw, a, b) => shell.vars.get(a ?? b) ?? raw);
+    return whole && text !== word && !text.includes("$(") ? text.split(/\s+/).filter(Boolean) : [text];
   };
 
   function gitLabel(args) {
-    let repo = dir;
+    let repo = shell.dir;
     let k = 0;
     while (args[k]?.startsWith("-")) {
       if (args[k] === "-C") repo = path.resolve(repo, tildePath(args[k + 1] ?? ""));
@@ -265,19 +271,22 @@ export function refusal(command, cwd, branchOf = checkedOutBranch) {
     const [sub, ...rest] = args.slice(k);
     const options = readOptions(rest, VALUED[sub]);
     const { flags, pos } = options;
-    if (flags.has("--help")) return null;
+    if (rest.some((a) => /^(?:-h|--help)$/.test(a))) return null;
     const forced = flags.has("-f") || flags.has("--force");
     switch (sub) {
       case "checkout":
       case "switch": {
-        // The branch a later push in this command line starts from.
+        const [now, before] = shell.switched.get(repo) ?? [branchOf(repo), branchOf(repo, "@{-1}")];
         const made = rest.findIndex((a) => /^(?:-[bBcC]|--(?:force-)?create|--orphan)$/.test(a));
-        const to = made >= 0 ? rest[made + 1] : pos.length === 1 && !rest.includes("--") ? pos[0] : "-";
-        if (to && to !== "-") switched.set(repo, to);
+        const to = made >= 0 ? rest[made + 1] : pos.length === 1 && !rest.includes("--") ? pos[0] : ".";
+        // git checkout also takes a path, which leaves the branch as it is.
+        const isPath = HERE.test(to) || (sub === "checkout" && existsSync(path.resolve(repo, to)));
+        if (to === "-") shell.switched.set(repo, [before, now]);
+        else if (made >= 0 || (to !== "." && !isPath)) shell.switched.set(repo, [to, now]);
         return null;
       }
       case "push":
-        return pushLabel(options, () => switched.get(repo) ?? branchOf(repo));
+        return pushLabel(options, () => (shell.switched.get(repo) ?? [branchOf(repo)])[0]);
       case "reset":
         return flags.has("--hard") ? "git reset --hard" : null;
       case "clean":
@@ -302,7 +311,7 @@ export function refusal(command, cwd, branchOf = checkedOutBranch) {
     for (; i < words.length; i++) {
       const set = ASSIGNMENT.exec(words[i]);
       const name = path.basename(words[i]);
-      if (set) consent ||= set[1] === "OUTWARD_OK" && set[2].trim().length >= MIN_CONSENT;
+      if (set) consent ||= set[1] === "OUTWARD_OK" && !set[2].includes("$(") && set[2].trim().length >= MIN_CONSENT;
       else if (WRAPPERS.has(name)) isWrapped = true;
       else if (!LEADING.has(name) && !(isWrapped && !TARGETS.has(name))) break;
     }
@@ -310,14 +319,15 @@ export function refusal(command, cwd, branchOf = checkedOutBranch) {
     const name = path.basename(words[i]);
     const args = words.slice(i + 1);
     if (name === "cd") {
-      const to = args.find((a) => !a.startsWith("-"));
-      if (to) dir = path.resolve(dir, tildePath(to));
+      const to = args.find((a) => a === "-" || !a.startsWith("-")) ?? "~";
+      const dir = to === "-" ? shell.back : path.resolve(shell.dir, tildePath(to));
+      if (!to.includes("$")) Object.assign(shell, { dir, back: shell.dir });
       return null;
     }
     if (name === "eval") return scan(args.join(" "), consent);
     if (SHELLS.has(name)) {
       const flag = args.findIndex((a) => /^-[A-Za-z]*c$/.test(a));
-      return flag < 0 ? null : scan(args[flag + 1] ?? "", consent);
+      return flag < 0 ? null : scan("( " + (args[flag + 1] ?? "") + "\n)", consent);
     }
     const label = name === "git" ? gitLabel(args) : name === "gh" ? ghLabel(args) : null;
     return consent ? null : label;
@@ -325,9 +335,14 @@ export function refusal(command, cwd, branchOf = checkedOutBranch) {
 
   function scan(src, consent) {
     for (const raw of readCommandLine(src)) {
+      if (raw === "(") {
+        outer.push(shell);
+        shell = { ...shell, vars: new Map(shell.vars), switched: new Map(shell.switched) };
+      } else if (raw === ")") shell = outer.pop();
+      if (typeof raw === "string") continue;
       const words = raw.flatMap(fill);
       const assigned = (words[0] === "export" ? words.slice(1) : words).map((w) => ASSIGNMENT.exec(w));
-      if (assigned.every(Boolean)) for (const [, name, value] of assigned) vars.set(name, value);
+      if (assigned.every(Boolean)) for (const [, name, value] of assigned) shell.vars.set(name, value);
       const label = judge(words, consent);
       if (label) return label;
     }

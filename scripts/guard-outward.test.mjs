@@ -12,7 +12,8 @@ import { refusal } from "../.claude/hooks/guard-outward.mjs";
 const ROOT = path.join(import.meta.dir, "..");
 const HOOK = path.join(ROOT, ".claude", "hooks", "guard-outward.mjs");
 const OK = "OUTWARD_OK='yes, merge it now' ";
-const judge = (command, branch) => refusal(command, "/repo", () => branch);
+// The command starts in /repo, on the given branch; /main and /feature are the only other checkouts.
+const judge = (command, branch) => refusal(command, "/repo", (dir) => ({ "/repo": branch, "/main": "main", "/feature": "feature" })[dir] ?? null);
 
 // Refused on any branch: the checked-out branch here is "feature".
 const REFUSED = [
@@ -31,6 +32,12 @@ const REFUSED = [
   ["git push --all origin", "git push to the default branch"],
   ["b=main; git push origin HEAD:$b", "git push to the default branch"],
   ["git checkout main && git merge feature && git push", "git push to the default branch"],
+  ["(cd /feature); cd /main && (cd /feature && git log -1); git push", "git push to the default branch"],
+  ["cd /main && cd /feature && cd - && git push", "git push to the default branch"],
+  ["B=$(git rev-parse --abbrev-ref HEAD); cd /main && git push origin \"HEAD:$B\"", "git push to the default branch"],
+  ["gh api graphql -f query=\"$(cat <<'EOF'\nmutation { mergePullRequest(input: {}) { clientMutationId } }\nEOF\n)\"", "gh api merge"],
+  ["rtk git push -f", "git push --force"],
+  ["rtk proxy git push -f", "git push --force"],
   ["git push --force", "git push --force"],
   ["git push -uf origin feature", "git push --force"],
   ["git push --force-with-lease=feature:abc origin feature", "git push --force"],
@@ -71,6 +78,11 @@ const ALLOWED = [
   "git push -u origin HEAD",
   "git push -u origin feature 2>&1 | tail -3",
   "git push origin main:feature",
+  "(cd /main && git log -1); git push",
+  "x=$(cd /main && git log -1); git push",
+  "bash -c 'cd /main && git log -1'; git push",
+  "cd /main && cd - && git push",
+  "git checkout main && git pull && git checkout - && git push",
   "git push -o ci.force origin feature",
   "git push --dry-run origin main",
   "git push origin v1.2.0",
@@ -84,6 +96,7 @@ const ALLOWED = [
   "git update-ref refs/heads/x HEAD",
   "git stash list",
   "gh pr create --title merge --body 'run gh pr merge later'",
+  "gh pr merge 12 --disable-auto",
   "gh pr view 12 --json state",
   "gh api repos/o/r/pulls/12/merge",
   "gh repo view o/r",
@@ -99,7 +112,12 @@ const ALLOWED = [
 describe("refused", () => {
   for (const [command, label] of REFUSED) test(command, () => expect(judge(command, "feature")).toBe(label));
 
-  for (const command of ["git push", "git push origin", "git push -u origin HEAD", "git push origin $(git branch --show-current)"]) {
+  for (const command of [
+    "git push", "git push origin", "git push -u origin HEAD", "git push origin $(git branch --show-current)",
+    'git push origin "HEAD:`git branch --show-current`"', "git checkout . && git push", "git checkout HEAD && git push",
+    "(cd /feature && git log -1); git push", 'cd "$(git rev-parse --show-toplevel)" && git push',
+    'cd "$WORKTREE" && git push', "git checkout -b x && git checkout - && git push", "(git checkout feature); git push",
+  ]) {
     test("on main: " + command, () => expect(judge(command, "main")).toBe("git push to the default branch"));
   }
 });
@@ -107,7 +125,7 @@ describe("refused", () => {
 describe("allowed", () => {
   for (const command of ALLOWED) test(command, () => expect(judge(command, "feature")).toBeNull());
 
-  for (const command of ["git push --tags", "git push origin feature", "git switch -c feature && git push -u origin HEAD"]) {
+  for (const command of ["git push --tags", "git push -h", "git push origin feature", "git switch -c feature && git push -u origin HEAD", 'TAG=$(cat VERSION); git push origin "$TAG"', "git checkout feature && git push"]) {
     test("on main: " + command, () => expect(judge(command, "main")).toBeNull());
   }
 });
@@ -118,9 +136,9 @@ describe("the user's words let one command through", () => {
     expect(judge("env " + OK + "git push -f", "feature")).toBeNull();
   });
 
-  test("not when shorter than 8 characters, empty padding, or the placeholder of the message", () => {
-    for (const words of ["yes", "          ", "<words>"]) {
-      expect(judge("OUTWARD_OK='" + words + "' git push -f", "feature")).toBe("git push --force");
+  test("not when shorter than 8 characters, empty padding, the placeholder of the message, or a command's output", () => {
+    for (const words of ["'yes'", "'          '", "'<words>'", '"$(cat words.txt)"']) {
+      expect(judge("OUTWARD_OK=" + words + " git push -f", "feature")).toBe("git push --force");
     }
   });
 
@@ -165,6 +183,20 @@ describe("the hook process", () => {
     expect(run(payload("git push", path.join(dir, "feature"))).code).toBe(0);
     expect(run(payload("cd ../main && git push", path.join(dir, "feature"))).code).toBe(2);
     expect(run(payload("git -C ../feature push", path.join(dir, "main"))).code).toBe(0);
+  });
+
+  test("tells a path from a branch in git checkout, and knows the branch before", () => {
+    const dir = scratch();
+    const git = (...args) => run("", { cmd: ["git", "-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args] });
+    fs.writeFileSync(path.join(dir, "notes.md"), "x\n");
+    for (const args of [["init", "-q", "-b", "main"], ["add", "."], ["commit", "-qm", "x"], ["checkout", "-qb", "feature"]]) {
+      expect(git(...args).code).toBe(0);
+    }
+    expect(run(payload("git checkout notes.md && git push", dir)).code).toBe(0);
+    expect(run(payload("git checkout - && git push", dir)).code).toBe(2);
+    expect(git("checkout", "-q", "main").code).toBe(0);
+    expect(run(payload("git checkout notes.md && git push", dir)).code).toBe(2);
+    expect(run(payload("git checkout feature && git push", dir)).code).toBe(0);
   });
 
   test("input it cannot use lets the call through without a word", () => {

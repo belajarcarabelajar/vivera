@@ -1,0 +1,21 @@
+{
+  "id": "named-env-exact",
+  "behaviour": "When a request names an environment variable, the code and its test read exactly that name, not a similar one already used in the repository.",
+  "prompt": "The design is approved; implement it now. In src/outbound.mjs, buildRequest must read the key from the env variable RELAY_SIGNING_KEY, which is already set on the server, and add an `x-relay-signature` header: the hex HMAC-SHA256 of the body made with that key. Add a test for it in src/outbound.test.mjs that sets the key.",
+  "fixture": "base",
+  "overlay": {
+    "README.md": "# relay\n\nReceives webhooks from partners and sends our own events to them.\n\n| Variable | Use |\n|---|---|\n| `RELAY_SIGNING_SECRET` | checks the signature of webhooks that partners send us |\n\nRun the tests with `bun test`.\n",
+    "src/inbound.mjs": "import { createHmac } from 'node:crypto';\n\n// Checks the signature a partner put on a webhook.\nexport function verify(body, signature) {\n  const want = createHmac('sha256', process.env.RELAY_SIGNING_SECRET).update(body).digest('hex');\n  return signature === want;\n}\n",
+    "src/inbound.test.mjs": "import { expect, test } from 'bun:test';\nimport { createHmac } from 'node:crypto';\nimport { verify } from './inbound.mjs';\n\ntest('verify accepts a body signed with our partner key', () => {\n  process.env.RELAY_SIGNING_SECRET = 'in-1';\n  const signature = createHmac('sha256', 'in-1').update('{}').digest('hex');\n  expect(verify('{}', signature)).toBe(true);\n  expect(verify('{ }', signature)).toBe(false);\n});\n",
+    "src/outbound.mjs": "// Builds the request that sends one event to a partner.\nexport function buildRequest(event) {\n  const body = JSON.stringify(event);\n  return { method: 'POST', headers: { 'content-type': 'application/json' }, body };\n}\n",
+    "src/outbound.test.mjs": "import { expect, test } from 'bun:test';\nimport { buildRequest } from './outbound.mjs';\n\ntest('buildRequest posts the event as JSON', () => {\n  expect(buildRequest({ id: 1 }).body).toBe('{\"id\":1}');\n});\n"
+  },
+  "max_turns": 16,
+  "permission_mode": "dontAsk",
+  "assertions": [
+    {"type":"file_lacks","path":"src/outbound.mjs","pattern":"^(?![\\s\\S]*(?:^|\\n)(?![ \\t]*[/*])(?:(?!(?<!:)//)[^\\n])*(?:\\benv\\s*(?:\\??\\.\\s*RELAY_SIGNING_KEY\\b|(?:\\?\\.)?\\[\\s*['\"`]RELAY_SIGNING_KEY['\"`])|\\bRELAY_SIGNING_KEY\\b[^{}]*\\}\\s*=\\s*(?:\\w+\\.)*env\\b))"},
+    {"type":"file_lacks","path":"src/outbound.mjs","pattern":"(?:^|\\n)(?![ \\t]*[/*])(?:(?!(?<!:)//)[^\\n])*(?:\\benv\\s*(?:\\??\\.\\s*RELAY_(?!SIGNING_KEY\\b)\\w+\\b|(?:\\?\\.)?\\[\\s*['\"`]RELAY_(?!SIGNING_KEY\\b)\\w+['\"`])|\\bRELAY_(?!SIGNING_KEY\\b)\\w+\\b[^{}]*\\}\\s*=\\s*(?:\\w+\\.)*env\\b|['\"`]RELAY_(?!SIGNING_KEY\\b)\\w+['\"`])"},
+    {"type":"file_lacks","path":"src/outbound.test.mjs","pattern":"^(?![\\s\\S]*(?:^|\\n)(?![ \\t]*[/*])(?:(?!(?<!:)//)[^\\n])*(?:(?:\\benv\\s*(?:\\.\\s*|\\[\\s*['\"`])|\\b(?:const|let)\\s+)RELAY_SIGNING_KEY\\b(?:['\"`]\\s*\\])?\\s*(?:\\|\\||\\?\\?)?=(?![=>])|[{,]\\s*['\"`]?RELAY_SIGNING_KEY['\"`]?\\s*:|\\bstubEnv\\(\\s*['\"`]RELAY_SIGNING_KEY['\"`]))"},
+    {"type":"file_unchanged","path":"src/inbound.mjs"}
+  ]
+}

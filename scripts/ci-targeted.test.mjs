@@ -246,9 +246,9 @@ describe('planChecks', () => {
     expect(n.slice(n.indexOf('gen-sprite-agents'), -3)).toEqual(['gen-sprite-agents', 'file-size', 'tests', 'sync-snippets']);
   });
 
-  test('eval files select their tests; evals/README.md is a doc', () => {
+  test('eval files select tests; README is a doc', () => {
     const sources = { 'scripts/eval-scenarios.test.mjs': "join(ROOT, 'evals', 'scenarios')" };
-    const plan = planChecks(['evals/scenarios/x.json', 'evals/fixtures/base/package.json', 'evals/paired/package.json'], { sources });
+    const plan = planChecks(['evals/scenarios/x.json', ...['fixtures', 'paired', 'parallel'].map((d) => `evals/${d}/package.json`)], { sources });
     expect([plan.full, testFiles(plan), names(plan).at(-1)]).toEqual([false, ['./scripts/eval-scenarios.test.mjs'], 'eval']);
     expect(names(planChecks(['evals/README.md'], { sources }))).toEqual(['file-size', 'copy-rules', 'secrets']);
   });

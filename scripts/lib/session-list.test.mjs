@@ -1,0 +1,100 @@
+import { describe, expect, test } from 'bun:test';
+import { planWrites } from '../../.claude/hooks/require-progress-meter.mjs';
+import { buildRows, readSignals, renderDetail, renderList } from './session-list.mjs';
+
+const NOW = Date.parse('2027-01-02T12:00:00Z');
+const H = 3600000;
+const PLAN = '### Task T1: Build\n- [x] write it\n\n### Task T2: Upload\n- [ ] send it\n';
+const slot = (plan, session, state, extra = {}) => ({ plan, session, state, repo: '/r/shop', worktree: `/wt/${session}`, branch: `${plan}/${session}`, pr: null, ...extra });
+const rowsOf = (sessions, { plans = {}, last = {}, waiting } = {}) => buildRows({
+  sessions, now: NOW, waiting: new Set(waiting), readPlan: ([s]) => plans[s.plan] ?? null, lastActive: (p) => NOW - (last[p] ?? 1) * H,
+});
+const approved = { text: PLAN, status: 'Approved' };
+
+describe('which plans are listed', () => {
+  test('a plan whose pull requests all merged stays listed while a step is open', () => {
+    const [row] = rowsOf([slot('p', 'a', 'merged', { pr: 7 })], { plans: { p: approved } });
+    expect([row.done, row.total, row.current]).toEqual([1, 2, 'Task T2: Upload']);
+  });
+  test('several sessions of one plan give one row', () => {
+    expect(rowsOf([slot('p', 'a', 'merged'), slot('p', 'b', 'active')], { plans: { p: approved } })).toHaveLength(1);
+  });
+  test('a finished plan with no open session is left out, and one with an open session asks to be closed', () => {
+    const done = { text: PLAN, status: 'Complete' };
+    expect(rowsOf([slot('p', 'a', 'merged')], { plans: { p: done } })).toEqual([]);
+    expect(rowsOf([slot('p', 'a', 'isolated')], { plans: { p: done } })[0].kind).toBe('close');
+  });
+  test('an ended session whose plan file is gone is left out', () => {
+    expect(rowsOf([slot('p', 'a', 'closed')])).toEqual([]);
+  });
+});
+
+describe('labels', () => {
+  const kind = (state, opts) => rowsOf([slot('p', 'a', state)], opts)[0].kind;
+  test('24 hours without activity turns running into quiet', () => {
+    expect(kind('active', { plans: { p: approved }, last: { p: 24 } })).toBe('running');
+    expect(kind('active', { plans: { p: approved }, last: { p: 25 } })).toBe('quiet');
+  });
+  test('an open pull request or an unanswered question needs the owner', () => {
+    expect(kind('open', { plans: { p: approved }, last: { p: 90 } })).toBe('needs');
+    expect(kind('active', { plans: { p: approved }, waiting: ['p'] })).toBe('needs');
+  });
+  test('a quiet session without a plan file is unclear, a busy one is running', () => {
+    expect(kind('isolated', { last: { p: 90 } })).toBe('unclear');
+    expect(kind('isolated')).toBe('running');
+  });
+  test('what waits on the owner comes first', () => {
+    const rows = rowsOf([slot('run', 'a', 'active'), slot('old', 'b', 'active'), slot('ask', 'c', 'open', { pr: 9 })], { plans: { run: approved, old: approved, ask: approved }, last: { old: 50, ask: 70 } });
+    expect(rows.map((r) => r.plan)).toEqual(['ask', 'old', 'run']);
+  });
+});
+
+describe('output', () => {
+  test('a row shows the label, name, repository, progress, next step and age', () => {
+    const out = renderList(rowsOf([slot('2027-01-01-shop-page', 'a', 'active')], { plans: { '2027-01-01-shop-page': approved }, last: { '2027-01-01-shop-page': 50 } }), { now: NOW });
+    expect(out.split('\n')[0]).toBe('QUIET  shop-page  shop  1/2  T2: Upload  2 d');
+  });
+  test('plans quiet for over 30 days are counted, not dropped, and never when a session is open', () => {
+    const rows = rowsOf([slot('old', 'a', 'merged'), slot('held', 'b', 'active')], { plans: { old: approved, held: approved }, last: { old: 31 * 24, held: 31 * 24 } });
+    const out = renderList(rows, { now: NOW });
+    expect(out).toContain('1 more without activity');
+    expect(out).toContain('held');
+    expect(renderList(rows, { now: NOW, showOld: true }).split('\n').filter((l) => l.startsWith('QUIET'))).toHaveLength(2);
+  });
+  test('Indonesian labels', () => {
+    const rows = rowsOf([slot('p', 'a', 'open', { pr: 9 })], { plans: { p: approved } });
+    expect(renderList(rows, { now: NOW, lang: 'id' })).toStartWith('BUTUH LU  p  shop  1/2  PR #9 masih terbuka  1 jam');
+  });
+  test('the detail view names each session, its pull request and its folder', () => {
+    const out = renderDetail(rowsOf([slot('p', 'a', 'merged', { pr: 7 }), slot('p', 'b', 'active')], { plans: { p: approved } })[0], { now: NOW });
+    expect(out).toMatch(/merged\s+#7\s+a$/m);
+    expect(out).toMatch(/active\s+-\s+b\s+\/wt\/b$/m);
+  });
+});
+
+describe('transcript signals', () => {
+  const use = (name, input, id = 't1') => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
+  const result = (id) => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id }] } });
+  const typed = JSON.stringify({ type: 'user', message: { content: 'go on' } });
+  const claim = use('Bash', { command: 'bun scripts/pr-registry.mjs claim --plan 2027-01-01-shop --session a' });
+  const script = use('REPL', { code: 'await tools.AskUserQuestion({questions: []})' });
+  const signals = (...lines) => readSignals(lines.join('\n'), { planWrites });
+
+  test('the last claim or plan write names the plan', () => {
+    const edit = use('Edit', { file_path: '/r/docs/code-plan/plans/2027-01-02-other.md', old_string: 'a', new_string: 'b' });
+    expect(signals(claim).plan).toBe('2027-01-01-shop');
+    expect(signals(claim, edit).plan).toBe('2027-01-02-other');
+  });
+  test('a direct question waits until its own result arrives', () => {
+    const ask = use('AskUserQuestion', { questions: [] }, 'q1');
+    expect(signals(claim, ask, result('other')).waiting).toBe(true);
+    expect(signals(claim, ask, result('q1')).waiting).toBe(false);
+  });
+  test('a question asked from a script waits until its answer is recorded', () => {
+    expect(signals(claim, script, result('t1')).waiting).toBe(true);
+    expect(signals(claim, script, use('AskUserQuestion', {}, 'repl_1'), result('repl_1')).waiting).toBe(false);
+  });
+  test('typed text ends the wait, and a cut first line is skipped', () => {
+    expect(signals('{"type":"user","mess', script, typed).waiting).toBe(false);
+  });
+});

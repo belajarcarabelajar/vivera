@@ -126,6 +126,7 @@ vivera/
 │   ├── plan-closeout.mjs                        # Close-out gaps, --readiness from skip_if, --audit of merged plans left open
 │   ├── pr-registry.mjs                          # PR session slots: derived branch/worktree, recorded repo, state machine, merge order
 │   ├── pr-registry.test.mjs                     # Collision, terminal-state, and merge-order guards
+│   ├── sessions.mjs                             # Unfinished plans, yours first
 │   ├── plan-issue-sync.mjs                      # Plan -> GitHub issue mirror (one-way, hash-keyed)
 │   ├── plan-issue-sync.test.mjs                 # Action-matrix and real-argv/stdin guards
 │   ├── graphify-sync.mjs                        # Union repo Markdown chunk nodes into graphify-out/graph.json

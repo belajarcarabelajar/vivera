@@ -5,7 +5,7 @@ category: pipeline
 slug: pr-delivery
 order: 8
 source: README.md#Pull Request Delivery & Batch Merge
-source_hash: "397d2e7e1ec8"
+source_hash: "e93cdd4a2fbf"
 ---
 
 <a id="pull-request-delivery--batch-merge"></a>
@@ -67,7 +67,8 @@ bun scripts/pr-registry.mjs pr <session> --number 42   # a PR opened by hand
 bun scripts/pr-registry.mjs reconcile [--dry-run] [--stale-days N] [--close-stale]
 bun scripts/pr-registry.mjs order       # topological merge order
 bun scripts/pr-registry.mjs surface w3  # what must land in the branch first, what blocks it
-bun scripts/pr-registry.mjs status
+bun scripts/pr-registry.mjs status      # every record, finished ones too
+bun run sessions [name] [--lang en|id]  # unfinished plans only, what waits on you first
 ```
 
 `claim --worktree` menjalankan sendiri `git worktree prune`, `fetch`, dan `worktree add`,

@@ -23,7 +23,7 @@ setDefaultTimeout(30_000); // per file: install-sandbox.mjs sets it only for the
 const MASTER = 'VIVERA.md';
 const VIA = 'is reached through a symlinked directory; left alone';
 const PACKAGE = 'vivera';
-const ENTRIES = ['SKILL.md', 'templates', 'examples', 'mermaid.config.json', 'mermaid.dark.config.json', 'require-exit-code.mjs', 'require-progress-meter.mjs'];
+const ENTRIES = ['SKILL.md', 'templates', 'examples', 'mermaid.config.json', 'mermaid.dark.config.json', 'guard-outward.mjs', 'require-exit-code.mjs', 'require-progress-meter.mjs'];
 const LINK = ['--tier', 'minimal', '--only', 'claude,opencode'];
 const COPY = ['--copy', ...LINK];
 

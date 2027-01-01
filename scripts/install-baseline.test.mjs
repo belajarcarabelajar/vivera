@@ -62,6 +62,7 @@ function expectedLayout(sb, { opencode = false, claude = false, builtin = false 
     add(`${pkg}/examples`, 'l', `${REPO_REF}/examples`);
     add(`${pkg}/mermaid.config.json`, 'l', `${REPO_REF}/mermaid.config.json`);
     add(`${pkg}/mermaid.dark.config.json`, 'l', `${REPO_REF}/mermaid.dark.config.json`);
+    add(`${pkg}/guard-outward.mjs`, 'l', `${REPO_REF}/.claude/hooks/guard-outward.mjs`);
     add(`${pkg}/require-exit-code.mjs`, 'l', `${REPO_REF}/.claude/hooks/require-exit-code.mjs`);
     add(`${pkg}/require-progress-meter.mjs`, 'l', `${REPO_REF}/.claude/hooks/require-progress-meter.mjs`);
     for (const name of phaseSkills(sb)) {

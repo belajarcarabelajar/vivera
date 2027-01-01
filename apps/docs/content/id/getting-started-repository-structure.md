@@ -5,7 +5,7 @@ category: getting-started
 slug: repository-structure
 order: 2
 source: docs/guide/getting-started-repository-structure-1.md
-source_hash: "481e24093b6a"
+source_hash: "b1132360e44a"
 ---
 
 <a id="repository-structure"></a>
@@ -33,6 +33,7 @@ vivera/
 │   └── hooks/
 │       ├── block-git-writes.mjs                 # PreToolUse guard: subagents never write git state
 │       ├── require-exit-code.mjs                # Stop hook: a final pass claim names its exit code; request and name checks
+│       ├── guard-outward.mjs                    # PreToolUse guard: merge, push to main, force push wait for the user's words
 │       └── require-progress-meter.mjs           # Stop hook: a turn-end message opens with the progress meter while a plan is open
 ├── agents/
 │   ├── roles/                                   # Four role templates: researcher, implementer, debugger, reviewer
@@ -119,9 +120,8 @@ vivera/
 │   ├── release/
 │   │   └── build-archive.sh                     # Deterministic git archive plus .sha256 for a release tag
 │   ├── install-*.test.mjs                       # Installer tests (baseline, targets, check, update, uninstall, copy, sprites, ps1, ...)
-│   ├── block-git-writes.test.mjs                # Blocked and allowed command tables for the git guard hook
-│   ├── require-exit-code.test.mjs               # Blocked and allowed final messages for the exit-code Stop hook
-│   ├── require-progress-meter.test.mjs          # Blocked and allowed turn-end messages for the progress-meter Stop hook
+│   ├── {block-git-writes,guard-outward}.test.mjs # Refused and allowed command tables for the two guards
+│   ├── require-{exit-code,progress-meter}.test.mjs # Blocked and allowed final messages for the Stop hooks
 │   ├── skipif-registry-audit.mjs                # Tally and classify skip_if predicates across all plans
 │   ├── ultra-plan-runner.mjs                    # ultra-plan/v1 DAG runner + visual map contract
 │   ├── ultra-plan-runner.test.mjs               # Contract tests for the runner
@@ -131,11 +131,9 @@ vivera/
 │   │   ├── install-sandbox.mjs                  # Temp HOME and a limited PATH for the installer tests
 │   │   └── prereq.mjs                           # Reads scripts/install/tiers.tsv (shared with validate-skill.mjs)
 │   ├── plan-publish.mjs                         # Publish plans into the Obsidian vault (one-way mirror)
-│   ├── plan-publish.test.mjs                    # Publish, idempotency, drift, and refusal tests
+│   ├── plan-publish*.test.mjs                   # Publish, drift, refusals, config, and frontmatter merge tests
 │   ├── plan-publish-registry.mjs                # Vault + project registry and destination paths
-│   ├── plan-publish-registry.test.mjs           # Config, project resolution, enumeration tests
 │   ├── plan-publish-frontmatter.mjs             # Pure ultra-plan/v1 -> PARA frontmatter transform
-│   ├── plan-publish-frontmatter.test.mjs        # Merge rules, related-link, title fallback tests
 │   ├── plan-closeout.mjs                        # Close-out gaps, --readiness from skip_if, --audit of merged plans left open
 │   ├── pr-registry.mjs                          # PR session slots: derived branch/worktree, recorded repo, state machine, merge order
 │   ├── pr-registry.test.mjs                     # Collision, terminal-state, and merge-order guards
@@ -185,6 +183,7 @@ vivera/
     │   ├── examples -> ../../examples
     │   ├── mermaid.config.json -> ../../mermaid.config.json
     │   ├── mermaid.dark.config.json -> ../../mermaid.dark.config.json
+    │   ├── guard-outward.mjs -> ../../.claude/hooks/guard-outward.mjs
     │   ├── require-exit-code.mjs -> ../../.claude/hooks/require-exit-code.mjs
     │   └── require-progress-meter.mjs -> ../../.claude/hooks/require-progress-meter.mjs
     ├── vivera-rules/SKILL.md                      # Phase skill: shared operating rules (full path)

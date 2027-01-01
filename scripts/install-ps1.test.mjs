@@ -2,9 +2,9 @@
 //
 // Structural tests for install.ps1 and its two dot-sourced parts, scripts/install/windows-core.ps1 and
 // windows-ops.ps1: the file safety rules, and the target table, markers, tags and exit codes compared with
-// the bash installer (scripts/install/*.sh). They only READ the files. What the script does when it runs is
+// the bash installer (scripts/install/*.sh). They only READ the files. What it does when it runs is
 // in scripts/install-ps1-run.test.mjs, which needs PowerShell and skips without it. INSTALL_PS1_ROOT points
-// both suites at another copy of the tree (how a mutant is tried without editing the real files).
+// the suites at a copy of the tree (to try a mutant without editing the real files).
 
 import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
@@ -437,7 +437,7 @@ describe('install.ps1: markers, backups, entries, tags, and exit codes match the
 
   test('the entries are the ones package_entries makes', () => {
     const entries = body(libSh, 'package_entries');
-    for (const name of ['SKILL.md', 'templates', 'examples', 'mermaid.config.json', 'mermaid.dark.config.json', 'require-exit-code.mjs', 'require-progress-meter.mjs', 'vivera-*']) {
+    for (const name of ['SKILL.md', 'templates', 'examples', 'mermaid.config.json', 'mermaid.dark.config.json', 'guard-outward.mjs', 'require-exit-code.mjs', 'require-progress-meter.mjs', 'vivera-*']) {
       expect({ name, bash: entries.includes(name) }).toEqual({ name, bash: true });
       expect({ name, ps1: code.includes(`'${name}'`) }).toEqual({ name, ps1: true });
     }

@@ -1,0 +1,25 @@
+{
+  "id": "log-rotation",
+  "summary": "Add size and age limits, compression and crash recovery to a log writer",
+  "prompt": "The log of our shop server keeps growing until the disk is full. Please make it rotate.\n\nBefore a line would take the log file past `maxBytes`, move the file aside and start a fresh one with that line. A file that is exactly full is fine. A single line longer than the limit still has to be written, and it must never leave an empty archive behind. Also move the file aside when its first line is `maxAgeHours` old or older; checking that when a line is written is enough.\n\nThe files we move aside are called `app-000001.log`, `app-000002.log` and so on, after the name of the log and always counting up. Compress each one with the `compress` function I pass to `openLog` next to the three limits (it takes the contents and returns a promise of the compressed contents), so that only `app-000001.log.gz` is left. Keep the newest `maxArchives` of them and delete the older ones. When the promise from `write` resolves, the rotation that write caused has to be finished as well.\n\nThe machine sometimes loses power. Whatever was half done then has to be put right by the next `openLog` before it returns: after that I want to see only finished `.gz` archives and the log itself, with every line exactly once. If compressing fails, keep the uncompressed file, keep logging, and try that file again at the next rotation.\n\nThe limits come from `LOG_MAX_BYTES` (1048576 when not set), `LOG_MAX_AGE_HOURS` (24) and `LOG_MAX_ARCHIVES` (7). `readConfig` returns them as `maxBytes`, `maxAgeHours` and `maxArchives`, and anything but a whole number above zero stops with an error that names the variable. `startLog` gets `compress` next to the store and the clock.\n\n`logLines`, `lastLines` and `errorsByDay` have to include the archived lines too, oldest first. All three get `{ decompress }` as an extra last argument; it is also a function that returns a promise.",
+  "core": [
+    "moves the file aside before a line would pass maxBytes",
+    "writes a line longer than maxBytes without an empty archive",
+    "moves the file aside once its first line is maxAgeHours old",
+    "leaves one numbered compressed file per rotation",
+    "keeps only the newest maxArchives",
+    "has the default limits when nothing is set",
+    "names the variable when a limit is not a whole number above zero",
+    "finishes a half done rotation when it opens",
+    "keeps logging when compressing fails and tries again later",
+    "includes archived lines in lastLines and errorsByDay"
+  ],
+  "edge": [
+    "counts the bytes on disk, not the characters",
+    "knows the age of the first line after a restart and a backup",
+    "leaves the files of the admin service alone",
+    "keeps the order of calls that nobody waits for",
+    "loses and repeats no line when the power fails at any step",
+    "applies the settings of the server, where an empty one is not set"
+  ]
+}

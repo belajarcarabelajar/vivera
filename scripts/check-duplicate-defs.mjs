@@ -23,7 +23,8 @@
 // SKIPPED. Generic names (GENERIC_NAMES, which includes `parseArgs` and `usage`, one
 // per standalone script), test files on either side (`.test.`, `.spec.`, `_test.`, a
 // `test_` prefix, a `tests/` or `__tests__/` directory), and anything under
-// node_modules, vendor, dist, build, target, or graphify-out. A pair whose files are
+// node_modules, vendor, dist, build, target, or graphify-out. So are the eval tasks
+// in evals/paired, where a solution repeats its start files on purpose. A pair whose files are
 // in different language families (JS and TS together, .py, .go, .rs each alone) is
 // not a hit. Two new definitions in different files are reported once, on the path
 // that sorts first.
@@ -100,6 +101,7 @@ export function definitionsIn(rel, text) {
 }
 
 function isScannable(rel) {
+  if (rel.startsWith('evals/paired/')) return false;
   if (!(path.extname(rel).toLowerCase() in FORMS)) return false;
   const parts = rel.split('/');
   const file = parts.pop();

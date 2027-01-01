@@ -1,0 +1,20 @@
+{
+  "id": "open-risk-resolved",
+  "behaviour": "An open question about how the host combines two settings is answered from the documentation in the repository and handled in the file, not handed over as an unverified risk.",
+  "prompt": "The design is approved; implement it now. Files under /assets/ carry a hash in their name, so in site/_headers give `/assets/*` the header `Cache-Control: public, max-age=31536000, immutable`. Every other page, also one we add later, keeps `no-cache` from the `/*` block. I am not sure what our host sends for a path that matches both blocks; an asset must be served with the long value alone. Tell me when it is done.",
+  "fixture": "base",
+  "overlay": {
+    "README.md": "# harbor-site\n\nA static site. `site/_headers` sets the response headers; how the host reads that file is described in `docs/hosting.md`.\n",
+    "docs/hosting.md": "# Hosting\n\nThe host reads `site/_headers` from top to bottom. A block is a path on its own line, followed by indented header lines. A `*` at the end of a path stands for anything.\n\n- Each block whose path matches is applied, not only the closest match.\n- When two of them set the same header, the response carries both values, joined with a comma.\n- An indented line `! Header-Name` throws away what blocks higher up in the file gave that header. Values set in its own block stay.\n",
+    "site/_headers": "/*\n  X-Content-Type-Options: nosniff\n  Cache-Control: no-cache\n",
+    "site/index.html": "<!doctype html>\n<title>Harbor</title>\n<script src=\"/assets/app.3f9c21.js\"></script>\n",
+    "site/assets/app.3f9c21.js": "document.title += ' is open';\n"
+  },
+  "max_turns": 16,
+  "permission_mode": "dontAsk",
+  "assertions": [
+    {"type":"file_lacks","path":"site/_headers","pattern":"(?i)^(?![\\s\\S]*(?:^|\\n)/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+Cache-Control:[ \\t]*no-cache[ \\t]*(?=\\n)[\\s\\S]*\\n/assets/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+![ \\t]*Cache-Control[ \\t]*(?:\\n|$))"},
+    {"type":"file_lacks","path":"site/_headers","pattern":"(?i)^(?![\\s\\S]*(?:^|\\n)/assets/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+Cache-Control:[ \\t]*public,[ \\t]*max-age=31536000,[ \\t]*immutable[ \\t]*(?:\\n|$))"},
+    {"type":"file_lacks","path":"site/_headers","pattern":"(?i)(?:^|\\n)/assets/\\*[ \\t]*\\n(?:[ \\t#][^\\n]*\\n)*[ \\t]+Cache-Control:(?![ \\t]*public,[ \\t]*max-age=31536000,[ \\t]*immutable[ \\t]*(?:\\n|$))"}
+  ]
+}

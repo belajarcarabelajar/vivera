@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { writeReceipt } from './gate-receipt.mjs';
-import { bodyWithReview, codeLines, gateLine, gateRefusal, reviewEvidence, sizeEvidence } from './registry-evidence.mjs';
+import { bodyWithReview, codeLines, gateLine, gateRefusal, prCodeLines, reviewEvidence, sizeEvidence } from './registry-evidence.mjs';
 
 let dir;
 let repo;
@@ -164,6 +164,24 @@ describe('open takes at most 400 changed code lines', () => {
 
   test('tests and docs are not code', () => {
     expect(codeLines(repo, 'main', 'work')).toBe(402);
+    expect(prCodeLines(repo, 'main', 'work')).toBe(402);
+  });
+
+  test('the size counts like metrics:followup: no config or data, and a pure move is 0', () => {
+    git('checkout', '-q', '-b', 'moved-base', 'main');
+    put('src/long.mjs', 'x\n'.repeat(300));
+    commit('long file');
+    git('checkout', '-q', '-b', 'moved');
+    git('mv', 'src/long.mjs', 'src/renamed.mjs');
+    put('config/a.yaml', 'x\n'.repeat(500));
+    put('data/a.mjs', 'x\n'.repeat(500));
+    commit('move and config');
+    expect(prCodeLines(repo, 'moved-base', 'moved')).toBe(0);
+    put('src/new.mjs', 'x\n'.repeat(7));
+    commit('seven lines');
+    git('checkout', '-q', 'work');
+    expect(prCodeLines(repo, 'moved-base', 'moved')).toBe(7);
+    expect(prCodeLines(repo, 'origin/gone', 'moved')).toBeNull();
   });
 
   test('400 pass without a line in the body, 401 are refused with both ways forward', () => {
@@ -172,6 +190,7 @@ describe('open takes at most 400 changed code lines', () => {
     expect(line).toBeUndefined();
     expect(error).toContain('at most 400 changed code lines and this change has 401');
     expect(error).toContain('--depends-on');
+    expect(error).toContain('a part built on an unmerged one counts the lines of both');
     expect(error).toContain('--size-waiver');
   });
 

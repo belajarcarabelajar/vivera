@@ -37,7 +37,7 @@ function landedPrs(repo, base) {
 }
 
 // Added plus removed lines in code files, or null when the pull request changed no code file.
-function codeLines(repo, { parent, sha }) {
+export function codeLines(repo, { parent, sha }) {
   const fields = gitText(repo, ['diff', '--numstat', '-z', '--no-ext-diff', parent, sha, '--']).split('\0');
   let total = null;
   for (let i = 0; i < fields.length - 1; i++) {

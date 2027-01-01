@@ -8,6 +8,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { codeLines as measuredLines } from './followup-fixes.mjs';
 import { readReceipt, receiptProblem } from './gate-receipt.mjs';
 import { gitText } from './git.mjs';
 import { refusalLines, tickCheck } from './registry-step-ticks.mjs';
@@ -120,6 +121,18 @@ export function codeLines(cwd, base, branch) {
   return n;
 }
 
+// The size of a pull request, counted as metrics:followup counts it, because SIZE_LIMIT rests on
+// those numbers. null when git cannot say.
+export function prCodeLines(cwd, base, branch) {
+  const parent = gitOrNull(cwd, 'merge-base', base, branch);
+  if (!parent) return null;
+  try {
+    return measuredLines(cwd, { parent, sha: branch }) ?? 0;
+  } catch {
+    return null;
+  }
+}
+
 // {} for a change within the limit, the body line for a larger one the owner allowed, else an error.
 export function sizeEvidence({ lines, waiver, base }) {
   if (lines === null) return { error: `cannot count the changed lines against ${base}; run git fetch and open again` };
@@ -128,8 +141,8 @@ export function sizeEvidence({ lines, waiver, base }) {
   if (words) return { line: `Size: ${lines} changed code lines, above the limit of ${SIZE_LIMIT}, allowed by the owner: "${words}"` };
   return {
     error: [
-      `a pull request holds at most ${SIZE_LIMIT} changed code lines and this change has ${lines} (tests, docs and data left out)`,
-      'Split it into stacked sessions: claim the next part with --depends-on <session>.',
+      `a pull request holds at most ${SIZE_LIMIT} changed code lines and this change has ${lines} (tests, docs, data and config left out)`,
+      'Split it into sessions that merge in turn (claim --depends-on <session>); a part built on an unmerged one counts the lines of both.',
       'Only when the owner said to keep it whole: add --size-waiver "<their words>" (written in the PR body).',
     ].join('\n'),
   };

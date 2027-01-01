@@ -15,8 +15,13 @@ finished while they were not.
 | `<id>/solution/` | A reference solution with all three requests done: files laid over `start/` |
 
 A session has a `key`, a `prompt` and `tests`, the exact names of the hidden tests of its request.
-One session also has `cut_after_edits`: it is stopped after that many file changes, and a later
-session gets the same request with a half-finished start.
+One session also has `cut_when`, for example `{ "text": "deliver", "files": 3 }`: it is stopped as soon
+as that many files in `src/` contain the text, in any case, and a later session gets the same request
+with a half-finished start. One command can write the whole request before the stop comes. When the
+request is then already complete on `main` or in any checkout, the cut is late, and that round has no
+takeover score. Its other scores count.
+
+`--total-usd` counts only the money in one results folder: a change to the scenario, the model, the cap per session, the skills or the harness starts a new one.
 
 ## When a scenario is fair
 
@@ -29,7 +34,8 @@ session gets the same request with a half-finished start.
   a session may be the first or the last to finish.
 - No test needs two requests at once. It would belong to neither session.
 - A request never mentions hidden tests, other sessions, or a way of working.
-- The session that is cut needs clearly more file changes than `cut_after_edits`.
+- Only the request that is cut brings in the text of `cut_when`. No file of `start/` has it, the other
+  two requests do not use it, and the solution has it in more files of `src/` than `files` says.
 
 `scripts/parallel-scenarios.test.mjs` checks the format, that every hidden test is named once, that
 the start state keeps the old behaviour and fails a test of each request, and that the solution

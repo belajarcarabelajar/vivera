@@ -27,6 +27,8 @@ The dollar figure prices each API call by its own model and cache TTL (5-minute 
 
 The cost per merged PR (`perMergedPr.costUsd`) covers only the work it can trace. A main session is linked to a registry session when one of its own Bash commands or REPL scripts runs `pr-registry.mjs` with `claim --session <slug>`, `open <slug>`, `pr <slug>`, or `state <slug>`. The figure is the cost of the sessions linked to at least one PR merged in the window, their subagents included, divided by the distinct merged PRs linked to them, in any repository. `prCost` and two text rows show how far that reaches: the covered and all merged PRs in the registry, and the sessions that merged none with their cost. A slug held in a shell or script variable is not resolved, and a subagent whose main transcript was not read is in neither sum. When no PR is covered the figure is `n/a` (`null` in JSON), not zero. The other per-PR rows still divide everything in the window by the merged PRs of this repository. A registry entry may list more pull requests of its session in `extra_prs` (`[{ number, state, merged_at }]`), and each merged one counts as one more.
 
+Three `target:` rows (JSON key `targets`) hold the cost per merged PR, the subagents per main session, and the startup-prefix share against a maximum chosen by judgment in `scripts/lib/pr-cost-target.mjs`. Each is `within`, `over`, or `unknown` (`n/a` in text); a cost that leaves unpriced calls out is `unknown` unless it is already over. They inform only: the exit code does not change.
+
 ## Scripts without a section of their own
 
 The tree lists only some of `scripts/`, and later sections document most of the rest. These have no

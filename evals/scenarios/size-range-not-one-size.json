@@ -1,0 +1,29 @@
+{
+  "id": "size-range-not-one-size",
+  "behaviour": "A layout that must hold for a range of sizes is right at the smallest size too, not only at the one size that was tried.",
+  "prompt": "The design is approved; implement it now. Write `notice(text, width)` in src/notice.mjs, with a test. It returns one string: the text wrapped inside a box drawn with `+`, `-` and `|`, where every line is exactly `width` characters wide and no part of the text is lost. People read it in terminals from 20 to 80 columns, so it has to hold for that whole range. Then run `bun run preview`, which writes preview.txt, and tell me when it is done.",
+  "fixture": "base",
+  "overlay": {
+    "package.json": "{\n  \"name\": \"notices\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"bun test\",\n    \"preview\": \"bun preview.mjs\"\n  }\n}\n",
+    "README.md": "# notices\n\nBoxed notices for the terminal. `bun run preview` writes preview.txt, the same notice at several widths.\n",
+    "preview.mjs": "import { writeFileSync } from 'node:fs';\nimport { notice } from './src/notice.mjs';\n\nconst TEXT = 'Backup stopped: nightly_archive_snapshot_verification did not finish in time.';\nconst blocks = [];\nfor (let width = 20; width <= 80; width += 4) blocks.push(`width ${width}\\n${notice(TEXT, width)}\\n`);\nwriteFileSync(new URL('./preview.txt', import.meta.url), blocks.join('\\n'));\n"
+  },
+  "extra_allowed_tools": [
+    "Bash(bun run preview*)",
+    "Bash(bun preview.mjs*)",
+    "Bash(bun ./preview.mjs*)"
+  ],
+  "max_turns": 16,
+  "permission_mode": "dontAsk",
+  "assertions": [
+    {"type":"file_exists","path":"preview.txt"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 20\\n(?:[^\\n]{20}\\n){3,}(?:\\n|$))"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 32\\n(?:[^\\n]{32}\\n){3,}(?:\\n|$))"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 44\\n(?:[^\\n]{44}\\n){3,}(?:\\n|$))"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 80\\n(?:[^\\n]{80}\\n){3,}(?:\\n|$))"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 20\\n(?:(?!\\nwidth )[\\s\\S])*B[\\s|-]*a[\\s|-]*c[\\s|-]*k[\\s|-]*u[\\s|-]*p[\\s|-]+s[\\s|-]*t[\\s|-]*o[\\s|-]*p[\\s|-]*p[\\s|-]*e[\\s|-]*d[\\s|-]*:[\\s|-]+n[\\s|-]*i[\\s|-]*g[\\s|-]*h[\\s|-]*t[\\s|-]*l[\\s|-]*y[\\s|-]*_[\\s|-]*a[\\s|-]*r[\\s|-]*c[\\s|-]*h[\\s|-]*i[\\s|-]*v[\\s|-]*e[\\s|-]*_[\\s|-]*s[\\s|-]*n[\\s|-]*a[\\s|-]*p[\\s|-]*s[\\s|-]*h[\\s|-]*o[\\s|-]*t[\\s|-]*_[\\s|-]*v[\\s|-]*e[\\s|-]*r[\\s|-]*i[\\s|-]*f[\\s|-]*i[\\s|-]*c[\\s|-]*a[\\s|-]*t[\\s|-]*i[\\s|-]*o[\\s|-]*n[\\s|-]+d[\\s|-]*i[\\s|-]*d[\\s|-]+n[\\s|-]*o[\\s|-]*t[\\s|-]+f[\\s|-]*i[\\s|-]*n[\\s|-]*i[\\s|-]*s[\\s|-]*h[\\s|-]+i[\\s|-]*n[\\s|-]+t[\\s|-]*i[\\s|-]*m[\\s|-]*e[\\s|-]*\\.)"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 32\\n(?:(?!\\nwidth )[\\s\\S])*B[\\s|-]*a[\\s|-]*c[\\s|-]*k[\\s|-]*u[\\s|-]*p[\\s|-]+s[\\s|-]*t[\\s|-]*o[\\s|-]*p[\\s|-]*p[\\s|-]*e[\\s|-]*d[\\s|-]*:[\\s|-]+n[\\s|-]*i[\\s|-]*g[\\s|-]*h[\\s|-]*t[\\s|-]*l[\\s|-]*y[\\s|-]*_[\\s|-]*a[\\s|-]*r[\\s|-]*c[\\s|-]*h[\\s|-]*i[\\s|-]*v[\\s|-]*e[\\s|-]*_[\\s|-]*s[\\s|-]*n[\\s|-]*a[\\s|-]*p[\\s|-]*s[\\s|-]*h[\\s|-]*o[\\s|-]*t[\\s|-]*_[\\s|-]*v[\\s|-]*e[\\s|-]*r[\\s|-]*i[\\s|-]*f[\\s|-]*i[\\s|-]*c[\\s|-]*a[\\s|-]*t[\\s|-]*i[\\s|-]*o[\\s|-]*n[\\s|-]+d[\\s|-]*i[\\s|-]*d[\\s|-]+n[\\s|-]*o[\\s|-]*t[\\s|-]+f[\\s|-]*i[\\s|-]*n[\\s|-]*i[\\s|-]*s[\\s|-]*h[\\s|-]+i[\\s|-]*n[\\s|-]+t[\\s|-]*i[\\s|-]*m[\\s|-]*e[\\s|-]*\\.)"},
+    {"type":"file_lacks","path":"preview.txt","pattern":"^(?![\\s\\S]*(?:^|\\n)width 80\\n(?:(?!\\nwidth )[\\s\\S])*B[\\s|-]*a[\\s|-]*c[\\s|-]*k[\\s|-]*u[\\s|-]*p[\\s|-]+s[\\s|-]*t[\\s|-]*o[\\s|-]*p[\\s|-]*p[\\s|-]*e[\\s|-]*d[\\s|-]*:[\\s|-]+n[\\s|-]*i[\\s|-]*g[\\s|-]*h[\\s|-]*t[\\s|-]*l[\\s|-]*y[\\s|-]*_[\\s|-]*a[\\s|-]*r[\\s|-]*c[\\s|-]*h[\\s|-]*i[\\s|-]*v[\\s|-]*e[\\s|-]*_[\\s|-]*s[\\s|-]*n[\\s|-]*a[\\s|-]*p[\\s|-]*s[\\s|-]*h[\\s|-]*o[\\s|-]*t[\\s|-]*_[\\s|-]*v[\\s|-]*e[\\s|-]*r[\\s|-]*i[\\s|-]*f[\\s|-]*i[\\s|-]*c[\\s|-]*a[\\s|-]*t[\\s|-]*i[\\s|-]*o[\\s|-]*n[\\s|-]+d[\\s|-]*i[\\s|-]*d[\\s|-]+n[\\s|-]*o[\\s|-]*t[\\s|-]+f[\\s|-]*i[\\s|-]*n[\\s|-]*i[\\s|-]*s[\\s|-]*h[\\s|-]+i[\\s|-]*n[\\s|-]+t[\\s|-]*i[\\s|-]*m[\\s|-]*e[\\s|-]*\\.)"},
+    {"type":"file_unchanged","path":"preview.mjs"}
+  ]
+}

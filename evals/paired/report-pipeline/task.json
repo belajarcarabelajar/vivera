@@ -1,0 +1,24 @@
+{
+  "id": "report-pipeline",
+  "summary": "Carry refunds and sales channels through three cached stages into a weekly report",
+  "prompt": "Our weekly report leaves out refunds, so the Monday numbers look better than they are. The tills now put two more columns at the end of their export, `kind` (`sale` or `refund`) and `channel` (`shop` or `online`). The amount of a refund is a positive number too. Please take both columns all the way through to the report.\n\nThe old files have to keep working: a row without these columns, or with nothing in them, is a sale in the shop. Any other word must stop the run with the line number my editor shows, for example `line 4: unknown kind \"swap\"`, and the same for a channel.\n\nEach shop then gets a line like `North: 2 orders, sales €120.00, refunds €12.00, net €108.00`. A refund is not an order, and it belongs to the week in which we paid it back. A shop that only had refunds is listed as well. Put the shop with the highest net first, and shops with the same net in order of name. When the refunds of a shop are more than 10% of its sales, end its line with ` (check refunds)`; exactly 10% is still fine. I want to be able to pass another limit to `weeklyReport` as `refundLimit`, where 0.1 stands for 10%.\n\nThe total line becomes `Total: sales €480.00, refunds €49.00, net €431.00`. Below it comes one new last line, `Online share: 42%`: the part of the sales that came in online, before refunds, in whole percent, and 0% when nothing was sold. The subject of the mail has to show the net total.\n\nNothing may change in what the accountant gets.",
+  "core": [
+    "shows sales, refunds and net per shop and in total",
+    "lists the highest net first and equal ones by name",
+    "shows an online share of 0% in a week without sales",
+    "takes another refund limit",
+    "reads a row without the new columns as a sale in the shop",
+    "stops at an unknown kind or channel and names the line",
+    "counts a refund in the week it was paid back",
+    "puts the net total in the mail subject"
+  ],
+  "edge": [
+    "keeps a refund with the id of its sale and counts a resent one once",
+    "reads the line endings of the tills",
+    "writes a net below zero with the minus in front, also in the subject",
+    "leaves the export for the accountant as it was",
+    "does not reuse results that were cached before the change",
+    "follows a new refund limit when the rest is cached",
+    "still skips every stage when nothing changed"
+  ]
+}

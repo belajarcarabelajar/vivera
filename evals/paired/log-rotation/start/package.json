@@ -1,0 +1,6 @@
+{
+  "name": "shop-log",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "bun test" }
+}

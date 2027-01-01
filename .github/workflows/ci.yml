@@ -16,6 +16,12 @@ name: CI Validation
 #
 #     bun run ci:targeted      (or bun run gate:cloud)
 #
+# Three kinds of job. `tests` runs every test file under scripts/ once, spread over
+# parallel shards by scripts/ci-shards.mjs: as one serial step it took 962 s of a
+# 16m40s run on 2027-01-02. `checks` runs everything else. `validate` only decides:
+# the main ruleset requires a check with that name, so keep the job id, give it no
+# `name:`, and list every other job in its `needs`.
+#
 # Kill switch: `gh workflow disable ci.yml`. Revert: delete the
 # `pull_request:` trigger and its `branches:` line below, then in
 # scripts/workflows.test.mjs take ci.yml out of AUTO_TRIGGER, out of the test
@@ -35,9 +41,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
+  tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -73,6 +83,57 @@ jobs:
       - name: Make scripts executable
         run: chmod +x install.sh scripts/sync.sh scripts/render-diagrams.sh
 
+      # validate-skill.mjs and its tests require tgrep. Without it the validation step used to skip.
+      - name: Install tgrep
+        run: |
+          curl -fsSL -o /tmp/tgrep.tgz https://github.com/microsoft/tgrep/releases/download/v1.0.11/tgrep-v1.0.11-x86_64-unknown-linux-musl.tar.gz
+          echo "d1bb1f843c82b0285723e76c2a8ae983acfa623f56962127ac9f505be356f887  /tmp/tgrep.tgz" | sha256sum -c -
+          sudo tar xzf /tmp/tgrep.tgz -C /usr/local/bin ./tgrep
+
+      # The list goes through a variable because a failed command substitution in an argument does
+      # not stop the step, and `bun test` with no file would run the wrong set. Split on purpose.
+      - name: Run Unit Tests
+        run: |
+          files="$(bun scripts/ci-shards.mjs ${{ matrix.shard }}/${{ strategy.job-total }})"
+          bun test --timeout 30000 $files
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Same setup as `tests`, with the reasons there; scripts/workflows.test.mjs keeps the two equal.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Puppeteer Browser
+        run: bunx puppeteer browsers install chrome-headless-shell
+
+      - name: Make scripts executable
+        run: chmod +x install.sh scripts/sync.sh scripts/render-diagrams.sh
+
+      - name: Install tgrep
+        run: |
+          curl -fsSL -o /tmp/tgrep.tgz https://github.com/microsoft/tgrep/releases/download/v1.0.11/tgrep-v1.0.11-x86_64-unknown-linux-musl.tar.gz
+          echo "d1bb1f843c82b0285723e76c2a8ae983acfa623f56962127ac9f505be356f887  /tmp/tgrep.tgz" | sha256sum -c -
+          sudo tar xzf /tmp/tgrep.tgz -C /usr/local/bin ./tgrep
+
       - name: Render Mermaid Diagrams
         run: bash scripts/render-diagrams.sh
 
@@ -100,13 +161,6 @@ jobs:
       # skipif audit exits 1 with "nothing measured", which would be a red build
       # reporting the absence of data as a defect. `bun run ci` covers what is
       # portable, and the local commands below are the ones that close the loop.
-      # validate-skill.mjs requires tgrep. The step used to skip without it, so it never ran here.
-      - name: Install tgrep
-        run: |
-          curl -fsSL -o /tmp/tgrep.tgz https://github.com/microsoft/tgrep/releases/download/v1.0.11/tgrep-v1.0.11-x86_64-unknown-linux-musl.tar.gz
-          echo "d1bb1f843c82b0285723e76c2a8ae983acfa623f56962127ac9f505be356f887  /tmp/tgrep.tgz" | sha256sum -c -
-          sudo tar xzf /tmp/tgrep.tgz -C /usr/local/bin ./tgrep
-
       - name: Run Skill Validation Script
         run: bun scripts/validate-skill.mjs
 
@@ -119,9 +173,6 @@ jobs:
       - name: Check no tracked file is over 5,000 tokens or its ceiling
         run: bun scripts/check-file-size.mjs --all
 
-      - name: Run Unit Tests
-        run: bun test --timeout 30000 scripts/
-
       # Hosted runners lack the private snipset CLI; skip cleanly instead of probing an unreachable database.
       - name: Check trigger prompts against the Snipset database
         run: |
@@ -131,3 +182,17 @@ jobs:
       - name: Test Installer Dry-Run
         run: |
           ./install.sh --dry-run
+
+  validate:
+    # Without always() a failed job would skip this one, and GitHub counts a skipped required check as passed.
+    if: always()
+    needs: [tests, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "tests and checks: $RESULTS"
+          [ "$RESULTS" = "success success" ]

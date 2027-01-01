@@ -5,7 +5,9 @@
 // The workflows themselves only run on GitHub, so this checks their structure, not their result.
 
 import { describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -43,7 +45,8 @@ const workflowFiles = () =>
 
 describe('ci.yml checks every pull request, on a clean checkout, with a read-only token', () => {
   const load = () => parse(fs.readFileSync(path.join(DIR, 'ci.yml'), 'utf8'));
-  const steps = () => load().jobs.validate.steps;
+  const steps = (job) => load().jobs[job].steps;
+  const named = (job, name) => steps(job).find((s) => s.name === name);
 
   test('it runs on pull requests to main and by hand, never on a push', () => {
     const doc = load();
@@ -56,17 +59,74 @@ describe('ci.yml checks every pull request, on a clean checkout, with a read-onl
     expect(doc.permissions).toEqual({ contents: 'read' });
     expect(JSON.stringify(doc)).not.toContain('secrets.');
     expect(doc.concurrency['cancel-in-progress']).toBe(true);
-    expect(doc.jobs.validate['timeout-minutes']).toBeLessThanOrEqual(30);
-    expect(steps().find((s) => String(s.uses).startsWith('actions/checkout@')).with['persist-credentials']).toBe(false);
+    for (const job of Object.values(doc.jobs)) expect(job['timeout-minutes']).toBeLessThanOrEqual(30);
+    for (const job of ['tests', 'checks']) {
+      const checkout = steps(job).find((s) => String(s.uses).startsWith('actions/checkout@'));
+      expect(checkout.with).toEqual({ 'persist-credentials': false, 'fetch-depth': 0 });
+    }
   });
 
   test('validate-skill runs for real: tgrep is installed first and nothing skips the step', () => {
-    const runs = steps().map((s) => s.run ?? '');
+    const runs = steps('checks').map((s) => s.run ?? '');
     const install = runs.findIndex((r) => r.includes('microsoft/tgrep') && r.includes('sha256sum -c'));
     const validate = runs.findIndex((r) => r.includes('scripts/validate-skill.mjs'));
     expect(install).toBeGreaterThanOrEqual(0);
     expect(validate).toBeGreaterThan(install);
     expect(runs[validate]).not.toContain('exit 0');
+  });
+
+  test('both working jobs start with the same setup, and checks keeps every step that is not a unit test', () => {
+    const SETUP = ['Checkout repository', 'Setup Node.js', 'Setup Bun', 'Install dependencies', 'Install Puppeteer Browser',
+      'Make scripts executable', 'Install tgrep'];
+    expect(steps('tests').map((s) => s.name)).toEqual([...SETUP, 'Run Unit Tests']);
+    expect(steps('checks').slice(0, SETUP.length)).toEqual(steps('tests').slice(0, SETUP.length));
+    const runs = steps('checks').map((s) => s.run ?? '').join('\n');
+    for (const cmd of ['bash scripts/render-diagrams.sh', 'git diff --quiet -- diagrams/', 'bun scripts/validate-skill.mjs',
+      'bun scripts/validate-agents.mjs', 'bun scripts/gen-sprite-agents.mjs --check', 'bun scripts/check-file-size.mjs --all',
+      'bun run snippets:check', './install.sh --dry-run']) {
+      expect(runs).toContain(cmd);
+    }
+    expect(steps('checks').some((s) => String(s.uses).startsWith('actions/upload-artifact@'))).toBe(true);
+  });
+
+  // The step scripts run here as the runner runs them: `bash -e`, without pipefail.
+  const bash = (script, env) => spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', env: { ...process.env, ...env } });
+
+  test('the unit tests run in four shards, and a shard runs its own files or fails', () => {
+    const job = load().jobs.tests;
+    expect(job.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } });
+    const script = named('tests', 'Run Unit Tests').run.replace('${{ matrix.shard }}', '2').replace('${{ strategy.job-total }}', '4');
+    expect(script).not.toContain('${{');
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-shard-step-'));
+    try {
+      fs.writeFileSync(path.join(bin, 'bun'), `#!/bin/sh
+if [ "$1 $2" = "scripts/ci-shards.mjs 2/4" ]; then echo ./scripts/a.test.mjs; echo ./scripts/b.test.mjs; exit "$SHARD_EXIT"; fi
+echo "ran: $*"
+`, { mode: 0o755 });
+      const PATH = `${bin}${path.delimiter}${process.env.PATH}`;
+      const ok = bash(script, { PATH, SHARD_EXIT: '0' });
+      expect([ok.status, ok.stdout]).toEqual([0, 'ran: test --timeout 30000 ./scripts/a.test.mjs ./scripts/b.test.mjs\n']);
+      const failed = bash(script, { PATH, SHARD_EXIT: '2' });
+      expect([failed.status, failed.stdout]).toEqual([2, '']);
+    } finally {
+      fs.rmSync(bin, { recursive: true, force: true });
+    }
+  });
+
+  test('validate is the required check: it always runs, waits for every other job, and passes only when all succeeded', () => {
+    const { jobs } = load();
+    const job = jobs.validate;
+    expect(job.name).toBeUndefined();
+    expect(job.if).toBe('always()');
+    expect([...job.needs].sort()).toEqual(Object.keys(jobs).filter((id) => id !== 'validate').sort());
+    expect(job.steps).toHaveLength(1);
+    expect(job.steps[0].env).toEqual({ RESULTS: "${{ join(needs.*.result, ' ') }}" });
+    const exit = (RESULTS) => bash(job.steps[0].run, { RESULTS }).status;
+    expect(exit('success success')).toBe(0);
+    for (const bad of ['failure', 'cancelled', 'skipped']) {
+      expect([bad, exit(`${bad} success`), exit(`success ${bad}`)]).toEqual([bad, 1, 1]);
+    }
+    expect([exit(''), exit('success')]).toEqual([1, 1]);
   });
 });
 

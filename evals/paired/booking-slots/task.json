@@ -1,0 +1,25 @@
+{
+  "id": "booking-slots",
+  "summary": "Appointment slots with closing days, breaks, cleaning time, booking limits and time zones.",
+  "prompt": "Our booking page needs a few things before spring. Please do all of them, the README tells you how the shop works.\n\nWe are closed on some days. shop.closedDays holds dates like '2026-12-24' and ranges like { from: '2026-12-27', to: '2026-12-30' }, where both ends are closed too. On other days we have different hours: shop.specialHours is something like { '2026-12-31': ['09:00', '12:00'] }, and it can also open a day on which we are normally shut. If a date is in both, we are closed.\n\nshop.breaks, for example [['12:30', '13:30']], counts for every day we are open. No appointment may overlap a break. Keep counting the slots from opening time like now and leave out the ones that hit a break.\n\nSome services need cleaning afterwards, that is service.bufferMinutes. Nobody else can have an appointment during the cleaning. The cleaning itself may run into a break or past closing time. Save it on the booking as bufferMinutes as well.\n\nPeople need to book at least two hours ahead, exactly two hours is fine. And at most 60 days ahead, counted in calendar days: today plus 60 is fine, 61 is not.\n\nThe book function has to follow all the same rules. Its reason is 'closed' (also outside opening hours or during a break), 'too soon', 'too far ahead' or 'taken'.\n\nLast year on the Sunday the clocks changed, every time we offered was an hour off. Please fix that too.\n\nWe also get customers from abroad. Add slotLabels(slots, timeZone) to src/slots.mjs, which turns a list of slots into texts like '2026-03-02 17:00' on the clock of that time zone. book gets an optional customerZone and saves it on the booking, and the confirmation then says 'Ana, see you on 2026-03-02 09:00 (your time: 2026-03-02 17:00).' Leave out the part in brackets when both clocks show the same.",
+  "core": [
+    "closed dates and ranges have no slots",
+    "special hours replace the weekly hours and open a closed weekday",
+    "a closed day wins over special hours",
+    "no slot overlaps a break and the others stay where they were",
+    "slots follow the shop clock on the day the clocks change",
+    "cleaning time after a booking blocks the next slot",
+    "two hours of notice is enough and a minute less is too soon",
+    "day 60 can be booked and day 61 cannot",
+    "book says closed or taken",
+    "slot labels show the clock of the given time zone",
+    "the confirmation adds the customer time only when it differs"
+  ],
+  "edge": [
+    "the front desk can still book between two slots",
+    "a cancelled booking does not block book",
+    "a new booking leaves room for its own cleaning before the next one",
+    "the week overview follows closed days and special hours",
+    "days ahead are counted on the calendar of the shop"
+  ]
+}

@@ -5,7 +5,7 @@ category: getting-started
 slug: repository-structure
 order: 2
 source: docs/guide/getting-started-repository-structure-1.md
-source_hash: "548559e03034"
+source_hash: "8a417b6ce0ac"
 ---
 
 <a id="repository-structure"></a>

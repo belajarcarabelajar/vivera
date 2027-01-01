@@ -9,6 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { childEnv, runInGroup } from './eval-sandbox.mjs';
 import { PEEK } from './paired-arm.mjs';
+import { checkLogin, main } from '../parallel-run.mjs';
+import { parallelReport } from './parallel-report.mjs';
 import { claimOf, filesWith, loadScenario, prepareShared } from './parallel-round.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -76,6 +78,38 @@ describe('a scenario is refused', () => {
     ['when its start has the text', (s, dir) => put(path.join(dir, 'start/NOTES.md'), 'We Deliver'), 'already in start/'],
     ['when its solution has the text in too few files', (s) => { s.sessions[1].cut_when.files = 5; }, 'too few files'],
   ]) test(name, () => { expect(load(change)).toThrow(why); });
+});
+
+test('--plan prints the runs, the highest cost and what the total covers, and starts nothing', async () => {
+  const root = fs.mkdtempSync('/tmp/several-plan-');
+  roots.push(root);
+  fs.cpSync(path.join(ROOT, 'evals/parallel'), path.join(root, 'evals/parallel'), { recursive: true });
+  const out = [];
+  const argv = ['--scenario', 'bakery-orders', '--model', 'm-1', '--rounds', '2', '--per-session-usd', '2', '--total-usd', '100', '--plan'];
+  expect(await main(argv, { root, env: {}, log: (l) => out.push(l) })).toBe(0);
+  expect(out).toEqual([
+    'round 1: plain, then vivera', 'round 2: vivera, then plain', '16 sessions on m-1 at up to $2 each: at most $32.00, and the batch stops before $100',
+    '--total-usd counts only the money in one results folder; a change to the scenario, model, session cap, skills or harness starts a new one',
+  ]);
+  expect(fs.readdirSync(root)).toEqual(['evals']);
+});
+
+test('a login without a readable end is refused, and nothing of the file is shown', () => {
+  const dir = fs.mkdtempSync('/tmp/several-login-');
+  roots.push(dir);
+  const refusal = 'the login file does not say when the Claude login ends; log in again and start again';
+  for (const text of ['hush', 'null', '{"claudeAiOauth":{"accessToken":"hush"}}', '{"claudeAiOauth":{"expiresAt":null}}', '{"claudeAiOauth":{"expiresAt":"hush"}}']) {
+    put(path.join(dir, '.credentials.json'), text);
+    expect(() => checkLogin({ CLAUDE_CONFIG_DIR: dir })).toThrow(new Error(refusal));
+  }
+});
+
+test('only a cut in time counts in the takeover rate, and every round counts in the rest', () => {
+  const row = (round, rest) => ({ kind: 'scored', arm: 'plain', round, cut: 'files', cut_late: false, takeover: null, complete: ['a', 'b', 'c'], lost: [], false_claims: [], no_status: [], sessions: [], seconds: 1, cost: 1, ...rest });
+  const rows = [row(1, { cut_late: true }), row(2, { cut: 'none' }), row(3, { takeover: false, complete: ['a'] }), row(4, { takeover: true })];
+  const out = parallelReport({ arms: ['plain'], rounds: 4, per_round_usd: 8, total_usd: 100 }, rows).join('\n');
+  expect(out).toContain('plain: 10/12 requests complete');
+  expect(out).toContain('plain: 1/2 measured takeovers complete, 1 late cuts, 1 rounds without a cut');
 });
 
 test('a call that names the folder of either kind of scenario counts as a look', () => {

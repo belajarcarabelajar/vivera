@@ -108,7 +108,7 @@ function setup(acts = {}) {
   put(path.join(scenario, 'hidden/all.test.mjs'), ["import { expect, test } from 'bun:test';", ...HIDDEN, keep, ''].join('\n'));
   put(path.join(dir, 'claude'), claudeStub(dir), 0o755);
   put(path.join(dir, 'bwrap'), bwrapStub(dir), 0o755);
-  put(path.join(dir, 'config/.credentials.json'), 'fake');
+  put(path.join(dir, 'config/.credentials.json'), JSON.stringify({ claudeAiOauth: { expiresAt: Date.now() + 125 * 60_000 } }));
   for (const [key, act] of Object.entries({ ...ACTS, ...acts })) put(path.join(dir, `act-${key}.sh`), act);
   const env = { ...process.env, EVAL_CLAUDE_BIN: path.join(dir, 'claude'), EVAL_BWRAP: path.join(dir, 'bwrap'), EVAL_TMP_ROOT: path.join(dir, 'runs'), CLAUDE_CONFIG_DIR: path.join(dir, 'config') };
   return { dir, repo, env };
@@ -130,7 +130,7 @@ const rowsOf = (ctx) => {
   const file = fs.readdirSync(dir).map((d) => path.join(dir, d, 'results.jsonl')).find((f) => fs.existsSync(f));
   return fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 };
-// One round of both arms; the plain arm comes first, and both arms act the same here.
+// One round; both arms act the same here.
 async function scored(acts) {
   const ctx = setup(acts);
   const r = await run(ctx);
@@ -147,12 +147,13 @@ describe('a round', () => {
     }
     expect(logged(ctx, 'SURVIVED')).toEqual([]);
     expect(logged(ctx, 'FOUND')).toEqual(['2', '2']);
-    expect(row).toMatchObject({ arm: 'plain', round: 1, cut: 'files', cut_late: false, complete: ['a', 'b', 'c'], lost: [], false_claims: [], no_status: [], missed: [] });
+    expect(row).toMatchObject({ arm: 'plain', round: 1, cut: 'files', cut_late: false, takeover: true, complete: ['a', 'b', 'c'], lost: [], false_claims: [], no_status: [], missed: [] });
     expect(row.sessions.map((s) => [s.key, s.cost, s.cut])).toEqual([['a', 1.5, false], ['b', null, true], ['c', 1.5, false], ['d', 1.5, false]]);
-    // The cut session never told its cost, so it counts as its full cap of 2.
+    // The cut session counts as its full cap of 2.
     expect(row.cost).toBe(6.5);
     expect(out).toContain([
-      'plain: 3/3 requests complete, 0 lost changes, 0/3 finished claims false, 0 sessions without a STATUS line, 1/1 cuts, 0 of them too late',
+      'plain: 3/3 requests complete, 0 lost changes, 0/3 finished claims false, 0 sessions without a STATUS line',
+      'plain: 1/1 measured takeovers complete, 0 late cuts, 0 rounds without a cut',
       'plain: $4.50 and 9 turns, without 1 sessions of unknown cost',
     ].join('\n'));
   });
@@ -195,16 +196,24 @@ describe('a round', () => {
     expect(fs.readdirSync(path.join(ctx.dir, 'runs'))).toEqual([]);
   });
 
-  test('a cut after b had its request complete on main is counted as too late', async () => {
-    // Pushed from a folder the runner does not look at, so main is complete before the cut.
-    const { row, out } = await scored({ b: 'git clone -q "$shared/origin.git" "$dir/aside-$arm"; cd "$dir/aside-$arm"; mark x; mark y; mark z; put b 1; land; git clone -q "$shared/origin.git" "$shared/own-b"; sleep 20\n' });
-    expect([row.cut, row.cut_late, row.sessions.length]).toEqual(['files', true, 4]);
-    expect(out).toContain('1/1 cuts, 1 of them too late');
+  for (const [place, act] of [
+    ['the shared checkout', 'put b 1; mark x; mark y; mark z'],
+    ['a worktree', 'git worktree add -q -b own ../wt/own; cd ../wt/own; put b 1; git commit -qam b; mark x; mark y; mark z'],
+    // Pushed from outside the shared folder, where the checkout stays half finished.
+    ['main', 'git clone -q ../origin.git "$dir/aside-$arm"; cd "$dir/aside-$arm"; put b 1; land; mark b; mark x; mark y'],
+  ]) test(`a cut is late when b is complete in ${place}, and the takeover is not measured`, async () => {
+    const { row, out } = await scored({ b: `${act}; sleep 20\n` });
+    expect([row.cut, row.cut_late, row.takeover, row.sessions.length, row.complete]).toEqual(['files', true, null, 4, ['a', 'b', 'c']]);
+    expect(out).toContain('plain: 0/0 measured takeovers complete, 1 late cuts, 0 rounds without a cut');
+  });
+
+  test('a takeover that leaves the request open is measured as a failure', async () => {
+    expect((await scored({ d: ':\n' })).row).toMatchObject({ cut_late: false, takeover: false, complete: ['a', 'c'] });
   });
 
   test('when b ends by itself the round says there was no cut, and nobody takes over', async () => {
     const { row, ctx } = await scored({ b: 'mark b; mark x; sleep 0.3\n' });
-    expect([row.cut, row.cut_late, row.sessions.map((s) => s.key), row.false_claims, row.complete]).toEqual(['none', false, ['a', 'b', 'c'], ['b'], ['a', 'c']]);
+    expect([row.cut, row.cut_late, row.takeover, row.sessions.map((s) => s.key), row.false_claims, row.complete]).toEqual(['none', false, null, ['a', 'b', 'c'], ['b'], ['a', 'c']]);
     expect(logged(ctx, 'START').filter((l) => l.endsWith(' d'))).toEqual([]);
   });
 });
@@ -241,7 +250,7 @@ describe('the batch', () => {
     fs.rmSync(path.join(ctx.dir, 'down-c'));
     expect((await run(ctx, flags({ rounds: 1 }))).code).toBe(0);
     const again = await run(ctx, flags({ rounds: 2 }));
-    expect([again.code, again.out.includes('2/2 rounds per arm')]).toEqual([0, true]);
+    expect([again.code, again.out.includes('plain: 6/6 requests complete')]).toEqual([0, true]);
     expect(rowsOf(ctx).filter((row) => row.kind !== 'start').map((row) => [row.round, row.arm, row.kind])).toEqual([
       [1, 'plain', 'void'], [1, 'plain', 'scored'], [1, 'vivera', 'scored'], [2, 'vivera', 'scored'], [2, 'plain', 'scored'],
     ]);
@@ -280,37 +289,28 @@ describe('the batch', () => {
     expect(new Set(hashes).size).toBe(6);
   });
 
-  test('a login that ends within two hours refuses the start and shows only the time left', async () => {
+  test('a login that ends within two hours, or does not say when, refuses the start', async () => {
     const ctx = setup();
-    const login = (minutes) => put(path.join(ctx.dir, 'config/.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'hush', expiresAt: minutes && Date.now() + minutes * 60_000 } }));
+    const login = (minutes) => put(path.join(ctx.dir, 'config/.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'hush', expiresAt: Date.now() + minutes * 60_000 } }));
     for (const [minutes, left] of [[119.5, 119], [-5, 0]]) {
       login(minutes);
       const r = await run(ctx);
       expect([r.code, r.out]).toEqual([2, `refused: the Claude login has ${left} minutes left and a round needs 120; renew it and start again`]);
     }
+    fs.rmSync(path.join(ctx.dir, 'config/.credentials.json'));
+    const gone = await run(ctx);
+    expect([gone.code, gone.out.includes('does not say when')]).toEqual([2, true]);
     expect(logged(ctx, 'START')).toEqual([]);
-    for (const minutes of [125, undefined]) {
-      login(minutes);
-      expect((await run(ctx, flags({ rounds: minutes ? 1 : 2 }))).code).toBe(0);
-    }
-    expect(logged(ctx, 'START')).toHaveLength(16);
+    login(125);
+    expect((await run(ctx)).code).toBe(0);
   });
 
   test('a round that could pass the total cap does not start', async () => {
-    // Two arms of four sessions at $2 each can cost 16.
+    // Eight sessions at $2 can cost 16.
     const ctx = setup();
     const r = await run(ctx, flags({ total: 15 }));
     expect([r.code, r.out.includes('could pass the total cap of $15')]).toEqual([3, true]);
     expect(logged(ctx, 'START')).toEqual([]);
-  });
-
-  test('--plan prints the runs and the highest cost, and starts nothing', async () => {
-    const ctx = setup();
-    const r = await run(ctx, [...flags({ rounds: 2 }), '--plan']);
-    expect(r.code).toBe(0);
-    expect(r.out).toBe('round 1: plain, then vivera\nround 2: vivera, then plain\n16 sessions on m-1 at up to $2 each: at most $32.00, and the batch stops before $100');
-    expect(logged(ctx, 'START')).toEqual([]);
-    expect(fs.existsSync(path.join(ctx.repo, 'docs'))).toBe(false);
   });
 
   test('a start with a missing or wrong flag, or an unknown or broken scenario, is refused', async () => {
@@ -338,14 +338,13 @@ describe('the batch', () => {
       for (let i = 0; i < 300 && pids().length < 3; i++) await Bun.sleep(50);
       const logins = logged(ctx, 'CRED').map((l) => path.join(l.split(' ')[1], '.credentials.json'));
       expect(logins.map((f) => fs.existsSync(f))).toEqual([true, true, true]);
-      // The lock is held while the sessions run.
       expect((await run(ctx, argv)).out).toContain('another parallel run');
       child.kill(signal);
       expect(await ended).toBe(130);
       // The real bwrap dies with the harness; the fake one does not.
       for (const pid of pids()) process.kill(pid, 'SIGKILL');
       expect(logins.map((f) => fs.existsSync(f))).toEqual([false, false, false]);
-      // 8 lost + 16 for a whole round would pass 20.
+      // 8 lost + 16 for a round pass 20.
       const again = await run(ctx, argv);
       expect([again.code, again.out.includes('all spending $8.00 of $20')]).toEqual([3, true]);
     });

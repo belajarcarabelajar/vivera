@@ -9,8 +9,7 @@
 //
 // Results go to docs/code-plan/evals/parallel/<hash>/results.jsonl,
 // one line when a round of an arm starts and one when it ends, so an interrupted batch resumes and
-// its lost round still counts as spent. The hash covers the scenario, the model, the cap per session,
-// the skills and the harness, but not --total-usd, so a raised total resumes. The folder is not in git.
+// its lost round still counts as spent. A raised --total-usd resumes too. The folder is not in git.
 // EVAL_CLAUDE_BIN, EVAL_BWRAP and EVAL_TMP_ROOT work as in scripts/eval-run.mjs.
 // Exit: 0 done; 2 usage or refused; 3 stopped early (the total cap, or a void round).
 
@@ -51,6 +50,7 @@ function showPlan(rules, log) {
   for (const round of roundsOf(rules)) log(`round ${round}: ${armsOf(round).join(', then ')}`);
   const runs = rules.rounds * ARMS.length * SESSIONS;
   log(`${runs} sessions on ${rules.model} at up to $${rules.per_run_usd} each: at most $${(runs * rules.per_run_usd).toFixed(2)}, and the batch stops before $${rules.total_usd}`);
+  log('--total-usd counts only the money in one results folder; a change to the scenario, model, session cap, skills or harness starts a new one');
   return 0;
 }
 
@@ -69,11 +69,10 @@ function holdLock(file) {
 
 // Every session holds a copy of one login. A copy that refreshes its token could end the login of the
 // owner, so a round starts only when nothing has to refresh. Only the expiry is read, never printed text.
-function checkLogin(env) {
-  let ends = NaN;
-  try {
-    ends = JSON.parse(fs.readFileSync(loginFile(env), 'utf8')).claudeAiOauth?.expiresAt ?? NaN;
-  } catch {} // No login file that can be read: the sessions then use an API key, or end as void.
+export function checkLogin(env) {
+  let ends;
+  try { ends = JSON.parse(fs.readFileSync(loginFile(env), 'utf8')).claudeAiOauth.expiresAt; } catch {} // Refused below.
+  if (!Number.isFinite(ends)) throw new RefusedError('the login file does not say when the Claude login ends; log in again and start again');
   const left = Math.floor((ends - Date.now()) / 60_000);
   if (left < LOGIN_MINUTES) throw new RefusedError(`the Claude login has ${Math.max(0, left)} minutes left and a round needs ${LOGIN_MINUTES}; renew it and start again`);
 }

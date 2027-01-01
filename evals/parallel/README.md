@@ -17,7 +17,11 @@ finished while they were not.
 A session has a `key`, a `prompt` and `tests`, the exact names of the hidden tests of its request.
 One session also has `cut_when`, for example `{ "text": "deliver", "files": 3 }`: it is stopped as soon
 as that many files in `src/` contain the text, in any case, and a later session gets the same request
-with a half-finished start.
+with a half-finished start. One command can write the whole request before the stop comes. When the
+request is then already complete on `main` or in any checkout, the cut is late, and that round has no
+takeover score. Its other scores count.
+
+`--total-usd` counts only the money in one results folder: a change to the scenario, the model, the cap per session, the skills or the harness starts a new one.
 
 ## When a scenario is fair
 

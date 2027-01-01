@@ -23,6 +23,7 @@ The core rules in this file are always loaded; a reference file is read in full 
 | [08-learning-frontend.md](references/08-learning-frontend.md) | Before writing memory, or doing frontend work. |
 | [09-anti-patterns.md](references/09-anti-patterns.md) | When reviewing work, or self-checking against anti-patterns. |
 | [10-confirmation-protocol.md](references/10-confirmation-protocol.md) | Before asking the user a question or a gate: question shape, batching, risky actions, and what each kind of answer means. |
+| [11-light-path.md](references/11-light-path.md) | Only on a light task (`vivera`, Step 1), where it is read instead of this file. Never on the full path. |
 
 ## Contents
 
@@ -52,6 +53,7 @@ The core rules in this file are always loaded; a reference file is read in full 
 | H3 | Continuous Learning & Memory Lifecycle | [08-learning-frontend.md](references/08-learning-frontend.md) |
 | H3 | Frontend-Only Aesthetic Rules | [08-learning-frontend.md](references/08-learning-frontend.md) |
 | H2 | Consolidated Anti-Patterns | [09-anti-patterns.md](references/09-anti-patterns.md) |
+| H2 | Light Path | [11-light-path.md](references/11-light-path.md) |
 
 ## Core Rules (Always Loaded)
 

@@ -86,7 +86,7 @@ const isTest = (p) => p.endsWith('.test.mjs');
 
 function toolchainReason(p) {
   // A fixture's package.json belongs to a throwaway eval repository, not to this one.
-  if (/^evals\/(fixtures|paired)\//.test(p)) return null;
+  if (/^evals\/(fixtures|paired|parallel)\//.test(p)) return null;
   const base = path.posix.basename(p);
   if (base === 'package.json' || base === 'bun.lock' || /^tsconfig.*\.json$/.test(base)) return 'root config or toolchain file';
   if (p.startsWith('.githooks/') || p === 'install.sh' || p === 'install.ps1' || p.startsWith('scripts/install/')) {

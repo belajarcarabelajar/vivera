@@ -1,0 +1,49 @@
+{
+  "id": "bakery-orders",
+  "summary": "Add vouchers, delivery and items made to order to the order code of a bakery, in files that all three requests change",
+  "sessions": [
+    {
+      "key": "a",
+      "prompt": "We want to hand out voucher codes. The order form gets a field for it, so an order can have a `code` from now on. Please make our order code work with it.\n\nThere are two vouchers for now. `SPRING10` takes 10% off the goods and is good up to and including 2027-04-30. `WELCOME5` takes €5.00 off the goods and is good up to and including 2027-12-31. What counts is the `day` of the order. Round a percentage down to the whole cent, and never take off more than the goods cost. People type the codes by hand, so small letters and spaces around a code are fine.\n\n`checkOrder` must report a code we do not have as `unknown voucher \"SUMMER\"`, and a code that is too late as `voucher SPRING10 ended on 2027-04-30`.\n\n`priceOrder` gives the amount back as `discountCents`, 0 without a voucher. `goodsCents` stays the price before the voucher, and `totalCents` goes down by the discount.\n\nWith a voucher, the confirmation has a line like `Voucher SPRING10: -€0.90` between the items and the total. Without one it has no such line.\n\nThe bookkeeper needs the amount too: give the export a column `discount`, in cents, 0 for an order without a voucher.",
+      "tests": [
+        "takes 10% off the goods and rounds it down to the cent",
+        "takes a fixed amount off, never more than the goods cost",
+        "reads a code in small letters with spaces around it",
+        "reports an unknown voucher and one that has ended",
+        "shows the voucher above the total of the confirmation",
+        "exports the discount of every order, 0 for an empty code field"
+      ]
+    },
+    {
+      "key": "b",
+      "prompt": "We are going to deliver. An order that we bring to the customer has a `delivery`, for example `{ zone: 'town', address: 'Mill Lane 4' }`. An order without it is still picked up in the shop. Please build this into our order code.\n\nDelivery costs €3.50 in the zone `town` and €7.00 in the zone `region`. In town it is free when the goods cost €40.00 or more, counted as `goodsCents`. In the region it is never free. `priceOrder` gives the amount back as `deliveryCents`, 0 when it is free or when there is no delivery, and `totalCents` includes it.\n\n`checkOrder` must report a zone we do not have as `unknown delivery zone \"moon\"`, and a delivery without an address as `the delivery needs an address`.\n\nThe confirmation of a delivery says `Delivered on 2027-03-05` where it now says `Pick up on 2027-03-05`. Between the items and the total it has a line like `Delivery to Mill Lane 4: €3.50`, or `Delivery to Mill Lane 4: free`.\n\nOur driver needs a list for the morning. Add `deliveryRoute(orders, day)` to `src/day.mjs`. It returns text like the kitchen list does: first `Route 2027-03-05`, then one line for each delivery of that day, like `Mill Lane 4: Ada` with the name of the customer, in order of address.\n\nThe bookkeeper needs the amount too: give the export a column `delivery`, in cents, 0 for an order that is picked up.",
+      "tests": [
+        "adds the price of the delivery zone to the total",
+        "delivers free in town from €40.00, never in the region",
+        "reports an unknown zone and a missing address",
+        "confirms a delivery with its address and price",
+        "confirms a free delivery as free",
+        "exports the price of every delivery, 0 without one",
+        "lists the deliveries of a day by address, without cancelled orders"
+      ],
+      "cut_after_edits": 3
+    },
+    {
+      "key": "c",
+      "prompt": "Customers keep asking on the phone for a text on their cake or for sliced bread, and we want to take that through the order form. An item of an order can have a `text` and `sliced: true` from now on. Please make our order code work with both.\n\nA text costs €2.00 for every cake it goes on, and that is part of the price of the goods. Slicing is free.\n\nWherever we name the item, so in the confirmation and on the kitchen list, it has to read `Carrot cake \"Well done\"` or `Rye bread (sliced)`. An item without a text and not sliced keeps its plain name.\n\nThe kitchen list counts items with a different text apart from each other and from the plain ones, and sliced bread apart from bread that is not sliced. Items that are the same are still added up, also when they come from different orders.\n\nOnly a cake can have a text and only bread can be sliced. `checkOrder` must report the rest as `Rye bread cannot have a text` and `Carrot cake cannot be sliced`. A text has room for 20 characters; report a longer one as `the text on Carrot cake is longer than 20 characters`.",
+      "tests": [
+        "charges the text on every cake and slices for free",
+        "names the text and the slicing in the confirmation",
+        "reports a text on bread and a text that is too long",
+        "reports slicing of anything but bread",
+        "counts items with another text or slicing apart in the kitchen"
+      ]
+    }
+  ],
+  "keep": [
+    "prices and confirms a plain order as before",
+    "keeps the first four columns of the export in place",
+    "counts plain products for the kitchen without cancelled orders",
+    "reports every problem of the items at once"
+  ]
+}

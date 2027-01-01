@@ -73,6 +73,9 @@ test('a plan file rewritten by a pull does not count as activity', () => {
   git('add', rel('2027-01-01-pulled'));
   spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'pulled'], { cwd: path.join(root, 'shop'), env: { ...process.env, GIT_COMMITTER_DATE: old, GIT_AUTHOR_DATE: old } });
   expect(run('--registry', path.join(root, 'old.json')).out).toMatch(/^QUIET\s+pulled.*9 d$/m);
+  // A session that works on the plan does, also when it asks nothing.
+  put(path.join('logs', 'shop', 'busy.jsonl'), JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Bash', input: { command: 'bun scripts/pr-registry.mjs claim --plan 2027-01-01-pulled --session a' } }] } }));
+  expect(run('--registry', path.join(root, 'old.json')).out).toMatch(/^RUNNING\s+pulled/m);
 });
 
 test('a question left open in a transcript puts its plan first', () => {

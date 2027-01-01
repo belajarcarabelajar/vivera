@@ -5,7 +5,7 @@ category: getting-started
 slug: repository-structure
 order: 2
 source: docs/guide/getting-started-repository-structure-1.md
-source_hash: "706c54b1e847"
+source_hash: "0a3e8cf665e1"
 ---
 
 <a id="repository-structure"></a>
@@ -186,7 +186,7 @@ vivera/
     │   ├── guard-outward.mjs -> ../../.claude/hooks/guard-outward.mjs
     │   ├── require-exit-code.mjs -> ../../.claude/hooks/require-exit-code.mjs
     │   └── require-progress-meter.mjs -> ../../.claude/hooks/require-progress-meter.mjs
-    ├── vivera-rules/SKILL.md                      # Phase skill: shared operating rules (loaded every run)
+    ├── vivera-rules/SKILL.md                      # Phase skill: shared operating rules (full path)
     ├── vivera-rules/references/                   # Nine rule files
     ├── vivera-brainstorm/SKILL.md                 # Phase skill: Step 2 path process and deep research
     ├── vivera-plan/SKILL.md                       # Phase skill: Step 3 writing plans and GitHub issue sync

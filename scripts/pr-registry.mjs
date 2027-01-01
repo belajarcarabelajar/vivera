@@ -363,13 +363,13 @@ function usage(msg) {
   if (msg) console.error(`❌ ${msg}`);
   console.error('usage:');
   console.error('  bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> [--repo <path>] [--depends-on <slug,...>] [--worktree]');
-  console.error('  bun scripts/pr-registry.mjs open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--owner-waiver <words>] [--no-request-check <reason>] [--draft]');
-  console.error('    (body: a "## Request check" table; second PR: --branch <head-branch> [--gate-waiver <reason>])');
+  console.error('  bun scripts/pr-registry.mjs open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--owner-waiver <words>] [--size-waiver <words>] [--no-request-check <reason>] [--draft]');
+  console.error('    ("## Request check" table; second PR: --branch <branch> [--gate-waiver <reason>])');
   console.error('  bun scripts/pr-registry.mjs pr <session> --number <N> [--extra --branch <head-branch>]');
   console.error('  bun scripts/pr-registry.mjs state <session> <' + SESSION_STATES.join('|') + '> [--repo <path>]');
-  console.error('    (--repo: `merged` only, warns when the plan is not closed out)');
+  console.error('    (--repo: `merged` only, warns when the plan is not closed)');
   console.error('  bun scripts/pr-registry.mjs state <session> verified [--no-step-ticks <reason>] [--gate-waiver <reason>]');
-  console.error('    (refused with no plan step ticked since claim, or no green gate receipt for HEAD)');
+  console.error('    (refused with no plan step ticked since claim or no green gate for HEAD)');
   console.error('  bun scripts/pr-registry.mjs order | status | surface <session>');
   console.error('  bun scripts/pr-registry.mjs reconcile [--dry-run] [--stale-days N] [--close-stale]');
   process.exit(2);

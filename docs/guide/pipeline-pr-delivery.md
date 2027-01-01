@@ -63,7 +63,9 @@ pushes the branch, runs `gh pr create`, and records the number. A self-review co
 changed code lines (tests, docs, and data left out); a larger change needs an independent review,
 or `--owner-waiver "<words>"` quoting the owner who said to skip it. Above 400 changed code lines `open`
 refuses the pull request even with a review: split it into stacked sessions, or pass
-`--size-waiver "<words>"` quoting the owner who said to keep it whole. It also refuses a body without a
+`--size-waiver "<words>"` quoting the owner who said to keep it whole. That count also leaves out
+config (YAML, TOML) and pure moves. A part built on an unmerged one counts the lines of both, so
+open it after the earlier part is merged. `open` also refuses a body without a
 complete `## Request check` table (item, evidence, result), unless `--no-request-check "<reason>"`
 says why the table does not apply; the reason goes into the body. `verified` itself needs a green
 gate receipt for the head commit where the repository's gate writes one. `state <s>

@@ -167,20 +167,21 @@ describe('open takes at most 400 changed code lines', () => {
     expect(prCodeLines(repo, 'main', 'work')).toBe(402);
   });
 
-  test('the size counts like metrics:followup: no config or data, and a pure move is 0', () => {
+  test('the size leaves out config and a pure move, and counts source in any folder', () => {
     git('checkout', '-q', '-b', 'moved-base', 'main');
     put('src/long.mjs', 'x\n'.repeat(300));
     commit('long file');
     git('checkout', '-q', '-b', 'moved');
     git('mv', 'src/long.mjs', 'src/renamed.mjs');
     put('config/a.yaml', 'x\n'.repeat(500));
-    put('data/a.mjs', 'x\n'.repeat(500));
+    put('data/seed.json', 'x\n'.repeat(500));
     commit('move and config');
     expect(prCodeLines(repo, 'moved-base', 'moved')).toBe(0);
-    put('src/new.mjs', 'x\n'.repeat(7));
-    commit('seven lines');
+    put('packages/data/src/repo.ts', 'x\n'.repeat(7));
+    put('app/plans/page é.tsx', 'x\n'.repeat(5));
+    commit('twelve lines');
     git('checkout', '-q', 'work');
-    expect(prCodeLines(repo, 'moved-base', 'moved')).toBe(7);
+    expect(prCodeLines(repo, 'moved-base', 'moved')).toBe(12);
     expect(prCodeLines(repo, 'origin/gone', 'moved')).toBeNull();
   });
 

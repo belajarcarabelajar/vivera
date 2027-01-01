@@ -8,7 +8,6 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { codeLines as measuredLines } from './followup-fixes.mjs';
 import { readReceipt, receiptProblem } from './gate-receipt.mjs';
 import { gitText } from './git.mjs';
 import { refusalLines, tickCheck } from './registry-step-ticks.mjs';
@@ -20,6 +19,7 @@ export const SIZE_LIMIT = 400;
 // 12 of 24 pull requests that let a defect through had no recorded review (2026-12-24).
 export const SELF_REVIEW_LIMIT = 50;
 const NOT_CODE = /(?:^|\/)(?:docs?|evidence|node_modules|dist|__tests__|tests?|e2e|evals?)\/|\.(?:test|spec)\.[a-z]+$|\.(?:md|mdx|txt|lock|lockb|json|jsonl|csv|svg|png|jpg|webp|snap)$/i;
+const NOT_CODE_OR_CONFIG = new RegExp(`${NOT_CODE.source}|\\.(?:ya?ml|toml)$`, 'i');
 
 // The trimmed output, or null when git exits non-zero, which is an answer here.
 function gitOrNull(cwd, ...args) {
@@ -110,28 +110,23 @@ export function reviewEvidence({ review, selfReview, ownerWaiver, cwd, branch, b
 }
 
 // Changed lines of code (tests, docs and data left out), or null when git cannot say.
-export function codeLines(cwd, base, branch) {
-  const out = gitOrNull(cwd, 'diff', '--numstat', '--no-renames', `${base}...${branch}`);
+// dup-defs: allow the measurement in followup-fixes also leaves out source in data/ and plans/ folders
+export function codeLines(cwd, base, branch, { renames = '--no-renames', skip = NOT_CODE } = {}) {
+  const out = gitOrNull(cwd, 'diff', '--numstat', '-z', renames, `${base}...${branch}`);
   if (out === null) return null;
+  const fields = out.split('\0');
   let n = 0;
-  for (const row of out.split('\n').filter(Boolean)) {
-    const [add, del, file] = row.split('\t');
-    if (!NOT_CODE.test(file)) n += (Number(add) || 0) + (Number(del) || 0);
+  for (let i = 0; i < fields.length - 1; i++) {
+    const [add, del, name] = fields[i].split('\t');
+    // A rename leaves the name empty and puts the old and the new name in the next two fields.
+    const file = name || fields[i += 2];
+    if (!skip.test(file)) n += (Number(add) || 0) + (Number(del) || 0);
   }
   return n;
 }
 
-// The size of a pull request, counted as metrics:followup counts it, because SIZE_LIMIT rests on
-// those numbers. null when git cannot say.
-export function prCodeLines(cwd, base, branch) {
-  const parent = gitOrNull(cwd, 'merge-base', base, branch);
-  if (!parent) return null;
-  try {
-    return measuredLines(cwd, { parent, sha: branch }) ?? 0;
-  } catch {
-    return null;
-  }
-}
+// The size of a pull request: config is left out too, and a pure move counts 0.
+export const prCodeLines = (cwd, base, branch) => codeLines(cwd, base, branch, { renames: '--find-renames', skip: NOT_CODE_OR_CONFIG });
 
 // {} for a change within the limit, the body line for a larger one the owner allowed, else an error.
 export function sizeEvidence({ lines, waiver, base }) {

@@ -39,20 +39,29 @@ const nameOf = (p) => String(p ?? '').split('/').filter(Boolean).pop() ?? '-';
 
 /**
  * The copy of a plan to believe. Checkouts go stale in both directions (a worktree behind main, a
- * main behind its worktree or origin), and ticks are only ever added: a finished copy wins, then the
- * one with the most steps done.
+ * main behind its worktree or origin), and steps and ticks are only ever added: the copy with the most
+ * steps wins, then a finished one, then the most ticks. An old finished copy therefore cannot hide a
+ * plan that was reopened with new steps.
  */
 export function bestCopy(copies) {
-  const rank = (c) => (FINISHED.test(c.status ?? '') ? Infinity : countSteps(c.text).done);
-  return copies.reduce((best, c) => (best && rank(best) >= rank(c) ? best : c), null);
+  const rank = (c) => {
+    const { total, done } = countSteps(c.text);
+    return [total, isFinished(c) ? 1 : 0, done];
+  };
+  const newer = (a, b) => {
+    const [x, y] = [rank(a), rank(b)];
+    const i = x.findIndex((v, k) => v !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  };
+  return copies.reduce((best, c) => (!best || newer(c, best) ? c : best), null);
 }
 export const isFinished = (copy) => FINISHED.test(copy.status ?? '');
 
 /**
  * One row per unfinished plan. readPlan(sessions) gives { text, status } or null;
  * lastActive(plan, sessions) a time in ms; waiting holds the plans with an unanswered question.
- * asks are the other waiting transcripts ({ plan, where, last }): each gets a row of its own when no
- * listed plan covers it. onLost is called for each ended plan that has no file to check.
+ * asks are the other waiting transcripts ({ plan, id, where, last }): each gets a row of its own when no
+ * listed plan covers it, named by its plan or its session id. onLost is called for each ended plan that has no file to check.
  */
 export function buildRows({ sessions, readPlan, lastActive, waiting = new Set(), asks = [], onLost = () => {}, now = Date.now() }) {
   const plans = new Map();
@@ -77,7 +86,7 @@ export function buildRows({ sessions, readPlan, lastActive, waiting = new Set(),
   }
   const listed = new Set(rows.map((r) => r.plan));
   for (const a of asks.filter((x) => !listed.has(x.plan))) {
-    rows.push({ plan: a.plan ?? a.where, kind: 'needs', repos: [a.where], done: 0, total: 0, current: null, last: a.last, asked: true, prs: [], open: [], sessions: [], hasPlan: false });
+    rows.push({ plan: a.plan ?? `session ${a.id.slice(0, 8)}`, id: a.id, kind: 'needs', repos: [a.where], done: 0, total: 0, current: null, last: a.last, asked: true, prs: [], open: [], sessions: [], hasPlan: false });
   }
   return rows.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || b.last - a.last || a.plan.localeCompare(b.plan));
 }
@@ -130,24 +139,37 @@ export function renderDetail(row, { lang = 'en', now = Date.now() } = {}) {
   const t = TEXT[lang];
   const out = [`${t[row.kind]}  ${row.plan}`, `  ${row.done}/${row.total}  ${reason(row, t)}  (${age(now - row.last, t)})`];
   for (const s of row.sessions) out.push(`  ${s.state.padEnd(9)} ${prLabel(s).padEnd(6)} ${s.session}  ${ENDED.has(s.state) ? '' : s.worktree}`.trimEnd());
+  if (row.id) out.push(`  claude --resume ${row.id}`);
   return out.join('\n');
 }
 
-const CLAIM = /pr-registry\.mjs\s+claim\b[^\n]*?--plan[\s=]+["']?(?:[^\s"']*\/)?([\w-]+)/g;
-// A companion file (`<plan>.evidence.md`) belongs to its plan.
-const PLAN_FILE = /docs\/code-plan\/plans\/([\w-]+)(?:\.[\w-]+)*\.md/g;
+const CLAIM = /pr-registry\.mjs\s+claim\b[^\n]*?--plan[\s=]+["']?(?:[^\s"']*\/)?([\w.-]+)/g;
+const PLAN_FILE = /docs\/code-plan\/plans\/([\w.-]+)\.md/g;
 const ASKS = /\btools\.AskUserQuestion\(/;
+const DISPATCHED = /\(dispatched #(\d+)\)/;
+const SCRIPT_END = /<event\b[^>]*\bkind="repl-eval"[^>]*>/g;
+
+// A companion file (`<plan>.evidence.md`) belongs to its plan, but a plan id may hold a dot itself (`v2.1-setup`).
+function planOf(name, known) {
+  const id = name.replace(/\.md$/, '');
+  if (known.has(id)) return id;
+  const plan = id.replace(/(?:\.[a-z][a-z-]*)+$/i, '');
+  return known.has(id.split('.')[0]) ? id.split('.')[0] : plan;
+}
+const textOf = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((b) => (typeof b === 'string' ? b : (b.text ?? textOf(b.content)))).join('\n') : '');
 
 /**
  * What one transcript says: the plan it works from (its last plan write or claim) and
- * whether its last question is still unanswered. A question asked from a REPL script is
- * recorded only once it is answered, so until then the script that asks is the evidence, and any
- * later tool call except Poll shows that the session went on working.
+ * whether a question is still unanswered. A question asked from a REPL script is recorded only once
+ * it is answered, so until then the script that asks is the evidence. The session may work on in
+ * other scripts meanwhile, so only the end of that script closes it.
  */
-export function readSignals(text, { planWrites, planOnly = false }) {
+export function readSignals(text, { planWrites, planOnly = false, known = new Set() }) {
   const relevant = planOnly ? /code-plan\/plans|pr-registry/ : /"type":"(?:user|assistant)"/;
   let plan = null;
-  let pending = null;
+  let cwd = null;
+  // Open questions by tool call: null for a direct one, else { eval }, the number of the script that asks.
+  const pending = new Map();
   for (const line of text.split('\n')) {
     if (!relevant.test(line)) continue;
     let rec;
@@ -157,23 +179,46 @@ export function readSignals(text, { planWrites, planOnly = false }) {
       continue;
     }
     if (rec.isSidechain) continue;
+    cwd = rec.cwd ?? cwd;
     const content = rec.message?.content;
     if (rec.type === 'user') {
-      // Typed text ends the wait: the owner moved on without using the options. Notices and summaries are not typed.
-      const typed = typeof content === 'string' && !rec.isMeta && !rec.isCompactSummary && !/^\s*(?:<task-notification>|\[SYSTEM NOTIFICATION)/.test(content);
-      if (typeof content === 'string' ? typed : content?.some?.((b) => b.type === 'tool_result' && b.tool_use_id === pending)) pending = null;
+      if (pending.size) settle(rec, content, pending);
       continue;
     }
     if (rec.type !== 'assistant' || !Array.isArray(content)) continue;
     for (const b of content) {
       if (b.type !== 'tool_use') continue;
       const code = [b.input?.code, b.input?.command].filter((v) => typeof v === 'string').join('\n');
-      const named = [...planWrites(b.name, b.input).matchAll(PLAN_FILE), ...code.matchAll(CLAIM)].pop();
-      if (named) plan = named[1];
-      if (b.name === 'AskUserQuestion') pending = b.id;
-      else if (b.name === 'REPL' && ASKS.test(code)) pending = 'repl';
-      else if (pending === 'repl' && b.name !== 'Poll') pending = null;
+      // A claim always reaches the registry, so a name it does not hold is only text about a claim.
+      const claims = [...code.matchAll(CLAIM)].map((m) => planOf(m[1], known)).filter((p) => known.has(p));
+      plan = claims.pop() ?? [...planWrites(b.name, b.input).matchAll(PLAN_FILE)].map((m) => planOf(m[1], known)).pop() ?? plan;
+      if (b.name === 'AskUserQuestion') pending.set(b.id, null);
+      else if (b.name === 'REPL' && ASKS.test(code)) pending.set(b.id, { eval: null });
     }
   }
-  return { plan, waiting: pending !== null };
+  return { plan, cwd, waiting: pending.size > 0 };
+}
+
+// Closes the questions that one user record answers.
+function settle(rec, content, pending) {
+  const text = textOf(content);
+  const results = Array.isArray(content) ? content.filter((b) => b.type === 'tool_result') : [];
+  // Typed text ends the wait: the owner moved on without using the options. Notices and summaries are not typed.
+  if (!results.length && text && !rec.isMeta && !rec.isCompactSummary && !/^\s*(?:<task-notification>|\[SYSTEM NOTIFICATION|<event\b)/.test(text)) return pending.clear();
+  for (const r of results) {
+    if (!pending.has(r.tool_use_id)) continue;
+    const script = pending.get(r.tool_use_id);
+    const number = script && DISPATCHED.exec(textOf(r.content))?.[1];
+    if (number) script.eval = number;
+    else {
+      pending.delete(r.tool_use_id);
+      // An answer recorded inside a script belongs to the script that asked.
+      if (!script) for (const [id, other] of pending) if (other) pending.delete(id);
+    }
+  }
+  for (const [tag] of text.matchAll(SCRIPT_END)) {
+    if (/\bstatus="late"/.test(tag)) continue;
+    const ended = /\beval="(\d+)"/.exec(tag)?.[1];
+    for (const [id, script] of pending) if (script?.eval === ended) pending.delete(id);
+  }
 }

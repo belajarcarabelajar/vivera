@@ -8,13 +8,14 @@
 // Exit codes: 0 list printed, 1 no plan matches the name, 2 usage error.
 
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { planWrites } from '../.claude/hooks/require-progress-meter.mjs';
 import { splitFrontmatter } from './lib/plan-issue-render.mjs';
 import { planFileOf } from './lib/registry-plan-file.mjs';
-import { bestCopy, buildRows, ENDED, isFinished, LANGS, readSignals, renderDetail, renderList } from './lib/session-list.mjs';
+import { bestCopy, buildRows, ENDED, LANGS, readSignals, renderDetail, renderList } from './lib/session-list.mjs';
 import { DEFAULT_REGISTRY, loadRegistry } from './pr-registry.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -44,8 +45,9 @@ function parse(argv) {
   return out;
 }
 
+// Without the option a plain `git status` rewrites the index.
 const git = (cwd, args) => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 10000 });
+  const r = spawnSync('git', ['--no-optional-locks', ...args], { cwd, encoding: 'utf8', timeout: 10000 });
   return r.status === 0 ? r.stdout : null;
 };
 const mtime = (file) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
@@ -62,19 +64,36 @@ function readTail(file, bytes) {
     const { size } = fs.fstatSync(fd);
     const buf = Buffer.alloc(Math.min(size, bytes));
     fs.readSync(fd, buf, 0, buf.length, size - buf.length);
-    return buf.toString('utf8');
+    return buf;
   } finally {
     fs.closeSync(fd);
   }
 }
+// Only the lines that can name a plan: decoding all 32 MB of every large transcript took most of the run.
+function planLines(buf) {
+  const lines = new Map();
+  for (const word of ['code-plan/plans', 'pr-registry']) {
+    for (let at = buf.indexOf(word); at >= 0; ) {
+      const end = buf.indexOf('\n', at);
+      const start = buf.lastIndexOf('\n', at) + 1;
+      lines.set(start, buf.toString('utf8', start, end < 0 ? buf.length : end));
+      at = end < 0 ? -1 : buf.indexOf(word, end);
+    }
+  }
+  return [...lines].sort(([a], [b]) => a - b).map(([, line]) => line).join('\n');
+}
 const statusOf = (text) => /^status[ \t]*:[ \t]*["']?([^"'#\n]*)/m.exec(splitFrontmatter(text).frontmatter ?? '')?.[1].trim() ?? '';
 
-// The plan files origin/<base> holds, one git call per repository. The last fetched state: nothing is fetched here.
+// The plan files origin/<base> holds with their hashes, one git call per repository. The last fetched state: nothing is fetched here.
 const onOrigin = new Map();
-function originHas(repo, ref, rel) {
+const blobHash = (text) => createHash('sha1').update(`blob ${Buffer.byteLength(text)}\0`).update(text).digest('hex');
+function originHash(repo, ref, rel) {
   const key = `${repo} ${ref}`;
-  if (!onOrigin.has(key)) onOrigin.set(key, new Set((git(repo, ['ls-tree', '-r', '--name-only', ref, '--', 'docs/code-plan/plans/']) ?? '').split('\n')));
-  return onOrigin.get(key).has(rel);
+  if (!onOrigin.has(key)) {
+    const tree = (git(repo, ['ls-tree', '-r', ref, '--', 'docs/code-plan/plans/']) ?? '').split('\n');
+    onOrigin.set(key, new Map(tree.map((line) => [line.split('\t')[1], line.split(/\s/)[2]])));
+  }
+  return onOrigin.get(key).get(rel);
 }
 
 // Every copy of the plan: the main checkout, origin, and where an open session may hold a newer one
@@ -87,9 +106,10 @@ function readPlan(list) {
     const file = planFileOf(s, ROOT);
     const rel = path.relative(repo, file);
     const ref = `origin/${s.base ?? 'main'}`;
-    add(read(file));
-    if (copies.some(isFinished)) break;
-    if (originHas(repo, ref, rel)) add(git(repo, ['show', `${ref}:${rel}`]));
+    const local = read(file);
+    add(local);
+    const hash = originHash(repo, ref, rel);
+    if (hash && (local === null || blobHash(local) !== hash)) add(git(repo, ['show', `${ref}:${rel}`]));
     if (!ENDED.has(s.state)) add(read(path.join(s.worktree, rel)) ?? git(s.repo ?? ROOT, ['show', `${s.branch}:${rel}`]));
   }
   return bestCopy(copies);
@@ -123,10 +143,11 @@ function main(argv) {
   const asks = [];
   let lost = 0;
   const seen = new Map();
+  const known = new Set(sessions.map((s) => s.plan));
   for (const file of fs.existsSync(opts.transcripts) ? transcripts(opts.transcripts, now) : []) {
-    let s = readSignals(readTail(file, TAIL_BYTES), { planWrites });
-    if (!s.plan && fs.statSync(file).size > TAIL_BYTES) s = { ...readSignals(readTail(file, PLAN_TAIL_BYTES), { planWrites, planOnly: true }), waiting: s.waiting };
-    if (s.waiting) asks.push({ plan: s.plan, where: path.basename(path.dirname(file)).split('-').filter(Boolean).pop() ?? '-', last: mtime(file) });
+    const s = readSignals(readTail(file, TAIL_BYTES).toString('utf8'), { planWrites, known });
+    if (!s.plan && fs.statSync(file).size > TAIL_BYTES) s.plan = readSignals(planLines(readTail(file, PLAN_TAIL_BYTES)), { planWrites, planOnly: true, known }).plan;
+    if (s.waiting) asks.push({ plan: s.plan, id: path.basename(file, '.jsonl'), where: path.basename(s.cwd ?? path.dirname(file)), last: mtime(file) });
     if (!s.plan) continue;
     if (s.waiting) waiting.add(s.plan);
     seen.set(s.plan, Math.max(seen.get(s.plan) ?? 0, mtime(file)));
@@ -141,7 +162,7 @@ function main(argv) {
     console.log(renderList(rows, { lang: opts.lang, now, showOld: opts.all, lost }));
     return 0;
   }
-  const hits = rows.filter((r) => r.plan.includes(opts.name) || r.sessions.some((s) => s.session.includes(opts.name)));
+  const hits = rows.filter((r) => r.plan.includes(opts.name) || r.id?.includes(opts.name) || r.sessions.some((s) => s.session.includes(opts.name)));
   if (!hits.length) {
     console.error(`no unfinished plan matches "${opts.name}"`);
     return 1;

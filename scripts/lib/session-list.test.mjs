@@ -38,6 +38,11 @@ describe('stale copies', () => {
   test('a finished copy beats one with more ticks', () => {
     expect(bestCopy([copy(9), copy(2, 'Complete')]).status).toBe('Complete');
   });
+  test('a copy with more steps beats an older finished one, in either order', () => {
+    const reopened = { text: `${copy(3).text}\n- [ ] new work\n`, status: 'Approved' };
+    expect(bestCopy([copy(3, 'Complete'), reopened])).toBe(reopened);
+    expect(bestCopy([reopened, copy(3, 'Complete')])).toBe(reopened);
+  });
 });
 
 describe('nothing drops out without a sign', () => {
@@ -48,9 +53,10 @@ describe('nothing drops out without a sign', () => {
     expect(renderList([], { now: NOW, lost: 1 })).toContain('1 plans of ended sessions');
   });
   test('a waiting transcript without a listed plan gets its own row', () => {
-    const ask = { plan: null, where: 'shop', last: NOW };
+    const ask = { plan: null, id: '0a1b2c3d-4e5f', where: 'shop', last: NOW };
     const [row] = buildRows({ sessions: [], asks: [ask], now: NOW, readPlan: () => null, lastActive: () => NOW });
-    expect([row.kind, row.plan]).toEqual(['needs', 'shop']);
+    expect([row.kind, row.plan, row.repos]).toEqual(['needs', 'session 0a1b2c3d', ['shop']]);
+    expect(renderDetail(row, { now: NOW })).toContain('claude --resume 0a1b2c3d-4e5f');
   });
 });
 
@@ -106,7 +112,10 @@ describe('transcript signals', () => {
   const typed = JSON.stringify({ type: 'user', message: { content: 'go on' } });
   const claim = use('Bash', { command: 'bun scripts/pr-registry.mjs claim --plan 2027-01-01-shop --session a' });
   const script = use('REPL', { code: 'await tools.AskUserQuestion({questions: []})' });
-  const signals = (...lines) => readSignals(lines.join('\n'), { planWrites });
+  const sent = (id, n) => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: `(dispatched #${n})` }] } });
+  const ended = (n, status = 'settled') => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'poll', content: [{ type: 'text', text: `<event nonce="x" kind="repl-eval" eval="${n}" status="${status}">` }] }] } });
+  const known = new Set(['2027-01-01-shop', '2027-01-03-path', '2027-01-04-v2.beta', '2027-01-05-app']);
+  const signals = (...lines) => readSignals(lines.join('\n'), { planWrites, known });
 
   test('the last claim or plan write names the plan', () => {
     const edit = use('Edit', { file_path: '/r/docs/code-plan/plans/2027-01-02-other.md', old_string: 'a', new_string: 'b' });
@@ -117,9 +126,24 @@ describe('transcript signals', () => {
     expect(signals(use('Write', { file_path: '/r/docs/code-plan/plans/2027-01-02-other.evidence.md', content: 'x' })).plan).toBe('2027-01-02-other');
     expect(signals(use('Bash', { command: 'bun scripts/pr-registry.mjs claim --plan docs/code-plan/plans/2027-01-03-path.md --session a' })).plan).toBe('2027-01-03-path');
   });
-  test('a script that only holds the text stops counting once the session works on', () => {
-    expect(signals(claim, script, use('Poll', {})).waiting).toBe(true);
-    expect(signals(claim, script, use('REPL', { code: 'next()' })).waiting).toBe(false);
+  test('a claim the registry does not hold is only text', () => {
+    expect(signals(claim, use('Bash', { command: 'echo "pr-registry.mjs claim --plan 2027-01-09-example"' })).plan).toBe('2027-01-01-shop');
+  });
+  test('a plan id with a dot is kept whole', () => {
+    const wrote = (name) => signals(use('Write', { file_path: `/r/docs/code-plan/plans/${name}.md`, content: 'x' })).plan;
+    expect(wrote('2027-01-04-v2.1-setup')).toBe('2027-01-04-v2.1-setup');
+    expect(wrote('2027-01-04-v2.beta')).toBe('2027-01-04-v2.beta');
+    expect(wrote('2027-01-04-v2.1-setup.evidence')).toBe('2027-01-04-v2.1-setup');
+    expect(wrote('2027-01-05-app.round2.evidence')).toBe('2027-01-05-app');
+  });
+  test('a question asked from a script stays open while the session works on, until that script ends', () => {
+    const next = [use('REPL', { code: 'next()' }, 't2'), sent('t2', 8), ended(8)];
+    expect(signals(script, sent('t1', 7), ...next).waiting).toBe(true);
+    expect(signals(script, sent('t1', 7), ended(7, 'late')).waiting).toBe(true);
+    expect(signals(script, sent('t1', 7), ...next, ended(7)).waiting).toBe(false);
+  });
+  test('a script whose output came back at once is over', () => {
+    expect(signals(script, result('t1')).waiting).toBe(false);
   });
   test('a notice, a summary, and a subagent record leave the question waiting', () => {
     const ask = use('AskUserQuestion', {}, 'q1');
@@ -132,8 +156,8 @@ describe('transcript signals', () => {
     expect(signals(claim, ask, result('q1')).waiting).toBe(false);
   });
   test('a question asked from a script waits until its answer is recorded', () => {
-    expect(signals(claim, script, result('t1')).waiting).toBe(true);
-    expect(signals(claim, script, use('AskUserQuestion', {}, 'repl_1'), result('repl_1')).waiting).toBe(false);
+    expect(signals(claim, script, sent('t1', 7)).waiting).toBe(true);
+    expect(signals(claim, script, sent('t1', 7), use('AskUserQuestion', {}, 'repl_1'), result('repl_1')).waiting).toBe(false);
   });
   test('typed text ends the wait, and a cut first line is skipped', () => {
     expect(signals('{"type":"user","mess', script, typed).waiting).toBe(false);

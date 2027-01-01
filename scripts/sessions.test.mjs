@@ -37,19 +37,32 @@ beforeAll(() => {
   put(path.join('shop', rel('2027-01-01-branch')), PLAN);
   git('add', rel('2027-01-01-branch'));
   git('commit', '-q', '-m', 'plan');
+  put(path.join('shop', rel('2027-01-01-origin')), AHEAD);
+  git('add', rel('2027-01-01-origin'));
+  git('commit', '-q', '-m', 'ahead on origin');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   git('switch', '-q', 'main');
-  put('registry.json', JSON.stringify({ version: 1, sessions: [slot('2027-01-01-main', 'a'), slot('2027-01-01-tree', 'b'), slot('2027-01-01-branch', 'c')] }));
+  put(path.join('shop', rel('2027-01-01-origin')), PLAN);
+  git('add', rel('2027-01-01-origin'));
+  git('commit', '-q', '-m', 'behind');
+  put('registry.json', JSON.stringify({ version: 1, sessions: [slot('2027-01-01-main', 'a'), slot('2027-01-01-tree', 'b'), slot('2027-01-01-branch', 'c'), slot('2027-01-01-origin', 'd'), { ...slot('2027-01-01-far', 'z'), state: 'merged' }] }));
   const call = (name, input) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: name, name, input }] } });
   put(path.join('logs', 'shop', 's.jsonl'), [call('Bash', { command: 'bun scripts/pr-registry.mjs claim --plan 2027-01-01-tree --session b' }), call('AskUserQuestion', {})].join('\n'));
+  const filler = `${JSON.stringify({ type: 'system', cwd: '/r/desk', text: 'x'.repeat(1000) })}\n`.repeat(3000);
+  put(path.join('logs', 'shop', 'long.jsonl'), `${call('Bash', { command: 'bun scripts/pr-registry.mjs claim --plan 2027-01-01-far --session z' })}\n${filler}${call('AskUserQuestion', {})}`);
+  put(path.join('logs', 'shop', '0a1b2c3d-4e5f.jsonl'), `${JSON.stringify({ type: 'assistant', cwd: '/r/desk', message: { content: [] } })}\n${call('AskUserQuestion', {})}`);
 });
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
-test('each plan is read from its most advanced copy: main checkout, session worktree, or session branch', () => {
-  const before = fs.readFileSync(path.join(root, 'registry.json'), 'utf8');
+test('each plan is read from its most advanced copy: main checkout, origin, session worktree, or session branch', () => {
+  const files = () => fs.readdirSync(root, { recursive: true }).filter((f) => fs.statSync(path.join(root, f)).isFile()).sort().map((f) => [f, Bun.hash(fs.readFileSync(path.join(root, f)))]);
+  // A tracked file with a new time is what makes a plain git status rewrite the index.
+  fs.utimesSync(path.join(root, 'shop', rel('2027-01-01-origin')), new Date(), new Date());
+  const before = files();
   const { code, out } = run();
   expect(code).toBe(0);
-  for (const [name, steps] of [['main', '0/1'], ['tree', '1/2'], ['branch', '0/1']]) expect(out).toMatch(new RegExp(`\\b${name}\\s+shop\\s+${steps}`));
-  expect(fs.readFileSync(path.join(root, 'registry.json'), 'utf8')).toBe(before);
+  for (const [name, steps] of [['main', '0/1'], ['tree', '1/2'], ['branch', '0/1'], ['origin', '1/2']]) expect(out).toMatch(new RegExp(`\\b${name}\\s+shop\\s+${steps}`));
+  expect(files()).toEqual(before);
 });
 
 test('a plan file rewritten by a pull does not count as activity', () => {
@@ -64,8 +77,15 @@ test('a plan file rewritten by a pull does not count as activity', () => {
 
 test('a question left open in a transcript puts its plan first', () => {
   const { out } = run();
-  expect(out).toStartWith('NEEDS YOU  tree');
-  expect(out).toContain('3 unfinished, 1 waiting on you');
+  expect(out).toMatch(/^NEEDS YOU\s+tree\s/m);
+  expect(out).toContain('6 unfinished, 3 waiting on you');
+});
+
+test('a question without a known plan still gets a row, named by the plan far back or by the session', () => {
+  const { out } = run();
+  expect(out).toMatch(/^NEEDS YOU\s+far\s/m);
+  expect(out).toMatch(/^NEEDS YOU\s+session 0a1b2c3d\s+desk\s/m);
+  expect(run('0a1b2c3d-4e5f').out).toContain('claude --resume 0a1b2c3d-4e5f');
 });
 
 test('a name shows the detail, an unknown name exits 1, a bad option exits 2', () => {

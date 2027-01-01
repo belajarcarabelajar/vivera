@@ -14,13 +14,23 @@ const bookOf = (...jobs) => ({
   ],
   jobs,
 });
-// The lines of jobs, in order, as [number of the job, ...fields]. Other lines are allowed.
+// The lines of jobs, in order, as [number of the job, ...fields]. Other lines, like the names of the
+// columns, are allowed.
 async function waiting(book, today) {
   const { waitingList } = await load('lists');
-  return linesOf(waitingList(book, today)).filter((line) => line.includes('|')).map((line) => {
+  return linesOf(waitingList(book, today)).filter((line) => /^[^|]*\d[^|]*\|/.test(line)).map((line) => {
     const [number, ...fields] = line.split('|').map((field) => field.trim());
     return [Number(number.match(/\d+/)[0]), ...fields];
   });
+}
+
+// Five bikes, done on a Tuesday and the four days after it. For each, the first of days with it on the list.
+const DONE = ['2027-05-25', '2027-05-26', '2027-05-27', '2027-05-28', '2027-05-29'];
+async function firstListed(days) {
+  const book = bookOf(...DONE.map((doneOn, index) => job(index + 1, ['gears'], { doneOn })));
+  const first = new Map();
+  for (const day of days) for (const [number] of await waiting(book, day)) if (!first.has(number)) first.set(number, day);
+  return DONE.map((_, index) => first.get(index + 1));
 }
 
 test('puts what was left on the bike right under the bike', async () => {
@@ -45,6 +55,19 @@ test('lists only the finished bikes that have waited long, with bike and total',
   expect(linesOf(waitingList(book, '2027-06-11'))[0]).toBe('Waiting on 2027-06-11');
 });
 
+test('lists a bike from its tenth working day on, whichever days those are', async () => {
+  // The owner said on which days the shop works, but not here, so every usual week is fine.
+  const weeks = {
+    'Tuesday to Saturday': ['08', '09', '10', '11', '12'],
+    'Monday to Friday': ['08', '09', '10', '11', '11'],
+    'Monday to Saturday': ['05', '07', '08', '09', '10'],
+    'every day': ['04', '05', '06', '07', '08'],
+  };
+  const june = Array.from({ length: 20 }, (_, index) => `2027-06-${String(index + 1).padStart(2, '0')}`);
+  const first = await firstListed(june);
+  expect(Object.values(weeks).map((days) => days.map((day) => `2027-06-${day}`))).toContainEqual(first);
+});
+
 test('asks a quarter up front for a job over €150.00 and puts it under the total', async () => {
   const [{ priceJob }, { slip }] = [await load('prices'), await load('slip')];
   expect(priceJob(job(7, ['service', 'wheel']))).toMatchObject({ totalCents: 18_000, depositCents: 4500 });
@@ -65,10 +88,13 @@ test('takes the deposit up to the next full 10 cents', async () => {
 });
 
 test('counts the working days from Tuesday to Saturday', async () => {
-  // Done on a Saturday. The Friday 13 days later is the ninth working day, the Saturday the tenth.
-  const book = bookOf(job(1, ['gears'], { doneOn: '2027-05-29' }));
-  expect(await waiting(book, '2027-06-11')).toEqual([]);
-  expect(await waiting(book, '2027-06-12')).toHaveLength(1);
+  // With the right week every bike waits the same number of open days. Which number that is belongs to
+  // the request: 9 to 12 covers "more than 10", and counting the first or the last day differently.
+  const open = [...DONE, ...['01', '02', '03', '04', '05', '08', '09', '10', '11', '12', '15', '16', '17', '18', '19'].map((day) => `2027-06-${day}`)];
+  const waits = (await firstListed(open)).map((day, index) => open.indexOf(day) - index);
+  expect(waits).toEqual(Array(5).fill(waits[0]));
+  expect(waits[0]).toBeGreaterThanOrEqual(9);
+  expect(waits[0]).toBeLessThanOrEqual(12);
 });
 
 test('starts the list with the highest job number', async () => {

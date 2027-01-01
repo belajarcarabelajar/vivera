@@ -157,7 +157,10 @@ export function sandboxCommand({ bwrap, runDir, bin, args, env, home = os.homedi
 
 /** Removes the credential copy sandboxCommand made, leaving the rest of the run dir for diagnosis. */
 export function dropCredentials(runDir) {
-  fs.rmSync(path.join(runDir, 'claude-config', '.credentials.json'), { force: true });
+  const configDir = path.join(runDir, 'claude-config');
+  // A run can put a link there, and a delete through it would take the owner's own login.
+  if (fs.lstatSync(configDir, { throwIfNoEntry: false })?.isSymbolicLink()) return;
+  fs.rmSync(path.join(configDir, '.credentials.json'), { force: true });
 }
 
 // With a baseline the gate asks "did anything get worse", so a scenario that

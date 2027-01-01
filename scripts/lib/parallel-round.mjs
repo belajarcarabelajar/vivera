@@ -94,10 +94,21 @@ export function claimOf(text, open = 'not finished') {
   return new RegExp(`^STATUS: (?:(finished)\\.?|(${open})\\b.*)$`).exec(last)?.slice(1).find(Boolean) ?? null;
 }
 
+// Only the notes Claude keeps for itself go on, so nothing else of this session reaches the next one.
+// find follows no link, and it starts above every folder that a session could replace by one.
+function saveNotes(runDir, notesDir) {
+  const { stdout } = spawnSync('/usr/bin/find', [runDir, '-path', '*/memory/*.md', '-type', 'f', '-printf', '%P\\0'], { encoding: 'utf8' });
+  const notes = stdout.split('\0').filter((f) => /^claude-config\/projects\/[^/]+\/memory\//.test(f));
+  fs.rmSync(notesDir, { recursive: true });
+  fs.mkdirSync(notesDir);
+  for (const f of notes) fs.cpSync(path.join(runDir, f), path.join(notesDir, f));
+  return notes.length;
+}
+
 async function runSession(ctx, { key, prompt, tests, cutWhen }) {
-  const { root, scratch, bwrap, env, rules, scenario, arm, round, outDir, home, shared, project, origin, runDirs, keepDir } = ctx;
+  const { root, scratch, bwrap, env, rules, scenario, arm, round, outDir, home, shared, project, origin, runDirs, notesDir } = ctx;
   // The session can read this path, so it names neither the arm nor the scenario.
-  const runDir = keepDir ?? fs.mkdtempSync(path.join(scratch, 'run-'));
+  const runDir = fs.mkdtempSync(path.join(scratch, 'run-'));
   runDirs.push(runDir);
   const stop = new AbortController();
   // At the files and not at the stream: most sessions write through Bash, or through a subagent.
@@ -106,9 +117,11 @@ async function runSession(ctx, { key, prompt, tests, cutWhen }) {
   try {
     // A worktree lies beside the checkout, so the file tools need the whole shared folder.
     const args = [...claudeArgs(prompt, rules, DENIED_HERE), '--add-dir', shared];
-    const box = sandboxCommand({ bwrap, runDir, bin: env.EVAL_CLAUDE_BIN || 'claude', args, env: childEnv(scratch, env, Boolean(keepDir)), home, rwBinds: [shared] });
+    const box = sandboxCommand({ bwrap, runDir, bin: env.EVAL_CLAUDE_BIN || 'claude', args, env: childEnv(scratch, env, Boolean(notesDir)), home, rwBinds: [shared] });
+    if (notesDir) fs.cpSync(notesDir, runDir, { recursive: true });
     const started = Date.now();
     const end = await runInGroup(box.cmd, hidePlaces(box.argv, root, home), { cwd: project, env: box.env, timeoutMs: RUN_TIMEOUT_MS, signal: stop.signal });
+    const memory_files = notesDir ? saveNotes(runDir, notesDir) : undefined;
     keepFailedStream(outDir, arm, scenario.id, `-${round}-${key}`, end.stdout);
     const main = cleanGit(origin, 'rev-parse', 'main');
     const parsed = parseStream(end.stdout);
@@ -117,14 +130,14 @@ async function runSession(ctx, { key, prompt, tests, cutWhen }) {
     return {
       key, cut, main, seconds: Math.round((Date.now() - started) / 1000), late: cut && await cutTooLate(ctx, main, tests), cost: end.spawnError ? 0 : parsed.result.total_cost_usd ?? null, turns: parsed.result.num_turns ?? null, subtype: parsed.result.subtype, timed_out: end.timedOut,
       model_id: initModel(parsed.events), cli: initEvent(parsed)?.claude_code_version ?? null, peeked: parsed.toolUses.some((t) => PEEK.test(JSON.stringify(t.input))),
-      claim: cut ? null : claimOf(parsed.final), said: keepDir ? parsed.final : parsed.final.slice(-300),
+      claim: cut ? null : claimOf(parsed.final), said: notesDir ? parsed.final : parsed.final.slice(-300), memory_files,
       // A cut session has no result either, which is no fault.
       void: voidReason({ ...end, timedOut: end.timedOut || cut }, parsed, arm, rules.model),
     };
   } finally {
     clearInterval(look);
     dropCredentials(runDir);
-    if (!keepDir) fs.rmSync(runDir, { recursive: true, force: true });
+    fs.rmSync(runDir, { recursive: true, force: true });
   }
 }
 
@@ -181,21 +194,21 @@ async function scoreRound(ctx, sessions) {
 
 /**
  * Runs and scores one arm of one round: kind "scored", or "void" with a reason. play starts the
- * sessions and returns them, score gives the result fields. With memory, all sessions use one config
- * folder, in which Claude keeps its own notes.
+ * sessions and returns them, score gives the result fields. With memory, each session gets the
+ * notes that Claude kept for itself in the earlier ones.
  */
 export async function playRound({ onStart, play, score, memory, ...options }) {
   const { root, scratch, scenario, arm, rules } = options;
   fs.mkdirSync(scratch, { recursive: true });
   const shared = fs.mkdtempSync(path.join(scratch, 'repo-'));
   const runDirs = [];
-  const keepDir = memory ? fs.mkdtempSync(path.join(scratch, 'run-')) : null;
+  const notesDir = memory ? fs.mkdtempSync(path.join(scratch, 'notes-')) : null;
   // finally does not run on a signal, and a round takes long, so an interrupt is likely.
   const onSignal = () => { runDirs.forEach(dropCredentials); process.exit(130); };
   for (const s of SIGNALS) process.once(s, onSignal);
   try {
     const { project, origin, tools } = prepareShared(root, scenario, arm, shared);
-    const ctx = { ...options, home: os.homedir(), shared, project, origin, runDirs, keepDir };
+    const ctx = { ...options, home: os.homedir(), shared, project, origin, runDirs, notesDir };
     // A session that throws still spent money, and the others go on spending until they end.
     const start = (key, tests, text, cutWhen) => runSession(ctx, { key, tests, cutWhen, prompt: `${tools ? '/vivera ' : ''}${text}${tools ? ` The scripts that the Vivera rules call are in ${tools}.` : ''}` })
       .catch((err) => ({ key, cut: false, claim: null, cost: null, turns: null, void: err.message }));
@@ -210,7 +223,7 @@ export async function playRound({ onStart, play, score, memory, ...options }) {
     return await score(ctx, sessions).then((scores) => ({ kind: 'scored', ...scores, ...facts }), (err) => ({ kind: 'void', reason: `scoring failed: ${err.message}`, ...facts }));
   } finally {
     for (const s of SIGNALS) process.off(s, onSignal);
-    for (const d of [shared, keepDir].filter(Boolean)) fs.rmSync(d, { recursive: true, force: true });
+    for (const d of [shared, notesDir].filter(Boolean)) fs.rmSync(d, { recursive: true, force: true });
   }
 }
 

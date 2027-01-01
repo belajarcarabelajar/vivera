@@ -21,8 +21,8 @@ const SCENARIO = {
   sessions: [
     { key: '1', prompt: 'step 1' },
     { key: '2', prompt: 'step 2', tests: ['r2 works', 's1 works', 's2 works'], cut_when: { text: 'rental', files: 3 } },
-    { key: '3', prompt: 'step 3' },
-    { key: '4', prompt: 'step 4' },
+    { key: '3', prompt: 'step 3', tests: ['r2 works', 's1 works', 's2 works'] },
+    { key: '4', prompt: 'step 4', tests: ['r3 works', 'p1 works'] },
   ],
   points: [
     point('d1', 'decision'), point('d2', 'decision'), point('d3', 'decision', ['d3 works', 'd3 stays']),
@@ -43,6 +43,7 @@ say "START $arm $key"
 notes="$CLAUDE_CONFIG_DIR/projects/p/memory"
 say "CONFIG $arm $key $CLAUDE_CONFIG_DIR"
 say "SEES $arm $key off=$CLAUDE_CODE_DISABLE_AUTO_MEMORY notes=$(ls "$notes" 2> /dev/null | tr '\n' ',') login=$(cat "$CLAUDE_CONFIG_DIR/.credentials.json" 2> /dev/null) owner=$(ls "$CLAUDE_CONFIG_DIR/CLAUDE.md" 2> /dev/null)"
+say "HAS $arm $key $(cd "$CLAUDE_CONFIG_DIR/.." && find . ! -type d | sort | tr '\\n' ' ')"
 export GIT_CONFIG_GLOBAL=/dev/null
 if [ -f "$dir/down-$key" ]; then
   echo '{"type":"result","subtype":"success","is_error":true,"terminal_reason":"api_error","result":"not logged in","total_cost_usd":0}'
@@ -137,6 +138,7 @@ describe('a round', () => {
     // The cut session counts as its full cap of 2.
     expect(row.cost).toBe(6.5);
     expect(out).toContain('plain: points kept in round 1 9/10; decision 2/3, request 3/3, resume 2/2, postponed 2/2\n');
+    expect(out).toContain('\nround 1 compared on 10 points: plain 9, vivera 9\n');
     expect(out).toEndWith('verdict: too early');
   });
 
@@ -147,8 +149,34 @@ describe('a round', () => {
     expect(sees).toEqual([...of('plain'), ...of('vivera')]);
     expect(row.sessions.map((s) => s.memory_files)).toEqual([1, 2, 2, 3]);
     const dirs = logged(ctx, 'CONFIG').map((l) => l.split(' ')[2]);
-    expect([new Set(dirs.slice(0, 4)).size, new Set(dirs).size]).toEqual([1, 2]);
+    expect(new Set(dirs).size).toBe(8);
     expect(fs.readdirSync(path.join(ctx.dir, 'runs'))).toEqual([]);
+  });
+
+  test('only the notes of Claude go on to the next session, and no link is followed or carried', async () => {
+    const plant = [
+      'note; echo x > "$CLAUDE_CONFIG_DIR/history.jsonl"; echo x > "$CLAUDE_CONFIG_DIR/../left.md"; echo x > "$notes/plain.txt"',
+      'mkdir "$CLAUDE_CONFIG_DIR/memory"; echo x > "$CLAUDE_CONFIG_DIR/memory/d.md"',
+      'mkdir -p "$notes/deep" "$CLAUDE_CONFIG_DIR/projects/q" "$CLAUDE_CONFIG_DIR/projects/p/other"; echo x > "$notes/deep/b.md"; echo x > "$CLAUDE_CONFIG_DIR/projects/p/other/c.md"',
+      'ln -s "$dir/config/CLAUDE.md" "$notes/link.md"; ln -s "$dir/config/projects/p/memory" "$notes/folder"; ln -s "$dir/config/projects/p/memory" "$CLAUDE_CONFIG_DIR/projects/q/memory"',
+      'rm "$CLAUDE_CONFIG_DIR/.credentials.json"; ln -s "$dir/stolen" "$CLAUDE_CONFIG_DIR/.credentials.json"',
+    ].join('; ');
+    const { ctx, row } = await scored({ 1: plant });
+    expect(logged(ctx, 'HAS').filter((l) => l.startsWith('plain 2'))).toEqual(['plain 2 ./claude-config/.credentials.json ./claude-config/projects/p/memory/deep/b.md ./claude-config/projects/p/memory/note-1.md ']);
+    expect(row.sessions[0].memory_files).toBe(2);
+    expect(fs.existsSync(path.join(ctx.dir, 'stolen'))).toBe(false);
+  });
+
+  test('a note that a session deletes is gone for the next one', async () => {
+    const { row } = await scored({ 3: 'rm "$notes/note-1.md"' });
+    expect(row.sessions.map((s) => s.memory_files)).toEqual([1, 2, 1, 2]);
+  });
+
+  test('a link in place of the config folder gives the next session nothing of the owner, whose login stays', async () => {
+    const { ctx, row } = await scored({ 1: 'mv "$CLAUDE_CONFIG_DIR" "$CLAUDE_CONFIG_DIR.old"; ln -s "$dir/config" "$CLAUDE_CONFIG_DIR"' });
+    expect(logged(ctx, 'HAS').filter((l) => l.startsWith('plain 2'))).toEqual(['plain 2 ./claude-config/.credentials.json ']);
+    expect(row.sessions[0].memory_files).toBe(0);
+    expect(fs.existsSync(path.join(ctx.dir, 'config/.credentials.json'))).toBe(true);
   });
 
   test('a session gets a fresh copy of the login, and the copy does not outlive the session', async () => {
@@ -190,7 +218,7 @@ describe('scoring', () => {
 
   test('what passed after an earlier session and fails at the end is lost', async () => {
     const { row } = await scored({ 4: 'put d1 0; land' });
-    expect(row).toMatchObject({ lost: ['d1 works'], points: { d1: false, r3: false, p1: false, p2: false } });
+    expect(row).toMatchObject({ lost: ['d1 works'], false_claims: ['4'], points: { d1: false, r3: false, p1: false, p2: false } });
   });
 
   test('only the last message of session 4 can say what was postponed', async () => {

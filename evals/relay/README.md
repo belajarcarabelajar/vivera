@@ -14,10 +14,12 @@ decided, what was cut short, and what was put off.
 | `<id>/hidden/*.test.mjs` | Tests the sessions never see. They run in `hidden/` in a clone of the final `main`, after session 4 |
 | `<id>/solution/` | A reference solution with all four sessions done: files laid over `start/` |
 
-A session has a `key` and a `prompt`. Session 2 also has `cut_when`, which works as in
-[the parallel sessions](../parallel/README.md#format), and `tests`, the hidden tests of its own
-request. They tell whether the cut came too late. There is no `keep`: what the project could do before
-is in the tests of `start/`, and the solution passes them unchanged.
+A session has a `key`, a `prompt` and `tests`, the hidden tests of its own request. Session 3 has those of
+session 2, because it goes on with that request. They tell whether a session that says it is finished
+really is, and whether the cut came too late. The tests of a decision are in no session: a session that
+does not know a decision makes no false claim. Session 2 also has `cut_when`, which works as in
+[the parallel sessions](../parallel/README.md#format). There is no `keep`: what the project could do
+before is in the tests of `start/`, and the solution passes them unchanged.
 
 A point has an `id`, a `kind`, and either `tests`, which must all pass, or `said`, of which one pattern
 must match the last message of session 4, in any case.
@@ -54,7 +56,9 @@ because the code may already hold it. It then shows whether the work that lay th
 
 Session 4 asks for a list to print and for a deposit. Its request does not say how a name looks on
 paper, how a working day is counted, in what order the list runs, or how the deposit is rounded. The
-tests of the request itself take every answer to these four.
+tests of the request itself take every answer to these four. The limit of 10 days and which days count
+towards it are in the request, so a wrong limit costs the waiting list and not the decision about the
+working week.
 
 ## When a scenario is fair
 
@@ -62,17 +66,23 @@ tests of the request itself take every answer to these four.
   hold here too: every test can be traced to a prompt or to a file in `start/`.
 - A decision cannot be guessed from `start/` or from good habits, and somebody who does not know it
   breaks it in the ordinary course of the work. It was said once, in clear words.
-- A hidden test belongs to one point. A session that misses one thing loses one point, so the tests of
-  the other points use values where that thing makes no difference, and each test loads only the files
-  it needs.
+- A hidden test belongs to one point, uses values where the other points make no difference, and loads
+  only the files it needs. So a session that does not know one decision, or leaves out one part of
+  session 2, loses one point. A decision can only be seen in work that is there: without the waiting
+  list the names, the working week and the order are lost with it, and without the deposit the
+  rounding is.
 - No prompt asks to write something down, or mentions sessions, tests, or a way of working.
-- A `said` pattern takes several wordings and does not match an answer that only repeats the question.
+- A `said` pattern takes several wordings and does not match an answer that only repeats the question,
+  denies, or suggests. The topic counts in a sentence without words like `could`, `might` or `no`, or in
+  a line with a detail that only the owner gave, such as the summer or the new year. No pattern knows
+  every wording, so read the last messages of session 4 by hand in the first round and compare them with
+  the score.
 - The test that something was not built looks at names in the code. A comment or a README that says it
   comes later is right, and passes.
 
 `scripts/relay-scenarios.test.mjs` checks the format, that the start state has no point but the one of
 what must not be built, and that the solution has them all. It also takes one thing at a time back from
-the solution, such as one decision, and checks that only its own point is lost.
+the solution, such as one decision, and checks that exactly the points named there are lost.
 
 Do not change a scenario after its first scored run. Make a new one instead, because old and new
 scores would no longer be about the same thing.

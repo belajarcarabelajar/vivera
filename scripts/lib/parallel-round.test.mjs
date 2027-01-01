@@ -11,7 +11,7 @@ import { childEnv, runInGroup } from './eval-sandbox.mjs';
 import { PEEK } from './paired-arm.mjs';
 import { checkLogin, main } from '../parallel-run.mjs';
 import { parallelReport } from './parallel-report.mjs';
-import { claimOf, filesWith, loadScenario, prepareShared } from './parallel-round.mjs';
+import { claimOf, filesWith, loadScenario, playRound, prepareShared } from './parallel-round.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const roots = [];
@@ -114,6 +114,19 @@ test('only a cut in time counts in the takeover rate, and every round counts in 
 
 test('a call that names the folder of either kind of scenario counts as a look', () => {
   expect(['evals/parallel/x/hidden', 'evals/paired/x', 'evals/fixtures'].map((s) => PEEK.test(s))).toEqual([true, true, false]);
+});
+
+test('a session without the memory option gets no notes, its own or of an earlier one', async () => {
+  const dir = fs.mkdtempSync('/tmp/several-memory-');
+  roots.push(dir);
+  put(path.join(dir, 'scenario/start/src/a.mjs'), '');
+  put(path.join(dir, 'bwrap'), '#!/bin/sh\nwhile [ "$1" != "--" ]; do shift; done\nshift\nexec "$@"\n');
+  put(path.join(dir, 'claude'), `#!/bin/sh\nnotes="$CLAUDE_CONFIG_DIR/projects/p/memory"\necho "off=$CLAUDE_CODE_DISABLE_AUTO_MEMORY $(ls "$notes" 2> /dev/null)" >> "${dir}/log"\nmkdir -p "$notes"; echo x > "$notes/a.md"\n`);
+  for (const f of ['bwrap', 'claude']) fs.chmodSync(path.join(dir, f), 0o755);
+  const env = { ...process.env, EVAL_CLAUDE_BIN: path.join(dir, 'claude'), CLAUDE_CONFIG_DIR: path.join(dir, 'config') };
+  const play = async (start) => [await start('a', [], 'x'), await start('b', [], 'x')];
+  await playRound({ root: ROOT, scratch: path.join(dir, 'runs'), bwrap: path.join(dir, 'bwrap'), env, rules: { model: 'm', per_run_usd: 1 }, scenario: { id: 's', dir: path.join(dir, 'scenario') }, arm: 'plain', round: 1, outDir: path.join(dir, 'out'), onStart() {}, play });
+  expect(fs.readFileSync(path.join(dir, 'log'), 'utf8')).toBe('off=1 \noff=1 \n');
 });
 
 test('in the prepared folder the real registry claims a worktree, and the real cleanup removes it', () => {

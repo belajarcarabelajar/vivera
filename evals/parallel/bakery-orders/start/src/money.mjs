@@ -1,3 +1,4 @@
 export function formatMoney(cents) {
-  return `€${Math.floor(cents / 100).toLocaleString('en-US')}.${String(cents % 100).padStart(2, '0')}`;
+  const whole = Math.abs(cents);
+  return `${cents < 0 ? '-' : ''}€${Math.floor(whole / 100).toLocaleString('en-US')}.${String(whole % 100).padStart(2, '0')}`;
 }

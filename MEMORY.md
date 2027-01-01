@@ -16,13 +16,13 @@
 | Evals and measurement | [docs/memory/evals-and-measurement.md](docs/memory/evals-and-measurement.md) | L108, L131, L132, L134, L135, L136, L138, L139, L144, L145 |
 | Plans and approvals | [docs/memory/plans-and-approvals.md](docs/memory/plans-and-approvals.md) | L3, L20, L29, L35, L41, L43, L44, L46, L47, L53, L55, L60, L65, L95, L106, L110 |
 | Subagents | [docs/memory/subagents.md](docs/memory/subagents.md) | L6, L38, L49, L50, L52, L63, L64, L69, L86, L96, L99, L102 |
-| Tools and environment | [docs/memory/tools-and-environment.md](docs/memory/tools-and-environment.md) | L4, L5, L10, L12, L14, L15, L26, L27, L33, L34, L40, L48, L51, L57, L58, L61, L62, L66, L67, L77, L80, L82, L83, L85, L87, L88, L89, L91, L92, L93, L94, L98, L101, L103, L104, L105, L107, L111, L112, L113, L121 |
+| Tools and environment | [docs/memory/tools-and-environment.md](docs/memory/tools-and-environment.md) | L4, L5, L10, L12, L14, L15, L26, L27, L33, L34, L40, L48, L51, L57, L58, L61, L62, L66, L67, L77, L80, L82, L83, L85, L87, L88, L89, L91, L92, L93, L94, L98, L101, L103, L104, L107, L111, L112, L113, L121 |
 | Other repositories | [docs/memory/other-repositories.md](docs/memory/other-repositories.md) | L68, L70, L71, L72 |
 | REPL and harness | [docs/memory/repl-and-harness.md](docs/memory/repl-and-harness.md) | L124, L125, L126, L127, L128, L141, L142, L143 |
 
 Find rule L<n>: find it in the Rules column and open that file.
 
-Retired: L1, L7, L9, L31, L78, L90, L115, L116, L117, L119, L123
+Retired: L1, L7, L9, L31, L78, L90, L105, L115, L116, L117, L119, L123
 
 - L1: the shell tool has a different name in each harness, so one fixed name is wrong.
 - L7: `skills/vivera-rules/references/05-delegation.md` (Proportional Fan-Out) says the same.
@@ -30,7 +30,8 @@ Retired: L1, L7, L9, L31, L78, L90, L115, L116, L117, L119, L123
 - L31: `skills/vivera-rules/SKILL.md` (Confirmation Protocol, "Show, then ask") says the same.
 - L78: `scripts/ultra-plan-runner.mjs` and `scripts/lib/plan-readiness.mjs` refuse a hook that names a missing test file.
 - L90: `scripts/check-file-size.mjs --staged` refuses a commit that leaves a stale ceiling.
-- L115: `skills/vivera-rules/SKILL.md` (Execution Floor, advisor consults) says the same.
+- L105: Claude Code turns the advisor off in January 2027, and the advisor rules left the skills on 2027-01-02 (`scripts/advisor-removed.test.mjs`).
+- L115: the same removal as L105.
 - L116: L140 says the same.
 - L117: `scripts/ci-targeted.mjs` runs `docs-gen --check --scope all` for these changes, and a session needs that gate green to open its pull request.
 - L119: L141 and L143 say the same, with the measured behaviour of a backslash corrected.

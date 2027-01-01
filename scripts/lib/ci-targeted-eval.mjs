@@ -8,11 +8,11 @@ import path from 'node:path';
 
 const EVAL_BASELINE = 'docs/code-plan/evals/baseline.json';
 // What eval-fixture.mjs installs into a fixture: skills/ with its symlinks followed (skills/vivera
-// links to VIVERA.md, templates/, examples/ and two Stop hooks) and .claude/agents, generated from agents/.
+// links to VIVERA.md, templates/, examples/ and three hooks) and .claude/agents, generated from agents/.
 // Left out, because no gate run reads them: the other .claude/hooks (the agents name block-git-writes.mjs,
 // but it is not copied), snippets/ (trigger texts for other apps), and evals/variants/ (run only by hand
 // with --scenarios). The linked mermaid configs are copied but hold only diagram colours.
-const RULES = /^(?:(?:skills|agents|\.claude\/agents|templates|examples)\/|VIVERA\.md$|\.claude\/hooks\/require-(?:exit-code|progress-meter)\.mjs$)/;
+const RULES = /^(?:(?:skills|agents|\.claude\/agents|templates|examples)\/|VIVERA\.md$|\.claude\/hooks\/(?:guard-outward|require-(?:exit-code|progress-meter))\.mjs$)/;
 const SCENARIOS = /^evals\/(?:scenarios|fixtures)\//;
 
 // Every eval run costs money, so only a change to the rules it measures selects it, even under --full.

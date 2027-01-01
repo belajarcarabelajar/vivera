@@ -257,7 +257,8 @@ function Get-TargetEntries($T) {
         [pscustomobject]@{ Src = (Join-Path $RepoDir 'examples'); Dest = (Join-Path $dir 'examples'); IsDir = $true }
         [pscustomobject]@{ Src = (Join-Path $RepoDir 'mermaid.config.json'); Dest = (Join-Path $dir 'mermaid.config.json'); IsDir = $false }
         [pscustomobject]@{ Src = (Join-Path $RepoDir 'mermaid.dark.config.json'); Dest = (Join-Path $dir 'mermaid.dark.config.json'); IsDir = $false }
-        # The Stop hooks in the orchestrator's frontmatter run these scripts from the installed package.
+        # The hooks in the orchestrator's frontmatter run these scripts from the installed package.
+        [pscustomobject]@{ Src = (Join-Path (Join-Path (Join-Path $RepoDir '.claude') 'hooks') 'guard-outward.mjs'); Dest = (Join-Path $dir 'guard-outward.mjs'); IsDir = $false }
         [pscustomobject]@{ Src = (Join-Path (Join-Path (Join-Path $RepoDir '.claude') 'hooks') 'require-exit-code.mjs'); Dest = (Join-Path $dir 'require-exit-code.mjs'); IsDir = $false }
         [pscustomobject]@{ Src = (Join-Path (Join-Path (Join-Path $RepoDir '.claude') 'hooks') 'require-progress-meter.mjs'); Dest = (Join-Path $dir 'require-progress-meter.mjs'); IsDir = $false }
     }

@@ -314,7 +314,7 @@ describe('entries', () => {
     const phases = phaseDirs(sb);
     expect(phases.length).toBeGreaterThan(0);
     const entries = phaseEntries(sb.repo);
-    expect(lines.length).toBe(7 + entries.length);
+    expect(lines.length).toBe(8 + entries.length);
     const pkg = at(sb, `.agents/skills/${PKG}`);
     const master = path.join(sb.repo, MASTER);
     expect(lines[0]).toEqual([master, `${pkg}/SKILL.md`]);
@@ -326,6 +326,7 @@ describe('entries', () => {
       [path.join(sb.repo, 'examples'), `${pkg}/examples`],
       [path.join(sb.repo, 'mermaid.config.json'), `${pkg}/mermaid.config.json`],
       [path.join(sb.repo, 'mermaid.dark.config.json'), `${pkg}/mermaid.dark.config.json`],
+      [path.join(sb.repo, '.claude', 'hooks', 'guard-outward.mjs'), `${pkg}/guard-outward.mjs`],
       [path.join(sb.repo, '.claude', 'hooks', 'require-exit-code.mjs'), `${pkg}/require-exit-code.mjs`],
       [path.join(sb.repo, '.claude', 'hooks', 'require-progress-meter.mjs'), `${pkg}/require-progress-meter.mjs`],
     ]);
@@ -338,7 +339,7 @@ describe('entries', () => {
       const dir = table(sb, 'target_skills_dir', id).out;
       const siblings = path.dirname(dir);
       const lines = entryLines(sb, id);
-      expect({ id, count: lines.length }).toEqual({ id, count: 7 + phaseEntries(sb.repo).length });
+      expect({ id, count: lines.length }).toEqual({ id, count: 8 + phaseEntries(sb.repo).length });
       for (const [desired, dest] of lines) {
         expect(fs.existsSync(desired)).toBe(true);
         const underPackage = dest.startsWith(`${dir}/`);

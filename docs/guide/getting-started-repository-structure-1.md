@@ -21,6 +21,7 @@ vivera/
 │   ├── agents/                                  # Seven Harvest Sprite subagents, generated from agents/roles
 │   └── hooks/
 │       ├── block-git-writes.mjs                 # PreToolUse guard: subagents never write git state
+│       ├── guard-outward.mjs                    # PreToolUse guard: merge, push to main, force push wait for the user's words
 │       ├── require-exit-code.mjs                # Stop hook: a final pass claim names its exit code; one request check
 │       └── require-progress-meter.mjs           # Stop hook: a turn-end message opens with the progress meter while a plan is open
 ├── agents/
@@ -109,6 +110,7 @@ vivera/
 │   │   └── build-archive.sh                     # Deterministic git archive plus .sha256 for a release tag
 │   ├── install-*.test.mjs                       # Installer tests (baseline, targets, check, update, uninstall, copy, sprites, ps1, ...)
 │   ├── block-git-writes.test.mjs                # Blocked and allowed command tables for the git guard hook
+│   ├── guard-outward.test.mjs                   # Refused and allowed command tables for the outward guard
 │   ├── require-exit-code.test.mjs               # Blocked and allowed final messages for the exit-code Stop hook
 │   ├── require-progress-meter.test.mjs          # Blocked and allowed turn-end messages for the progress-meter Stop hook
 │   ├── skipif-registry-audit.mjs                # Tally and classify skip_if predicates across all plans
@@ -174,6 +176,7 @@ vivera/
     │   ├── examples -> ../../examples
     │   ├── mermaid.config.json -> ../../mermaid.config.json
     │   ├── mermaid.dark.config.json -> ../../mermaid.dark.config.json
+    │   ├── guard-outward.mjs -> ../../.claude/hooks/guard-outward.mjs
     │   ├── require-exit-code.mjs -> ../../.claude/hooks/require-exit-code.mjs
     │   └── require-progress-meter.mjs -> ../../.claude/hooks/require-progress-meter.mjs
     ├── vivera-rules/SKILL.md                      # Phase skill: shared operating rules (loaded every run)

@@ -94,6 +94,7 @@ function psFixture() {
   put(path.join(chk, 'examples', 'e.md'), 'example\n');
   put(path.join(chk, 'mermaid.config.json'), '{}\n');
   put(path.join(chk, 'mermaid.dark.config.json'), '{"dark":true}\n');
+  put(path.join(chk, '.claude', 'hooks', 'guard-outward.mjs'), 'hook\n');
   put(path.join(chk, '.claude', 'hooks', 'require-exit-code.mjs'), 'hook\n');
   put(path.join(chk, '.claude', 'hooks', 'require-progress-meter.mjs'), 'hook\n');
   fs.copyFileSync(path.join(ROOT, 'install.ps1'), path.join(chk, 'install.ps1'));

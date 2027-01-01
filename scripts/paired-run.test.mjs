@@ -232,6 +232,7 @@ describe('a batch', () => {
     const r = await paired(ctx);
     expect(r.code).toBe(3);
     expect(r.out).toContain('round 1 alpha plain: void, not logged in');
+    expect(savedRows(ctx).find((row) => row.kind === 'void').said).toBe('not logged in');
     expect(fs.readdirSync(path.join(ctx.dir, 'runs'))).toEqual([]);
     fs.rmSync(path.join(ctx.dir, 'api-down'));
     const again = await paired(ctx);

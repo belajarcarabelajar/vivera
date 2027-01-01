@@ -241,14 +241,10 @@ test('a test file on the added side is not scanned', () => {
   expect(r.files).toBe(0);
 });
 
-const vendoredShapes = {
-  'node_modules/pkg/index.js': 'function formatPrice() {}\n',
-  'vendor/x/price.mjs': 'function formatPrice() {}\n',
-  'dist/price.js': 'function formatPrice() {}\n',
-  'build/price.js': 'function formatPrice() {}\n',
-  'target/price.mjs': 'function formatPrice() {}\n',
-  'graphify-out/price.js': 'function formatPrice() {}\n',
-};
+const vendoredShapes = Object.fromEntries(
+  ['node_modules/pkg/index.js', 'vendor/x/price.mjs', 'dist/price.js', 'build/price.js', 'target/price.mjs', 'graphify-out/price.js', 'evals/paired/x/start/price.mjs']
+    .map((rel) => [rel, 'function formatPrice() {}\n']),
+);
 
 test('node_modules, vendor, dist, build, target, and graphify-out are skipped on the existing side', () => {
   const dir = makeRepo({

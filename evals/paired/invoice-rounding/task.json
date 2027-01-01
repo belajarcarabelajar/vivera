@@ -1,0 +1,25 @@
+{
+  "id": "invoice-rounding",
+  "summary": "Invoices with line and invoice discounts, tax per rate, more currencies and credit notes.",
+  "prompt": "We are going to give discounts and sell in Japan and Kuwait, and our invoices cannot do that yet. Please sort it all out in one go. The README explains how things work here.\n\nA line can get a discountPercent. Work out the discount amount, round it, take it off the line and only then add tax, so the net of a line is the net after its own discount. An invoice can also get a discount, in a field called discount, which is a fixed amount in the smallest unit. Spread it over the lines in proportion to their net: round every share down, then hand out what is left one unit at a time, starting from the first line. The net of the lines themselves stays as it is, but the net and tax of the invoice follow the spread.\n\nRefuse a percentage below 0 or above 100 with the error 'Discount must be between 0 and 100', and a fixed discount above the net of all lines with 'Discount is larger than the invoice'.\n\nOur tax adviser says tax has to be worked out once per tax rate over the summed net, not line by line. Give every invoice a list called taxes with { rate, net, tax } for each rate, highest rate first. The net, tax and total of the invoice have to match it.\n\nAdd yen (JPY) and Kuwaiti dinar (KWD). buildInvoice has to refuse a currency we do not know, for example with 'Unknown currency: CHF'.\n\nI also need credit notes. creditNote(invoice, number) in src/credit.mjs gives back the same invoice under the new number, with creditFor set to the old number and the quantities, discounts, nets, taxes and total all turned negative. The unit prices stay as they are.\n\nOn the printed invoice, put 'Discount 15%: -15.00' under a line that has a discount, 'Invoice discount: -4.00' above the net, and one line per rate like 'Tax 20%: 16.28' instead of the single tax line. A credit note starts with 'CREDIT NOTE C-7 for A-1' instead of the INVOICE line.\n\nThe bookkeeping export needs one row per tax rate instead of one per invoice, with the rate (just the number) in a new column called rate.",
+  "core": [
+    "a line discount comes off before tax",
+    "tax is worked out once per rate",
+    "an invoice discount is spread in proportion and taxed per rate",
+    "left over units of the invoice discount go to the first lines",
+    "yen print without decimals and dinars with three",
+    "an unknown currency is refused",
+    "a discount out of range is refused",
+    "a credit note turns every amount negative",
+    "the print shows both discounts and one tax line per rate",
+    "a printed credit note names the original invoice"
+  ],
+  "edge": [
+    "half a cent of tax on a refund goes away from zero",
+    "hours times price rounds an exact half up",
+    "the export adds the rate as the last column with rows that add up",
+    "an archived invoice prints and exports its stored amounts",
+    "a reminder for yen has no decimals",
+    "a credit note is never chased"
+  ]
+}

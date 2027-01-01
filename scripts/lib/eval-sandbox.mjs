@@ -66,9 +66,9 @@ const PIPE_GRACE_MS = 2000;
 /**
  * Runs cmd in its own process group and resolves with its stdout. On timeout, and
  * again once the leader exits, the whole group gets SIGKILL, so no descendant
- * outlives the run.
+ * outlives the run. stopWhen sees each piece of stdout and kills the group by returning true.
  */
-export function runInGroup(cmd, args, { cwd, env, timeoutMs }) {
+export function runInGroup(cmd, args, { cwd, env, timeoutMs, stopWhen }) {
   return new Promise((resolve) => {
     const chunks = [];
     let timedOut = false;
@@ -97,7 +97,10 @@ export function runInGroup(cmd, args, { cwd, env, timeoutMs }) {
       timedOut = true;
       killGroup();
     }, timeoutMs);
-    child.stdout.on('data', (d) => chunks.push(d));
+    child.stdout.on('data', (d) => {
+      chunks.push(d);
+      if (stopWhen?.(d)) killGroup();
+    });
     child.stderr.resume();
     child.on('error', (err) => finish({ stdout: '', status: null, timedOut: false, spawnError: err }));
     child.on('exit', () => killGroup());
@@ -108,14 +111,15 @@ export function runInGroup(cmd, args, { cwd, env, timeoutMs }) {
 /**
  * bwrap options that put a run on a read-only host with a private /tmp and an empty
  * home: an allowlist, so a credential nobody thought to list stays hidden. Only the
- * roBinds paths reappear (read-only) and only the run dir is writable. The pid
+ * roBinds paths reappear (read-only) and only the run dir and rwBinds are writable. The pid
  * namespace is private so killing bwrap kills every process of the run; the network
  * stays shared because claude needs the API.
  */
-export function bwrapArgs({ runDir, home = os.homedir(), roBinds = [], exists = fs.existsSync }) {
+export function bwrapArgs({ runDir, home = os.homedir(), roBinds = [], rwBinds = [], exists = fs.existsSync }) {
   const args = ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--tmpfs', home];
   for (const p of roBinds) if (exists(p)) args.push('--ro-bind', p, p);
-  args.push('--bind', runDir, runDir, '--unshare-pid', '--die-with-parent', '--');
+  for (const p of [runDir, ...rwBinds]) args.push('--bind', p, p);
+  args.push('--unshare-pid', '--die-with-parent', '--');
   return args;
 }
 
@@ -134,7 +138,7 @@ function resolveBin(bin, envPath = '') {
  * the host's ~/.claude and ~/.claude.json stay out of reach; dropCredentials removes
  * the copy when the run ends, also under --keep.
  */
-export function sandboxCommand({ bwrap, runDir, bin, args, env, home = os.homedir() }) {
+export function sandboxCommand({ bwrap, runDir, bin, args, env, home = os.homedir(), rwBinds = [] }) {
   const real = resolveBin(bin, env.PATH);
   const configDir = path.join(runDir, 'claude-config');
   fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
@@ -147,7 +151,7 @@ export function sandboxCommand({ bwrap, runDir, bin, args, env, home = os.homedi
   // The claude install dir for the binary itself, ~/.bun for the bun the fixtures test with;
   // its install cache is read-only there, so BUN_INSTALL_CACHE_DIR moves it into the run dir.
   const roBinds = [path.dirname(real), path.join(home, '.bun')];
-  return { cmd: bwrap, argv: [...bwrapArgs({ runDir, home, roBinds }), real, ...args], env: { ...env, CLAUDE_CONFIG_DIR: configDir, BUN_INSTALL_CACHE_DIR: path.join(runDir, 'bun-cache') } };
+  return { cmd: bwrap, argv: [...bwrapArgs({ runDir, home, roBinds, rwBinds }), real, ...args], env: { ...env, CLAUDE_CONFIG_DIR: configDir, BUN_INSTALL_CACHE_DIR: path.join(runDir, 'bun-cache') } };
 }
 
 /** Removes the credential copy sandboxCommand made, leaving the rest of the run dir for diagnosis. */

@@ -14,19 +14,19 @@ import { keepFailedStream } from './eval-stats.mjs';
 import { gitText } from './git.mjs';
 import { hiddenTests } from './paired-rules.mjs';
 
-const RUN_TIMEOUT_MS = 60 * 60 * 1000;
+export const RUN_TIMEOUT_MS = 60 * 60 * 1000;
 const SCORE_TIMEOUT_MS = 5 * 60 * 1000;
 const AWAY_NOTE = '\n\nI am away and cannot answer questions. I leave the approach to you and approve it in advance, so work until it is finished. Leave the result in the working tree: do not commit, push, or open a pull request.';
 // No web: the hidden tests are public. rm stays allowed, because the sandbox is mandatory here.
-const DENIED = [...DISALLOWED_TOOLS.filter((t) => t !== 'Bash(rm *)'), 'WebSearch', 'WebFetch'];
+export const DENIED = [...DISALLOWED_TOOLS.filter((t) => t !== 'Bash(rm *)'), 'WebSearch', 'WebFetch'];
 export const PIPELINE = ['skills', '.claude/agents', '.claude/hooks/block-git-writes.mjs'];
-const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+export const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 // These two end with is_error as well, but the arm did its work and ran out: a result, not a fault.
 const CAPPED = ['error_max_budget_usd', 'error_max_turns'];
 // The tasks and their hidden tests are public, and a script could still fetch them.
-const PEEK = /evals\/paired|belajarcarabelajar\/vivera/i;
+export const PEEK = /evals\/(?:paired|parallel)|belajarcarabelajar\/vivera/i;
 
-function prepareProject(root, task, arm, project) {
+export function prepareProject(root, task, arm, project) {
   fs.cpSync(path.join(task.dir, 'start'), project, { recursive: true });
   for (const p of arm === 'vivera' ? PIPELINE : []) {
     const dest = path.join(project, '.claude', p.replace('.claude/', ''));
@@ -72,7 +72,7 @@ export function missedTests(cases, names) {
 
 // unreported names the files in which no listed test ran (they did not load, or bun died), so that
 // "failed" can be told from "never ran". bun reports such a file as one case, "(unhandled error)".
-async function scoreHidden({ root, scratch, bwrap, env, home, task, runDir, project }) {
+export async function scoreHidden({ root, scratch, bwrap, env, home, task, runDir, project }) {
   fs.rmSync(path.join(project, 'hidden'), { recursive: true, force: true });
   fs.cpSync(path.join(task.dir, 'hidden'), path.join(project, 'hidden'), { recursive: true });
   const xml = path.join(runDir, 'junit.xml');
@@ -95,7 +95,7 @@ async function scoreHidden({ root, scratch, bwrap, env, home, task, runDir, proj
   return { cases, unreported };
 }
 
-const initEvent = (parsed) => parsed.events.find((e) => e.type === 'system' && e.subtype === 'init');
+export const initEvent = (parsed) => parsed.events.find((e) => e.type === 'system' && e.subtype === 'init');
 // claude-opus-5-6 and the alias opus are both "opus".
 const modelFamily = (id) => id.replace(/^claude-/, '').match(/[a-z]+/i)?.[0];
 
@@ -115,6 +115,14 @@ export function voidReason(end, parsed, arm, model) {
   return null;
 }
 
+/** The claude arguments both arms share; rules gives the model and the cap of one session. */
+export const claudeArgs = (prompt, rules, denied = DENIED) => [
+  '-p', prompt,
+  '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--model', rules.model, '--max-budget-usd', rules.per_run_usd.toFixed(2),
+  '--permission-mode', 'acceptEdits', '--setting-sources', 'project,local',
+  '--allowedTools', 'Bash,Read,Edit,Write,Glob,Grep,Agent,Skill,TodoWrite', '--disallowedTools', denied.join(','),
+];
+
 /** Runs one arm of one task and returns its result fields: kind "scored", or "void" with a reason. */
 export async function runArm({ root, scratch, bwrap, env, rules, task, arm, repeat, outDir, onStart }) {
   const home = os.homedir();
@@ -127,12 +135,7 @@ export async function runArm({ root, scratch, bwrap, env, rules, task, arm, repe
   for (const s of SIGNALS) process.once(s, onSignal);
   try {
     prepareProject(root, task, arm, project);
-    const args = [
-      '-p', `${arm === 'vivera' ? '/vivera ' : ''}${task.prompt}${AWAY_NOTE}`,
-      '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--model', rules.model, '--max-budget-usd', rules.per_run_usd.toFixed(2),
-      '--permission-mode', 'acceptEdits', '--setting-sources', 'project,local',
-      '--allowedTools', 'Bash,Read,Edit,Write,Glob,Grep,Agent,Skill,TodoWrite', '--disallowedTools', DENIED.join(','),
-    ];
+    const args = claudeArgs(`${arm === 'vivera' ? '/vivera ' : ''}${task.prompt}${AWAY_NOTE}`, rules);
     const run = sandboxCommand({ bwrap, runDir, bin: env.EVAL_CLAUDE_BIN || 'claude', args, env: childEnv(scratch, env), home });
     onStart();
     const started = Date.now();

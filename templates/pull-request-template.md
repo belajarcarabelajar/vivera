@@ -109,6 +109,12 @@ justification, plus the conditions that would change it]
 
 `N/A` with a reason is a valid answer. A blank cell is not.
 
+### Open risks
+
+[The word none, or one list item for each risk and each point that was not
+verified: "<risk>. Owner: <who>" or "<risk>. Next step: <what>".
+`pr-registry open` refuses the body without this section.]
+
 ## 7. Pre-Existing Issues and Deferred Debt
 
 Observed while working, deliberately not fixed here. Each is a debt item, so

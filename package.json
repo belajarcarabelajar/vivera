@@ -31,6 +31,7 @@
     "pr:claim": "bun scripts/pr-registry.mjs claim",
     "pr:order": "bun scripts/pr-registry.mjs order",
     "pr:status": "bun scripts/pr-registry.mjs status",
+    "sessions": "bun scripts/sessions.mjs",
     "issue:sync": "bun scripts/plan-issue-sync.mjs",
     "issue:check": "bun scripts/plan-issue-sync.mjs --check",
     "issue:status": "bun scripts/plan-issue-sync.mjs --status",

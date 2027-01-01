@@ -12,7 +12,9 @@ import { readReceipt, receiptProblem } from './gate-receipt.mjs';
 import { gitText } from './git.mjs';
 import { refusalLines, tickCheck } from './registry-step-ticks.mjs';
 
-export const SOFT_LINE_LIMIT = 400;
+// Above this many changed code lines a pull request is split. 49% of larger ones needed a fix
+// within 4 days, 4% of the others (82 pull requests in five repositories, 2026-12-25 to 28).
+export const SIZE_LIMIT = 400;
 // Above this many changed code lines the author's own review is not enough. A judgment call:
 // 12 of 24 pull requests that let a defect through had no recorded review (2026-12-24).
 export const SELF_REVIEW_LIMIT = 50;
@@ -118,9 +120,19 @@ export function codeLines(cwd, base, branch) {
   return n;
 }
 
-export function sizeWarning(n) {
-  if (n === null || n <= SOFT_LINE_LIMIT) return null;
-  return `warning: ${n} changed code lines, above the soft limit of ${SOFT_LINE_LIMIT}; split it into stacked sessions, or say in the body why it stays whole`;
+// {} for a change within the limit, the body line for a larger one the owner allowed, else an error.
+export function sizeEvidence({ lines, waiver, base }) {
+  if (lines === null) return { error: `cannot count the changed lines against ${base}; run git fetch and open again` };
+  if (lines <= SIZE_LIMIT) return {};
+  const words = oneLine(waiver);
+  if (words) return { line: `Size: ${lines} changed code lines, above the limit of ${SIZE_LIMIT}, allowed by the owner: "${words}"` };
+  return {
+    error: [
+      `a pull request holds at most ${SIZE_LIMIT} changed code lines and this change has ${lines} (tests, docs and data left out)`,
+      'Split it into stacked sessions: claim the next part with --depends-on <session>.',
+      'Only when the owner said to keep it whole: add --size-waiver "<their words>" (written in the PR body).',
+    ].join('\n'),
+  };
 }
 
 // The body gh posts: the author's file plus the review section, in a new file so

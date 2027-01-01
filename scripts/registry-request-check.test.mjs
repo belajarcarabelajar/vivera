@@ -131,3 +131,25 @@ test('open refuses a self-review of a large change before the push, and takes th
     assert.match(f.posted(), /- No independent review: fixture \(51 changed code lines, allowed by the owner: "ship it"\)\n/);
   });
 });
+
+for (const [name, row, branch, args] of [
+  ['open', { state: 'verified' }, 'p/w1', []],
+  ['open --branch', { state: 'open', pr: 12 }, 'p/w1-docs', ['--branch', 'p/w1-docs']],
+]) {
+  test(`${name} refuses more than 400 code lines before the push, and only --size-waiver lets it through`, () => {
+    using(openFixture(row), (f) => {
+      git(f.repo, 'checkout', '-q', branch);
+      writeFileSync(path.join(f.repo, 'a.mjs'), 'x\n'.repeat(401));
+      git(f.repo, 'add', 'a.mjs');
+      git(f.repo, 'commit', '-q', '-m', 'large');
+      const noReview = ['--owner-waiver', 'skip the review', ...args];
+      const refused = f.open(BODY, ...noReview);
+      assert.equal(refused.code, 2, refused.out + refused.err);
+      assert.match(refused.err, /at most 400 changed code lines and this change has 401/);
+      assert.deepEqual([f.pushed(), f.calls()], ['', []]);
+      const waived = f.open(BODY, '--size-waiver', 'keep it whole', ...noReview);
+      assert.equal(waived.code, 0, waived.out + waived.err);
+      assert.match(f.posted(), /- Size: 401 changed code lines, above the limit of 400, allowed by the owner: "keep it whole"\n/);
+    });
+  });
+}

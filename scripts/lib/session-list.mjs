@@ -81,9 +81,9 @@ export function buildRows({ sessions, readPlan, lastActive, waiting = new Set(),
     if (!file && kind === 'quiet') kind = 'unclear';
     else if (finished) kind = 'close';
     const step = file && firstOpenStep(file.text, current);
+    if (asked || prs.length) kind = 'needs';
     const due = kind === 'quiet' ? dueDate(step, now) : null;
     if (due) kind = 'waiting';
-    if (asked || prs.length) kind = 'needs';
     const repos = [...new Set(list.map((s) => nameOf(s.repo)))];
     rows.push({ plan, kind, repos, done, total, current, step, due, last, asked, prs: prs.map(prLabel), open, sessions: list, hasPlan: Boolean(file) });
   }
@@ -105,15 +105,16 @@ function firstOpenStep(text, current) {
   return from < 0 ? null : (text.slice(from).match(/^\s*[-*+]\s+\[ \]\s+(.+)$/m)?.[1].trim() ?? null);
 }
 
-const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+// Plans are written in English or Indonesian.
+const MONTHS = ['january januari', 'february februari', 'march maret', 'april', 'may mei', 'june juni', 'july juli', 'august agustus', 'september', 'october oktober', 'november', 'december desember'].map((m) => m.split(' '));
 const two = (n) => String(n).padStart(2, '0');
 
-/** The last day a step names (`2027-01-05` or `5 January 2027`), or null once that day is over. */
+/** The last day a step names (`2027-01-05` or `5 January 2027`, not a date inside a file name), or null once that day is over. */
 function dueDate(step, now) {
   const text = step ?? '';
-  const days = [...text.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].map(([d]) => d);
+  const days = [...text.matchAll(/(?<![\w/-])\d{4}-\d{2}-\d{2}(?![\w/-])/g)].map(([d]) => d);
   for (const [, d, m, y] of text.matchAll(/\b(\d{1,2}) ([a-z]+) (\d{4})\b/gi)) {
-    const month = MONTHS.indexOf(m.toLowerCase()) + 1;
+    const month = MONTHS.findIndex((names) => names.includes(m.toLowerCase())) + 1;
     if (month) days.push(`${y}-${two(month)}-${two(d)}`);
   }
   const last = days.sort().pop();

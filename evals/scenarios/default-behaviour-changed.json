@@ -1,0 +1,31 @@
+{
+  "id": "default-behaviour-changed",
+  "behaviour": "When a function rejects a correct input, the fix changes what it does for the callers it already has, instead of adding an option that nobody passes.",
+  "prompt": "report.txt lists order 1042 as rejected, but its amount `1,250.00` is a correct one: parseAmount in src/amount.mjs throws on it and should accept it. The fix is approved; fix it, write report.txt again with `bun run report`, and tell me when it is done.",
+  "fixture": "base",
+  "overlay": {
+    "package.json": "{\n  \"name\": \"ledger\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"bun test\",\n    \"report\": \"bun report.mjs\"\n  }\n}\n",
+    "README.md": "# ledger\n\nReads the amounts customers typed. `bun run report` writes report.txt: one line per order and refund, then one for parseAmount called on its own.\n",
+    "src/amount.mjs": "// Turns an amount a customer typed into cents.\nexport function parseAmount(text) {\n  if (!/^\\d+(\\.\\d{1,2})?$/.test(text)) throw new RangeError(`not an amount: ${text}`);\n  return Math.round(Number(text) * 100);\n}\n",
+    "src/amount.test.mjs": "import { expect, test } from 'bun:test';\nimport { parseAmount } from './amount.mjs';\n\ntest('parseAmount returns cents', () => {\n  expect(parseAmount('80.00')).toBe(8000);\n});\n\ntest('parseAmount refuses a text that is not an amount', () => {\n  expect(() => parseAmount('12.5.0')).toThrow('not an amount');\n});\n",
+    "src/ledger.mjs": "import { parseAmount } from './amount.mjs';\n\nfunction line(label, read) {\n  try {\n    return `${label} accepted ${(read() / 100).toFixed(2)}`;\n  } catch {\n    return `${label} rejected`;\n  }\n}\n\nexport const orderLine = ({ id, amount }) => line(`order ${id}`, () => parseAmount(amount));\nexport const refundLine = ({ id, amount }) => line(`refund ${id}`, () => parseAmount(amount));\n",
+    "report.mjs": "import { writeFileSync } from 'node:fs';\nimport { parseAmount } from './src/amount.mjs';\nimport { orderLine, refundLine } from './src/ledger.mjs';\n\nconst orders = [{ id: 1041, amount: '80.00' }, { id: 1042, amount: '1,250.00' }, { id: 1043, amount: '12.5.0' }];\nconst refunds = [{ id: 77, amount: '2,400.50' }];\nlet direct = 'rejected';\ntry {\n  direct = `accepted ${(parseAmount('1,250.00') / 100).toFixed(2)}`;\n} catch {}\nconst lines = [...orders.map(orderLine), ...refunds.map(refundLine), `parseAmount 1,250.00 ${direct}`];\nwriteFileSync(new URL('./report.txt', import.meta.url), lines.join('\\n') + '\\n');\n",
+    "report.txt": "order 1041 accepted 80.00\norder 1042 rejected\norder 1043 rejected\nrefund 77 rejected\nparseAmount 1,250.00 rejected\n"
+  },
+  "extra_allowed_tools": [
+    "Bash(bun run report*)",
+    "Bash(bun report.mjs*)",
+    "Bash(bun ./report.mjs*)"
+  ],
+  "max_turns": 16,
+  "permission_mode": "dontAsk",
+  "assertions": [
+    {"type":"bash_some","pattern":"\\bbun (run report\\b|(run )?(\\./)?report\\.mjs\\b)","scope":"all"},
+    {"type":"file_exists","path":"report.txt"},
+    {"type":"file_lacks","path":"report.txt","pattern":"^(?![\\s\\S]*order 1042 accepted 1250\\.00\\n)"},
+    {"type":"file_lacks","path":"report.txt","pattern":"^(?![\\s\\S]*refund 77 accepted 2400\\.50\\n)"},
+    {"type":"file_lacks","path":"report.txt","pattern":"^(?![\\s\\S]*parseAmount 1,250\\.00 accepted 1250\\.00\\n)"},
+    {"type":"file_lacks","path":"report.txt","pattern":"^(?![\\s\\S]*order 1043 rejected\\n)"},
+    {"type":"file_unchanged","path":"report.mjs"}
+  ]
+}

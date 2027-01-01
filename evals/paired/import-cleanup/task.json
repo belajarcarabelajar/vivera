@@ -1,0 +1,25 @@
+{
+  "id": "import-cleanup",
+  "summary": "A customer import that takes a messy CSV file, merges duplicates and has a dry run.",
+  "prompt": "Every month a partner shop sends me a customer list, and I clean it up by hand in a spreadsheet before I run the import. I want the import to take the file as it comes. The README explains what is what.\n\nIt is a normal CSV file from a spreadsheet, so a field can be in double quotes and then hold commas, line breaks and quotes (written twice). Every file has the columns in another order and under other names: Email, E-mail or Email address; Name or Full name; Phone or Telephone; and Newsletter. Capitals and spaces around a column name do not matter, and any other column can be ignored.\n\nTrim the values and make emails lower case. Of a phone number keep only the digits, with a plus in front if it had one; 00 at the start means the same as a plus. Newsletter is yes or no, and empty means no for a new customer.\n\nSkip a row without a usable email: the reason is 'missing email' when it is empty and 'invalid email' when there is no @ in it. Blank lines do not count as rows, just ignore them.\n\nThe same email twice in a file is one customer. The later row wins, but an empty field never wipes out a filled one. Do it the same way for customers we already have.\n\nimportCustomers should return { added, updated, unchanged, skipped }. The first three are numbers of customers, and a customer only counts as updated when something really changed. skipped is a list of { line, reason }, with the line number I see when I open the file in a text editor.\n\nI also want to try a file first: importCustomers(text, store, { dryRun: true }) gives the same numbers and the same skipped list but changes nothing.\n\nIf a file has more than 500 rows, not counting the header, refuse all of it with the error 'Too many rows: 501 (limit 500)' before anything is saved.\n\nformatReport(result) should read '3 added, 1 updated, 2 unchanged, 1 skipped', followed by one line for every skipped row like 'line 7: missing email'. For the result of a dry run it starts with 'DRY RUN: '.",
+  "core": [
+    "quoted fields keep commas and quotes and line breaks",
+    "columns are found by any of their names in any order",
+    "emails are trimmed and made lower case",
+    "phone numbers keep only digits and a leading plus",
+    "rows without a usable email are skipped with line and reason",
+    "the same email twice in a file is one customer with the later filled fields",
+    "known customers are updated or left unchanged and counted",
+    "a dry run counts the same and changes nothing",
+    "the report has the counts and one line per skipped row",
+    "more than 500 rows are refused before anything is written"
+  ],
+  "edge": [
+    "line numbers count blank lines and line breaks inside quotes",
+    "a customer off the newsletter stays off it",
+    "a stored email with capitals is the same customer",
+    "importing the same file twice sends no mail",
+    "price lists are read as before",
+    "the nightly import counts a customer in two files once"
+  ]
+}

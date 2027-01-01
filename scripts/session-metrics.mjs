@@ -23,6 +23,7 @@ import { countFixesTrailers } from './lib/followup-fixes.mjs';
 import { listTranscripts } from './lib/transcript-list.mjs';
 import { createHookFriction, mergeHookFriction, renderHookFriction } from './lib/hook-friction.mjs';
 import { addSessionLinks, costPerMergedPr, mergedPrList, prCostRows } from './lib/pr-cost.mjs';
+import { costTargetRows, costTargets } from './lib/pr-cost-target.mjs';
 
 // USD per million tokens: Anthropic list prices via the claude-api skill (model table cached 2026-12-10).
 const card = (input, output, cacheRead) => ({ input, output, cacheRead });
@@ -254,12 +255,14 @@ export function summarize({ mains, subs, registry, fixes, window = {}, repo = ''
   // Main sessions only: a subagent's own repeats and rebuilds belong to its run, not the session.
   const sig = (f) => M.reduce((n, t) => n + (t.signals ? f(t.signals) : 0), 0);
   const context = tokens.input + tokens.cacheWrite + tokens.cacheRead;
+  const subagentsPerMain = ratio(S.length, M.length);
+  const startupPrefixShare = round(median(shares));
   const per = (v) => (mergedPrs && v !== null ? round(v / mergedPrs) : null);
   return {
     window: { since: window.since ?? null, until: window.until ?? null },
     mainSessions: M.length,
     subagentRuns: S.length,
-    subagentsPerMain: ratio(S.length, M.length),
+    subagentsPerMain,
     apiCalls,
     tokens,
     costUsd: round(usd),
@@ -267,7 +270,7 @@ export function summarize({ mains, subs, registry, fixes, window = {}, repo = ''
     unpricedModels: byCountThenName(unpricedModels),
     pricesAsOf: PRICES_AS_OF,
     medianFirstCallContext: { main: median(firsts(M)), subagent: median(firsts(S)) },
-    startupPrefixShare: round(median(shares)),
+    startupPrefixShare,
     subagentsByType: byCountThenName(subagentsByType),
     subagentReportsByType: reportsByType(S, safeName),
     hookBlocks: friction.hookBlocks,
@@ -287,6 +290,7 @@ export function summarize({ mains, subs, registry, fixes, window = {}, repo = ''
       escapes: per(escapes),
     },
     prCost,
+    targets: costTargets({ costUsdPerMergedPr: costUsd, subagentsPerMain, startupPrefixShare }),
   };
 }
 
@@ -336,6 +340,7 @@ function renderText(s, notes) {
     ...prCostRows(s.prCost),
     ['per merged PR: AskUserQuestion', s.perMergedPr.askUserQuestion],
     ['per merged PR: Fixes: trailers (undercounts)', s.perMergedPr.escapes],
+    ...costTargetRows(s.targets),
   ];
   const width = Math.max(...rows.map(([k]) => k.length));
   const lines = rows.map(([k, v]) => `${k.padEnd(width)}  ${fmt(v)}`);

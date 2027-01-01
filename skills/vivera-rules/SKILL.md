@@ -1,6 +1,6 @@
 ---
 name: vivera-rules
-description: Shared cross-cutting operating rules for the vivera pipeline (authority, safety, delegation, tool orchestration, token efficiency, memory, output, approved-work completion, and the consolidated anti-pattern table). Loaded by vivera at the start of every run and read alongside the active phase skill. Not a standalone workflow.
+description: Shared cross-cutting operating rules for the vivera pipeline (authority, safety, delegation, tool orchestration, token efficiency, memory, output, approved-work completion, and the consolidated anti-pattern table). Loaded by vivera at the start of every full-path run and read alongside the active phase skill. Not a standalone workflow.
 ---
 
 # Shared Operating Rules

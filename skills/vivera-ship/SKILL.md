@@ -71,7 +71,7 @@ Gate before any completion/success claim:
 6. Only then state claim, citing the verified log evidence
 - Execution Over Synthesis: numeric/rendered results come from executed code, not mental math on copied text. Re-run the proving command for the claim at hand; do not reuse a stale log from an earlier step as proof for a new claim.
 - Independent Check for High-Stakes Work: for production, security, migration, or irreversible changes, the final check is done by a reviewer that did not produce the work (separate subagent or documented self-review with fresh reads that names its added evidence class, or else is labelled "no independent evidence"). The work never grades itself silently.
-- Fresh Look: before the done message, one agent that did not make it looks once at each page, image, slide, video, or audio, at full size, in the state the owner will see. It gets only the request and the artifact, and names the empty area in every card and row. When nothing can render it, the final message says it was not looked at. Steps: Fresh Look in [references/01-engineering-gates.md](references/01-engineering-gates.md).
+- Fresh Look: before the done message, one agent that did not make it looks once at each page, image, slide, video, or audio, at full size, in the state the owner will see. It gets only the request and the artifact, and names every empty area, also inside each card, column, and row. When nothing can render it, the final message says it was not looked at. Steps: Fresh Look in [references/01-engineering-gates.md](references/01-engineering-gates.md).
 | Claim | Requires | Not sufficient |
 |---|---|---|
 | Tests pass | Fresh test output, 0 failures | Previous run, "should pass" |

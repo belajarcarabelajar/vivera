@@ -5,7 +5,7 @@ category: pipeline
 slug: executing-a-plan
 order: 5
 source: README.md#Executing an `ultra-plan/v1` Plan
-source_hash: "c8de448fe43b"
+source_hash: "00b6753ebe8a"
 ---
 
 <a id="executing-an-ultra-planv1-plan"></a>
@@ -154,9 +154,17 @@ dengan `O_TRUNC` terlebih dahulu, sehingga crash di tengah penulisan sudah mengh
 lama pada saat kegagalan itu terjadi.
 
 Atomisitas bukan lock, dan modul ini tidak berpura-pura sebaliknya: dua penulis yang berjalan
-bersamaan tetap bisa saling menyela. `pr-registry.mjs` menutup kasus itu untuk filenya sendiri:
-pembandingan dan rename berjalan di bawah lock yang dilepas kernel saat pemegangnya mati. Ia juga
-menolak branch atau worktree duplikat baik saat load maupun save (`assertNoCollisions`).
+bersamaan tetap bisa saling menyela. Ketiga script menutup kasus itu dengan lock yang dilepas
+kernel saat pemegangnya mati:
+
+- `pr-registry.mjs` membandingkan dan melakukan rename di bawah lock itu. Ia juga menolak branch
+  atau worktree duplikat baik saat load maupun save (`assertNoCollisions`).
+- `plan-issue-sync.mjs` membaca ulang `plan.issues.json` di bawah lock, setelah panggilan ke
+  GitHub, lalu hanya menambahkan catatannya sendiri. Jika sementara itu sesi lain mencatat issue
+  yang berbeda untuk plan yang sama, catatan itu dipertahankan, dan perintahnya exit 1 sambil
+  menyebut kedua issue.
+- `plan-mark-done.mjs` membaca, mencentang, dan menulis plan di bawah lock. File lock-nya ada di
+  `~/.local/state/vivera-closeout/`, bukan di samping plan. Editor tidak memakai lock ini.
 
 `skip_if` yang hanya membuktikan keberadaan sebuah string (`grep -q 'Marker' src/x.md`) adalah
 saluran false-pass: ia tetap lolos walaupun perilakunya sudah di-revert, dan

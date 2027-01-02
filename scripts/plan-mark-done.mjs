@@ -122,8 +122,9 @@
 // under one `### Task <id>` heading. Nothing is deleted, so a revert loses
 // nothing, and `git diff` shows the change in full.
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
+import { withPlanLock } from './lib/closeout-state.mjs';
 import { escapeRe } from './lib/escape-re.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -541,22 +542,25 @@ function main(argv) {
     }
   }
 
-  const planText = readFileSync(planPath, 'utf8');
-  const result = markDone(planText, { logText, assertId: opts.task });
-
+  // Read, tick and write under one lock, so a tick from another session stays.
+  // Atomic, with one generation of backup: an interrupted write would leave a plan
+  // that still parses but has lost every task after the cut. Only if a byte
+  // changes: a no-op must leave the file's mtime alone, so "already ticked" stays
+  // distinguishable from "ticked" after the fact.
+  let result;
+  try {
+    result = withPlanLock(() => {
+      const r = markDone(readFileSync(planPath, 'utf8'), { logText, assertId: opts.task });
+      if (r.changed) writeFileAtomic(planPath, r.text, { keepBackup: true });
+      return r;
+    });
+  } catch (e) {
+    result = { error: e };
+  }
   if (result.error) {
     console.error(`❌ ${result.error.message}`);
     process.exit(1);
   }
-
-  // Atomic, with one generation of backup. Only now, after every check has
-  // passed, and only if a byte actually changes: a no-op must leave the file's
-  // mtime alone, so "already ticked" stays distinguishable from "ticked" after
-  // the fact. The atomic part matters more than it looks — these plans run to
-  // 40KB and upwards, so a write interrupted half way would leave a document
-  // that still parses but has lost every task after the cut, and the next run
-  // would faithfully rewrite the truncation over the good copy.
-  if (result.changed) writeFileAtomic(planPath, result.text, { keepBackup: true });
 
   console.log(`plan: ${planPath}`);
   for (const row of result.rows) printRow(row);

@@ -69,4 +69,5 @@ spike-out/
 docs/code-plan/
 plans.publish.json
 plan.issues.json
+plan.issues*.json.lock
 local.config.json

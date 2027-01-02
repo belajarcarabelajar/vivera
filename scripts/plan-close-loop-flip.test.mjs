@@ -198,6 +198,24 @@ test('flip: plans gitignored in their repository are written in place with no gi
   assert.equal(sh(fx.repo, 'rev-parse', 'HEAD'), head);
   assert.equal(rec.of('gh').length, 0);
   assert.deepEqual(rec.of('sync').map((e) => e.file), [fx.file]);
+  assert.ok(existsSync(path.join(fx.stateDir, 'plan-files.lock')), 'the plan was written without the lock');
+});
+
+for (const edited of [`${READY}\n## Closeout status\n`, null]) test(`flip: a gitignored plan ${edited ? 'edited' : 'deleted'} while it is measured is skipped and left alone`, () => {
+  const fx = fixture({ ignored: true });
+  const rec = recorder(fx);
+  const { measure } = rec.deps;
+  rec.deps.measure = (...args) => {
+    const tasks = measure(...args);
+    if (edited) writeFileSync(fx.file, edited);
+    else rmSync(fx.file);
+    return tasks;
+  };
+  const r = run(fx, rec);
+  assert.deepEqual(r.flipped, []);
+  assert.deepEqual(r.skipped, [{ plan: 'ready', reason: 'the plan changed while it was measured; run --due again' }]);
+  assert.equal(existsSync(fx.file) ? readFileSync(fx.file, 'utf8') : null, edited);
+  assert.equal(rec.of('sync').length, 0);
 });
 
 // A failed run leaves no worktree, branch or remote branch, so a rerun starts clean.

@@ -8,9 +8,9 @@
 // Three files in this repository are live coordination state, all of them
 // gitignored, all of them written by a bare `writeFileSync`:
 //
-//   scripts/pr-registry.mjs:150      pr.registry.json    — which session owns which branch/worktree
-//   scripts/plan-issue-sync.mjs:137  plan.issues.json    — the plan ⇄ GitHub issue mapping
-//   scripts/plan-mark-done.mjs:561   <plan>.md           — the durable plan record itself
+//   scripts/pr-registry.mjs            pr.registry.json    — which session owns which branch/worktree
+//   scripts/lib/plan-issues-store.mjs  plan.issues.json    — the plan ⇄ GitHub issue mapping
+//   scripts/plan-mark-done.mjs         <plan>.md           — the durable plan record itself
 //
 // `writeFileSync` opens the target with O_TRUNC and then writes. A crash, an
 // OOM kill, a full disk, or a Ctrl-C in that window leaves a truncated JSON file
@@ -39,8 +39,8 @@
 //
 // Two processes writing the same file in the same window can still interleave:
 // A reads, B reads, A renames, B renames, A's write is gone. Atomicity makes each
-// individual write indivisible; it does not serialise them. `pr-registry.mjs`
-// closes that case itself: it compares and renames under the lock in
+// individual write indivisible; it does not serialise them. The three callers above
+// close that case themselves: they read again and rename under the lock in
 // `registry-lock.mjs`, which the kernel releases when its holder dies. The other
 // callers have no such guard.
 //

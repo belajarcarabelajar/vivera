@@ -93,6 +93,17 @@ describe('dropCredentials', () => {
     expect([fs.existsSync(path.join(cfg, '.credentials.json')), fs.existsSync(path.join(cfg, 'settings.json'))]).toEqual([false, true]);
   });
 
+  test('removes nothing through a link that the run put in place of its config dir', () => {
+    const runDir = fs.mkdtempSync('/tmp/eval-sandbox-drop-');
+    roots.push(runDir);
+    const owner = path.join(runDir, 'owner');
+    fs.mkdirSync(owner);
+    fs.writeFileSync(path.join(owner, '.credentials.json'), 'fake-credentials');
+    fs.symlinkSync(owner, path.join(runDir, 'claude-config'));
+    dropCredentials(runDir);
+    expect(fs.existsSync(path.join(owner, '.credentials.json'))).toBe(true);
+  });
+
   test('is a no-op when the run never made a credential copy', () => {
     const runDir = fs.mkdtempSync('/tmp/eval-sandbox-drop-');
     roots.push(runDir);

@@ -242,7 +242,7 @@ test('a test file on the added side is not scanned', () => {
 });
 
 const vendoredShapes = Object.fromEntries(
-  ['node_modules/pkg/index.js', 'vendor/x/price.mjs', 'dist/price.js', 'build/price.js', 'target/price.mjs', 'graphify-out/price.js', 'evals/paired/x/price.js', 'evals/parallel/x/price.js']
+  ['node_modules/p/a.js', 'vendor/x/price.mjs', 'dist/a.js', 'build/price.js', 'target/price.mjs', 'graphify-out/price.js', 'evals/paired/a.js', 'evals/parallel/a.js', 'evals/relay/a.js']
     .map((rel) => [rel, 'function formatPrice() {}\n']),
 );
 

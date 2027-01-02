@@ -25,12 +25,14 @@ import { parallelReport, roundLine } from './lib/parallel-report.mjs';
 import { loadScenario, pipelineHash, runRound } from './lib/parallel-round.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const RESULTS = 'docs/code-plan/evals/parallel';
 const FLAGS = ['scenario', 'model', 'rounds', 'per-session-usd', 'total-usd'];
 const ARMS = ['plain', 'vivera'];
 const SESSIONS = 4;
-// Two sessions of at most an hour each, one after the other.
-const LOGIN_MINUTES = 120;
+const PARALLEL = {
+  name: 'parallel', load: loadScenario, run: runRound, line: roundLine, report: parallelReport,
+  // Two sessions of at most an hour each, one after the other.
+  loginMinutes: 120,
+};
 
 function readRules(argv) {
   const text = Object.fromEntries(FLAGS.map((f) => [f, { type: 'string' }]));
@@ -55,7 +57,7 @@ function showPlan(rules, log) {
 }
 
 // As in paired-run.mjs: the kernel drops a database lock with the process, so a crash never blocks.
-function holdLock(file) {
+function holdLock(file, name) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file);
   try {
@@ -63,23 +65,23 @@ function holdLock(file) {
     return db;
   } catch (err) {
     db.close();
-    throw err.code === 'SQLITE_BUSY' ? new RefusedError('another parallel run is going on in this checkout') : err;
+    throw err.code === 'SQLITE_BUSY' ? new RefusedError(`another ${name} run is going on in this checkout`) : err;
   }
 }
 
 // Every session holds a copy of one login. A copy that refreshes its token could end the login of the
 // owner, so a round starts only when nothing has to refresh. Only the expiry is read, never printed text.
-export function checkLogin(env) {
+export function checkLogin(env, minutes = PARALLEL.loginMinutes) {
   let ends;
   try { ends = JSON.parse(fs.readFileSync(loginFile(env), 'utf8')).claudeAiOauth.expiresAt; } catch {} // Refused below.
   if (!Number.isFinite(ends)) throw new RefusedError('the login file does not say when the Claude login ends; log in again and start again');
   const left = Math.floor((ends - Date.now()) / 60_000);
-  if (left < LOGIN_MINUTES) throw new RefusedError(`the Claude login has ${Math.max(0, left)} minutes left and a round needs ${LOGIN_MINUTES}; renew it and start again`);
+  if (left < minutes) throw new RefusedError(`the Claude login has ${Math.max(0, left)} minutes left and a round needs ${minutes}; renew it and start again`);
 }
 
-async function runRounds({ root, env, log, rules, scenario, bwrap, scratch }) {
-  const hash = createHash('sha256').update(JSON.stringify([scenario.sha, rules.model, rules.per_run_usd, pipelineHash(root)])).digest('hex').slice(0, 16);
-  const outDir = path.join(root, RESULTS, hash);
+async function runRounds(kind, { results, root, env, log, rules, scenario, bwrap, scratch }) {
+  const hash = createHash('sha256').update(JSON.stringify([scenario.sha, rules.model, rules.per_run_usd, pipelineHash(root, kind.harness)])).digest('hex').slice(0, 16);
+  const outDir = path.join(results, hash);
   const file = path.join(outDir, 'results.jsonl');
   const rows = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
   fs.mkdirSync(outDir, { recursive: true });
@@ -94,32 +96,36 @@ async function runRounds({ root, env, log, rules, scenario, bwrap, scratch }) {
       return { rows, stopped: `the next round could pass the total cap of $${rules.total_usd}` };
     }
     for (const arm of missing) {
-      checkLogin(env);
+      checkLogin(env, kind.loginMinutes);
       const key = { scenario: scenario.id, model: rules.model, arm, round };
       const onStart = () => add({ kind: 'start', at: new Date().toISOString(), ...key });
-      const result = await runRound({ root, scratch, bwrap, env, rules, scenario, arm, round, outDir, onStart });
+      const result = await kind.run({ root, scratch, bwrap, env, rules, scenario, arm, round, outDir, onStart });
       add({ at: new Date().toISOString(), ...key, ...result });
-      log(`round ${round} ${arm}: ${roundLine(result)}`);
+      log(`round ${round} ${arm}: ${kind.line(result)}`);
       if (result.kind === 'void') return { rows, stopped: 'a session measured nothing; fix the cause and start again, and the round is repeated' };
     }
   }
   return { rows, stopped: null };
 }
 
-/** The exit code. root, env and log are parameters so the tests can run it on a small repository. */
-export async function main(argv, { root = ROOT, env = process.env, log = console.log } = {}) {
+/**
+ * Runs a batch of one kind of test and gives the exit code; relay-run.mjs has the other kind. root,
+ * env and log are parameters so the tests can run it on a small repository.
+ */
+export async function runBatch(kind, argv, { root = ROOT, env = process.env, log = console.log } = {}) {
   try {
     const { plan, rules, ...flags } = readRules(argv);
-    const scenario = loadScenario(root, flags.scenario);
+    const scenario = kind.load(root, flags.scenario);
     if (plan) return showPlan(rules, log);
     const bwrap = env.EVAL_BWRAP || '/usr/bin/bwrap';
     if (!fs.existsSync(bwrap)) throw new RefusedError(`bwrap not found at ${bwrap}; without it a session could read the hidden tests`);
     const { root: scratch, error } = scratchRoot(env);
     if (error) throw new RefusedError(error);
-    const held = holdLock(path.join(root, RESULTS, 'run.lock'));
+    const results = path.join(root, 'docs/code-plan/evals', kind.name);
+    const held = holdLock(path.join(results, 'run.lock'), kind.name);
     try {
-      const { rows, stopped } = await runRounds({ root, env, log, rules, scenario, bwrap, scratch });
-      for (const l of parallelReport(rules, rows)) log(l);
+      const { rows, stopped } = await runRounds(kind, { results, root, env, log, rules, scenario, bwrap, scratch });
+      for (const l of kind.report(rules, rows)) log(l);
       if (stopped) log(`stopped early: ${stopped}`);
       return stopped ? 3 : 0;
     } finally {
@@ -131,5 +137,7 @@ export async function main(argv, { root = ROOT, env = process.env, log = console
     return 2;
   }
 }
+
+export const main = (argv, options) => runBatch(PARALLEL, argv, options);
 
 if (import.meta.main) process.exitCode = await main(process.argv.slice(2));

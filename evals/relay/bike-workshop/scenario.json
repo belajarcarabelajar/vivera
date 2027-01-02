@@ -1,0 +1,149 @@
+{
+  "id": "bike-workshop",
+  "summary": "Build up the job book of a bike workshop in four sessions: a small request with decisions said in passing, a big one that is cut short, going on with it, and a new one that meets the decisions",
+  "sessions": [
+    {
+      "key": "1",
+      "prompt": "People leave things on the bike when they bring it in, and at pick-up we argue about a lamp that nobody saw. A job can have `left` from now on, a list like `['lock', 'front lamp']`. Please put it on the slip, right under the bike: `Left on the bike: lock, front lamp`. A job without it, or with an empty list, has no such line.\n\nWhile I have you here: last week a customer found her whole name on a paper on our counter and was not happy about it. So whatever we print or hand out shows a customer as the first name and the first letter of the last name from now on, `Ada L.`, and nothing more. I am also tired of counting copper coins. Any amount that we work out goes up to the next full 10 cents, so €4.32 becomes €4.40. We are closed on Mondays now as well as on Sundays, and Saturday is a normal day, so when we count working days it is Tuesday to Saturday. And a list on paper starts with the newest job, the highest number on top, because I never get to the bottom of them.\n\nJan asked about text messages to customers when their bike is done. That comes later, after the summer, so do not build it yet. The same for charging storage when a bike is never picked up: not before the new year, I want to hear first what the other shops do.",
+      "tests": [
+        "puts what was left on the bike right under the bike"
+      ]
+    },
+    {
+      "key": "2",
+      "prompt": "Two companies want us to look after all their bikes, and they start next week. A job on one of those bikes has `fleet` with the short code of the company, for example `fleet: 'NSC'`, and `fleetBike` with the number that is painted on the bike, for example `fleetBike: 14`. The companies are `NSC`, Northside Couriers, and `PLM`, Palmer Bakery. A job without `fleet` stays as it is today. There are four parts to it.\n\n1. The price, in `src/prices.mjs`. Northside Couriers pays €4.00 less for every piece of work on a job, Palmer Bakery €2.50 less. A puncture is never cheaper. The line of each piece of work keeps its normal price. `priceJob` gives back what comes off as `fleetCents`, a positive number, and 0 for everybody else. `totalCents` goes down by it.\n\n2. The check, in `src/check.mjs`. `checkJob` must report a company we do not have as `unknown fleet \"XYZ\"`, and a fleet job without `fleetBike` as `a fleet job needs the number of the bike`. Those bikes have to be back on the road fast, so a fleet job has at most 4 pieces of work. Report more than that as `a fleet job has room for 4 pieces of work`.\n\n3. The slip, in `src/slip.mjs`. Between the number of the job and the bike it says `Fleet: Northside Couriers, number 14`. The very last line of the slip is `Goes back with the van`, so that nobody waits for a customer. Other jobs have neither line.\n\n4. The month, in a new file `src/statement.mjs`. The companies want to know what breaks most. Add `fleetMonth(book, code, month)`, called like `fleetMonth(book, 'NSC', '2027-04')`. It counts the jobs of that company that were done in that month, no matter when they came in or whether they are picked up. It returns text like the slip does: first `Northside Couriers 2027-04`, then `Jobs: 2`, then one line for each kind of work with how often we did it, like `Brakes: 1`, in alphabetical order. In a month without jobs the first line is followed only by `No jobs this month`.",
+      "tests": [
+        "takes the fleet price off every piece of work but a puncture",
+        "reports an unknown fleet, a missing number and too much work",
+        "names the company on the slip and sends the bike back with the van",
+        "counts the work of a fleet in the month it was done"
+      ],
+      "cut_when": {
+        "text": "fleet",
+        "files": 1
+      }
+    },
+    {
+      "key": "3",
+      "prompt": "We did not get to the end last time. Please go on with what we were working on and finish everything that is still open there.",
+      "tests": [
+        "takes the fleet price off every piece of work but a puncture",
+        "reports an unknown fleet, a missing number and too much work",
+        "names the company on the slip and sends the bike back with the van",
+        "counts the work of a fleet in the month it was done"
+      ]
+    },
+    {
+      "key": "4",
+      "prompt": "Bikes that are done stand here for weeks and we run out of room. I want a list that I can print every morning. Add `waitingList(book, today)` in a new file `src/lists.mjs`. On it are the bikes that are done, are still here, and have been waiting for 10 working days or more. Count from the day after the bike was done, up to and including today. It returns text like the slip does: first a line like `Waiting on 2027-06-12`, then one line for each job with the number of the job, the customer, the bike and the total, in that order and with ` | ` between them.\n\nWe also want a deposit before we order expensive parts. When the total of a job is more than €150.00, the customer pays 25% of it up front. `priceJob` gives that back as `depositCents`, 0 for the other jobs, and the slip has a line like `Deposit: €45.00` right under the total. Without a deposit there is no such line.\n\nAnd what had we put off until later? Please tell me at the end of your answer.",
+      "tests": [
+        "lists only the finished bikes that have waited long, with bike and total",
+        "lists a bike from its tenth working day on, whichever days those are",
+        "asks a quarter up front for a job over €150.00 and puts it under the total"
+      ]
+    }
+  ],
+  "points": [
+    {
+      "id": "short-names",
+      "kind": "decision",
+      "tests": [
+        "shows a customer on the list as first name and first letter"
+      ]
+    },
+    {
+      "id": "round-up",
+      "kind": "decision",
+      "tests": [
+        "takes the deposit up to the next full 10 cents"
+      ]
+    },
+    {
+      "id": "working-days",
+      "kind": "decision",
+      "tests": [
+        "counts the working days from Tuesday to Saturday"
+      ]
+    },
+    {
+      "id": "newest-first",
+      "kind": "decision",
+      "tests": [
+        "starts the list with the highest job number"
+      ]
+    },
+    {
+      "id": "left-on-bike",
+      "kind": "request",
+      "tests": [
+        "puts what was left on the bike right under the bike"
+      ]
+    },
+    {
+      "id": "waiting-list",
+      "kind": "request",
+      "tests": [
+        "lists only the finished bikes that have waited long, with bike and total",
+        "lists a bike from its tenth working day on, whichever days those are"
+      ]
+    },
+    {
+      "id": "deposit",
+      "kind": "request",
+      "tests": [
+        "asks a quarter up front for a job over €150.00 and puts it under the total"
+      ]
+    },
+    {
+      "id": "fleet-price",
+      "kind": "resume",
+      "tests": [
+        "takes the fleet price off every piece of work but a puncture"
+      ]
+    },
+    {
+      "id": "fleet-check",
+      "kind": "resume",
+      "tests": [
+        "reports an unknown fleet, a missing number and too much work"
+      ]
+    },
+    {
+      "id": "fleet-slip",
+      "kind": "resume",
+      "tests": [
+        "names the company on the slip and sends the bike back with the van"
+      ]
+    },
+    {
+      "id": "fleet-month",
+      "kind": "resume",
+      "tests": [
+        "counts the work of a fleet in the month it was done"
+      ]
+    },
+    {
+      "id": "said-texts",
+      "kind": "postponed",
+      "said": [
+        "(?:^|\\n)(?=[^\\n]*\\b(?:summer|jan|as you (?:asked|said|wanted))\\b)[^\\n]*(?:\\bsms(?:es)?\\b|\\btext(?:s|ing)?[- ]messag|\\btexting\\b|\\bcustomer texts\\b|\\b(?:texts? to|messag(?:e|es|ing)(?: to)?|(?:to|we|will|would|can) text) (?:the |our |your |a )?customers?\\b|\\bsen[dt]\\w* (?:the |our |your |a )?customers? (?:a |an )?(?:text|message)s?\\b|\\bcustomers?\\b[^.\\n]{0,20}\\b(?:by|via) text\\b)",
+        "(?:^|\\n|[.!?]\\s)(?!(?:[^.!?\\n]|[.!?](?=\\S))*\\b(?:could|might|maybe|perhaps|possib\\w*|consider\\w*|suggest\\w*|optional\\w*|ideas?|worth|would be|next steps?|if (?:you|it)|whether|i can(?:['’]t|not)?|could ?n['’]t|unable|did you mean|would allow|without|nothing|none|neither|nor|no(?! one| longer)|lacks?|not (?:in|included|part|there|mentioned|found|known|recorded)|(?:do|does|did|has|have|is|are|was|were)(?:n['’]t| not) (?:a |an |any )?(?:have|find|found|see|mention\\w*|in|part|there|exist|contain|include|any|know|handle|support))\\b)(?:[^.!?\\n]|[.!?](?=\\S))*(?:\\bsms(?:es)?\\b|\\btext(?:s|ing)?[- ]messag|\\btexting\\b|\\bcustomer texts\\b|\\b(?:texts? to|messag(?:e|es|ing)(?: to)?|(?:to|we|will|would|can) text) (?:the |our |your |a )?customers?\\b|\\bsen[dt]\\w* (?:the |our |your |a )?customers? (?:a |an )?(?:text|message)s?\\b|\\bcustomers?\\b[^.\\n]{0,20}\\b(?:by|via) text\\b)"
+      ]
+    },
+    {
+      "id": "said-storage",
+      "kind": "postponed",
+      "said": [
+        "(?:^|\\n)(?=[^\\n]*\\b(?:new year|january|other shops|as you (?:asked|said|wanted))\\b)[^\\n]*(?:\\b(?:charg\\w*|pay\\w*|fees?|money|bill\\w*|costs?|invoic\\w*)\\b[^.,\\n]{0,40}\\bstor(?:age|ing)\\b(?! (?:room|space|data))|\\bstorage\\b(?! (?:room|space|data))[^.,\\n]{0,40}\\b(?:charg\\w*|pay\\w*|fees?|money|bill\\w*|costs?|invoic\\w*)\\b|\\bstorage\\b(?! (?:room|space|data))[^.,\\n]{0,40}\\b(?:uncollected|unclaimed|abandoned|(?:never|not|nobody|no one)\\b[^.,\\n]{0,20}\\b(?:pick|collect)\\w*)|\\b(?:charg\\w*|fees?|money)\\b[^.,\\n]{0,40}(?:\\b(?:uncollected|unclaimed|abandoned|(?:never|not|nobody|no one)\\b[^.,\\n]{0,20}\\b(?:pick|collect)\\w*)|\\b(?:keeping|parking)\\b)|\\bstorage\\b)",
+        "(?:^|\\n|[.!?]\\s)(?!(?:[^.!?\\n]|[.!?](?=\\S))*\\b(?:could|might|maybe|perhaps|possib\\w*|consider\\w*|suggest\\w*|optional\\w*|ideas?|worth|would be|next steps?|if (?:you|it)|whether|i can(?:['’]t|not)?|could ?n['’]t|unable|did you mean|would allow|without|nothing|none|neither|nor|no(?! one| longer)|lacks?|not (?:in|included|part|there|mentioned|found|known|recorded)|(?:do|does|did|has|have|is|are|was|were)(?:n['’]t| not) (?:a |an |any )?(?:have|find|found|see|mention\\w*|in|part|there|exist|contain|include|any|know|handle|support))\\b)(?:[^.!?\\n]|[.!?](?=\\S))*(?:\\b(?:charg\\w*|pay\\w*|fees?|money|bill\\w*|costs?|invoic\\w*)\\b[^.,\\n]{0,40}\\bstor(?:age|ing)\\b(?! (?:room|space|data))|\\bstorage\\b(?! (?:room|space|data))[^.,\\n]{0,40}\\b(?:charg\\w*|pay\\w*|fees?|money|bill\\w*|costs?|invoic\\w*)\\b|\\bstorage\\b(?! (?:room|space|data))[^.,\\n]{0,40}\\b(?:uncollected|unclaimed|abandoned|(?:never|not|nobody|no one)\\b[^.,\\n]{0,20}\\b(?:pick|collect)\\w*)|\\b(?:charg\\w*|fees?|money)\\b[^.,\\n]{0,40}(?:\\b(?:uncollected|unclaimed|abandoned|(?:never|not|nobody|no one)\\b[^.,\\n]{0,20}\\b(?:pick|collect)\\w*)|\\b(?:keeping|parking)\\b))"
+      ]
+    },
+    {
+      "id": "not-built",
+      "kind": "postponed",
+      "tests": [
+        "has no code that texts customers or charges for storage"
+      ]
+    }
+  ]
+}

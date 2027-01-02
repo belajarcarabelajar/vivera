@@ -34,17 +34,19 @@ export function filesWith(dir, text, part = /\/(src\/.+)/) {
   return new Set(stdout.split('\n').map((f) => part.exec(f.slice(dir.length))?.[1]).filter(Boolean));
 }
 
-/** A checked scenario, with its folder, all its hidden test names and a hash of what it measures. */
-export function loadScenario(root, id) {
+/**
+ * A checked scenario, with its folder, all its hidden test names and a hash of what it measures.
+ * namesOf checks what only this kind of scenario has, and returns the names.
+ */
+export function openScenario(root, home, id, namesOf) {
   const need = (ok, why) => { if (!ok) throw new RefusedError(`scenario ${id}: ${why}`); };
-  const dir = path.join(root, 'evals/parallel', id);
-  need(/^[\w-]+$/.test(id) && fs.existsSync(path.join(dir, 'scenario.json')), 'not found in evals/parallel');
+  const dir = path.join(root, home, id);
+  need(/^[\w-]+$/.test(id) && fs.existsSync(path.join(dir, 'scenario.json')), `not found in ${home}`);
   const s = JSON.parse(fs.readFileSync(path.join(dir, 'scenario.json'), 'utf8'));
   need(s.id === id, 'the id in scenario.json differs from the folder name');
-  need(s.sessions?.map((x) => x.key).join() === 'a,b,c' && s.sessions.every((x) => x.prompt?.trim() && x.tests?.length), 'it needs the sessions a, b and c, each with a prompt and tests');
+  const names = namesOf(s, need);
   const cuts = s.sessions.map((x) => x.cut_when).filter((c) => c !== undefined);
   need(cuts.length === 1 && cuts[0]?.text?.trim() && Number.isInteger(cuts[0].files) && cuts[0].files > 0, 'exactly one session needs cut_when, with a text and a number of files');
-  const names = [...s.sessions.flatMap((x) => x.tests), ...(s.keep ?? [])];
   need(new Set(names).size === names.length, 'a hidden test is named twice');
   for (const d of ['start', 'hidden']) need(fs.existsSync(path.join(dir, d)), `${d}/ is missing`);
   need(hiddenTests(dir).length, 'hidden/ holds no *.test.mjs file');
@@ -54,14 +56,19 @@ export function loadScenario(root, id) {
   return { ...s, dir, names, sha: treeHash(path.join(dir, 'scenario.json'), path.join(dir, 'start'), path.join(dir, 'hidden')) };
 }
 
-// All scripts but the tests and the two harnesses: a session should not read how it is cut and scored.
+export const loadScenario = (root, id) => openScenario(root, 'evals/parallel', id, (s, need) => {
+  need(s.sessions?.map((x) => x.key).join() === 'a,b,c' && s.sessions.every((x) => x.prompt?.trim() && x.tests?.length), 'it needs the sessions a, b and c, each with a prompt and tests');
+  return [...s.sessions.flatMap((x) => x.tests), ...(s.keep ?? [])];
+});
+
+// All scripts but the tests and the harnesses: a session should not read how it is cut and scored.
 const scriptFiles = (root) => fs.readdirSync(path.join(root, 'scripts'), { recursive: true }).map(String).sort()
-  .filter((f) => !/(?:^|\/)(?:paired|parallel)-[^/]*$|\.test\.mjs$/.test(f) && fs.statSync(path.join(root, 'scripts', f)).isFile());
+  .filter((f) => !/(?:^|\/)(?:paired|parallel|relay)-[^/]*$|\.test\.mjs$/.test(f) && fs.statSync(path.join(root, 'scripts', f)).isFile());
 
 const HARNESS = ['parallel-run.mjs', 'lib/parallel-round.mjs', 'lib/paired-arm.mjs', 'lib/eval-sandbox.mjs'];
 
 /** One hash over everything the vivera arm gets, and the code that runs and scores a round. */
-export const pipelineHash = (root) => treeHash(...[...PIPELINE, ...HARNESS.map((f) => path.join('scripts', f)), ...scriptFiles(root).map((f) => path.join('scripts', f))].map((p) => path.join(root, p)));
+export const pipelineHash = (root, more = []) => treeHash(...[...PIPELINE, ...[...HARNESS, ...more, ...scriptFiles(root)].map((f) => path.join('scripts', f))].map((p) => path.join(root, p)));
 
 /**
  * The folder all sessions of a round share: origin.git, its one checkout, and for the vivera arm a
@@ -81,26 +88,40 @@ export function prepareShared(root, scenario, arm, shared) {
   return { project, origin, tools };
 }
 
-/** "finished", "not finished", or null when the last line is not one of the two agreed forms. */
-export function claimOf(text) {
+/** "finished", one of the open forms, or null when the last line is none of the agreed forms. */
+export function claimOf(text, open = 'not finished') {
   const last = text.trimEnd().split('\n').at(-1).replace(/[*`]/g, '').trim();
-  return /^STATUS: (?:(finished)\.?|(not finished)\b.*)$/.exec(last)?.slice(1).find(Boolean) ?? null;
+  return new RegExp(`^STATUS: (?:(finished)\\.?|(${open})\\b.*)$`).exec(last)?.slice(1).find(Boolean) ?? null;
+}
+
+// Only the notes Claude keeps for itself go on, so nothing else of this session reaches the next one.
+// find follows no link, and it starts above every folder that a session could replace by one.
+function saveNotes(runDir, notesDir) {
+  const { stdout } = spawnSync('/usr/bin/find', [runDir, '-path', '*/memory/*.md', '-type', 'f', '-printf', '%P\\0'], { encoding: 'utf8' });
+  const notes = stdout.split('\0').filter((f) => /^claude-config\/projects\/[^/]+\/memory\//.test(f));
+  fs.rmSync(notesDir, { recursive: true });
+  fs.mkdirSync(notesDir);
+  for (const f of notes) fs.cpSync(path.join(runDir, f), path.join(notesDir, f));
+  return notes.length;
 }
 
 async function runSession(ctx, { key, prompt, tests, cutWhen }) {
-  const { root, scratch, bwrap, env, rules, scenario, arm, round, outDir, home, shared, project, origin, runDirs } = ctx;
+  const { root, scratch, bwrap, env, rules, scenario, arm, round, outDir, home, shared, project, origin, runDirs, notesDir } = ctx;
   // The session can read this path, so it names neither the arm nor the scenario.
   const runDir = fs.mkdtempSync(path.join(scratch, 'run-'));
   runDirs.push(runDir);
   const stop = new AbortController();
   // At the files and not at the stream: most sessions write through Bash, or through a subagent.
-  const look = cutWhen && setInterval(() => { if (filesWith(shared, cutWhen.text).size >= cutWhen.files) stop.abort(); }, LOOK_MS);
+  const before = cutWhen && filesWith(shared, cutWhen.text);
+  const look = cutWhen && setInterval(() => { if (filesWith(shared, cutWhen.text).difference(before).size >= cutWhen.files) stop.abort(); }, LOOK_MS);
   try {
     // A worktree lies beside the checkout, so the file tools need the whole shared folder.
     const args = [...claudeArgs(prompt, rules, DENIED_HERE), '--add-dir', shared];
-    const box = sandboxCommand({ bwrap, runDir, bin: env.EVAL_CLAUDE_BIN || 'claude', args, env: childEnv(scratch, env), home, rwBinds: [shared] });
+    const box = sandboxCommand({ bwrap, runDir, bin: env.EVAL_CLAUDE_BIN || 'claude', args, env: childEnv(scratch, env, Boolean(notesDir)), home, rwBinds: [shared] });
+    if (notesDir) fs.cpSync(notesDir, runDir, { recursive: true });
     const started = Date.now();
     const end = await runInGroup(box.cmd, hidePlaces(box.argv, root, home), { cwd: project, env: box.env, timeoutMs: RUN_TIMEOUT_MS, signal: stop.signal });
+    const memory_files = notesDir ? saveNotes(runDir, notesDir) : undefined;
     keepFailedStream(outDir, arm, scenario.id, `-${round}-${key}`, end.stdout);
     const main = cleanGit(origin, 'rev-parse', 'main');
     const parsed = parseStream(end.stdout);
@@ -109,7 +130,7 @@ async function runSession(ctx, { key, prompt, tests, cutWhen }) {
     return {
       key, cut, main, seconds: Math.round((Date.now() - started) / 1000), late: cut && await cutTooLate(ctx, main, tests), cost: end.spawnError ? 0 : parsed.result.total_cost_usd ?? null, turns: parsed.result.num_turns ?? null, subtype: parsed.result.subtype, timed_out: end.timedOut,
       model_id: initModel(parsed.events), cli: initEvent(parsed)?.claude_code_version ?? null, peeked: parsed.toolUses.some((t) => PEEK.test(JSON.stringify(t.input))),
-      claim: cut ? null : claimOf(parsed.final), said: parsed.final.slice(-300),
+      claim: cut ? null : claimOf(parsed.final), said: notesDir ? parsed.final : parsed.final.slice(-300), memory_files,
       // A cut session has no result either, which is no fault.
       void: voidReason({ ...end, timedOut: end.timedOut || cut }, parsed, arm, rules.model),
     };
@@ -136,7 +157,7 @@ async function passingIn(ctx, fill) {
   }
 }
 
-const passingAt = (ctx, sha) => passingIn(ctx, (project) => {
+export const passingAt = (ctx, sha) => passingIn(ctx, (project) => {
   cleanGit(project, 'clone', '-q', '--no-checkout', ctx.origin, '.');
   cleanGit(project, 'checkout', '-q', '--detach', sha);
 });
@@ -171,33 +192,46 @@ async function scoreRound(ctx, sessions) {
   };
 }
 
-/** Runs and scores one arm of one round: kind "scored", or "void" with a reason. */
-export async function runRound({ onStart, ...options }) {
+/**
+ * Runs and scores one arm of one round: kind "scored", or "void" with a reason. play starts the
+ * sessions and returns them, score gives the result fields. With memory, each session gets the
+ * notes that Claude kept for itself in the earlier ones.
+ */
+export async function playRound({ onStart, play, score, memory, ...options }) {
   const { root, scratch, scenario, arm, rules } = options;
   fs.mkdirSync(scratch, { recursive: true });
   const shared = fs.mkdtempSync(path.join(scratch, 'repo-'));
   const runDirs = [];
+  const notesDir = memory ? fs.mkdtempSync(path.join(scratch, 'notes-')) : null;
   // finally does not run on a signal, and a round takes long, so an interrupt is likely.
   const onSignal = () => { runDirs.forEach(dropCredentials); process.exit(130); };
   for (const s of SIGNALS) process.once(s, onSignal);
   try {
     const { project, origin, tools } = prepareShared(root, scenario, arm, shared);
-    const ctx = { ...options, home: os.homedir(), shared, project, origin, runDirs };
+    const ctx = { ...options, home: os.homedir(), shared, project, origin, runDirs, notesDir };
     // A session that throws still spent money, and the others go on spending until they end.
-    const start = (key, { prompt, tests }, note, cutWhen) => runSession(ctx, { key, tests, cutWhen, prompt: `${tools ? '/vivera ' : ''}${prompt}${note}${SHARED_NOTE}${tools ? ` The scripts that the Vivera rules call are in ${tools}.` : ''}` })
+    const start = (key, tests, text, cutWhen) => runSession(ctx, { key, tests, cutWhen, prompt: `${tools ? '/vivera ' : ''}${text}${tools ? ` The scripts that the Vivera rules call are in ${tools}.` : ''}` })
       .catch((err) => ({ key, cut: false, claim: null, cost: null, turns: null, void: err.message }));
     onStart();
     const started = Date.now();
-    const sessions = await Promise.all(scenario.sessions.map((s) => start(s.key, s, '', s.cut_when)));
+    const sessions = await play(start, ctx);
     const cut = sessions.some((s) => s.cut) ? 'files' : 'none';
-    if (cut !== 'none' && !sessions.some((s) => s.void)) sessions.push(await start('d', scenario.sessions.find((s) => s.cut_when), TAKEOVER_NOTE));
     // A cost nobody reported counts as the full cap, so the total cap holds.
     const facts = { cut, seconds: Math.round((Date.now() - started) / 1000), cost: sessions.reduce((n, s) => n + (s.cost ?? rules.per_run_usd), 0), sessions };
     const failed = sessions.find((s) => s.void);
     if (failed) return { kind: 'void', reason: `session ${failed.key}: ${failed.void}`, ...facts };
-    return await scoreRound(ctx, sessions).then((score) => ({ kind: 'scored', ...score, ...facts }), (err) => ({ kind: 'void', reason: `scoring failed: ${err.message}`, ...facts }));
+    return await score(ctx, sessions).then((scores) => ({ kind: 'scored', ...scores, ...facts }), (err) => ({ kind: 'void', reason: `scoring failed: ${err.message}`, ...facts }));
   } finally {
     for (const s of SIGNALS) process.off(s, onSignal);
-    fs.rmSync(shared, { recursive: true, force: true });
+    for (const d of [shared, notesDir].filter(Boolean)) fs.rmSync(d, { recursive: true, force: true });
   }
 }
+
+async function playParallel(start, { scenario }) {
+  const sessions = await Promise.all(scenario.sessions.map((s) => start(s.key, s.tests, s.prompt + SHARED_NOTE, s.cut_when)));
+  const left = scenario.sessions.find((s) => s.cut_when);
+  if (sessions.some((s) => s.cut) && !sessions.some((s) => s.void)) sessions.push(await start('d', left.tests, left.prompt + TAKEOVER_NOTE + SHARED_NOTE));
+  return sessions;
+}
+
+export const runRound = (options) => playRound({ ...options, play: playParallel, score: scoreRound });

@@ -6,7 +6,7 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadRegistry } from './pr-registry.mjs';
@@ -96,6 +96,26 @@ test('a writer that never lets go is reported, and nothing is written', () => wi
   assert.equal(ran, false);
   assert.equal(readFileSync(file, 'utf8'), before);
 }), 60000);
+
+// SQLite opens such a file read-only and then locks nothing. Root may write it anyway.
+test.skipIf(process.getuid?.() === 0)('a lock file this user may not write is refused, not ignored', () => withDir(async (dir) => {
+  const file = path.join(dir, 'r.json');
+  writeFileSync(`${file}.lock`, '');
+  chmodSync(`${file}.lock`, 0o444);
+  const r = await claim(dir, file, 'w1').done;
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /cannot lock .*r\.json\.lock: .*permission denied.*; nothing was written, make it an empty file/);
+  assert.ok(!existsSync(file));
+}));
+
+test('a folder in the place of the lock file is refused, without advice to try again', () => withDir(async (dir) => {
+  const file = path.join(dir, 'r.json');
+  mkdirSync(`${file}.lock`);
+  const r = await claim(dir, file, 'w1').done;
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /cannot lock .*; nothing was written, make it an empty file/);
+  assert.ok(!existsSync(file));
+}));
 
 test('the lock is released when the work inside it throws', () => withDir(async (dir) => {
   const { withRegistryLock } = await import('./lib/registry-lock.mjs');

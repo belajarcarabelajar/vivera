@@ -559,6 +559,34 @@ pre {
   display: none;
 }
 
+/* On a small screen the bar would cover the boxes it explains, so the caption
+   keeps three lines and scrolls. */
+@media (max-width: 40rem), (max-height: 30rem) {
+  .stepper-bar {
+    gap: 0.25rem;
+    padding: 0.5rem;
+  }
+
+  .stepper-bar button {
+    padding: 0 0.625rem;
+    font-size: 0.875rem;
+  }
+
+  .stepper-count {
+    flex: 1 1 100%;
+    order: 1;
+    font-size: 0.75rem;
+  }
+
+  .stepper-caption {
+    order: 2;
+    max-height: 4.5em;
+    overflow-y: auto;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+}
+
 .stepper .is-step-off {
   opacity: 0.2;
 }

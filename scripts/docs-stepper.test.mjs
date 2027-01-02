@@ -209,6 +209,56 @@ function names(node) {
   return [node.localName, ...node.children.flatMap(names)];
 }
 
+describe('stepScroll in docs.js', () => {
+  const stepScroll = loadDocsJs().viveraDocs?.stepScroll;
+  // The part of a phone screen above the caption bar.
+  const view = { top: 0, bottom: 460, left: 16, right: 344 };
+  const box = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
+  const moved = (boxes, by) => boxes.map((b) => box(b.left - by.right, b.top - by.down, b.right - b.left, b.bottom - b.top));
+  const inside = (b) => b.top >= view.top && b.bottom <= view.bottom && b.left >= view.left && b.right <= view.right;
+
+  test('a step that already shows in full does not move', () => {
+    expect(stepScroll([box(40, 10, 100, 80), box(60, 200, 120, 90)], view)).toEqual({ down: 0, right: 0 });
+  });
+
+  test('a step that fits ends up in full above the bar, also when only its last box was hidden', () => {
+    const boxes = [box(200, 300, 118, 120), box(360, 480, 118, 100)];
+    const by = stepScroll(boxes, view);
+    expect(moved(boxes, by).every(inside)).toBe(true);
+  });
+
+  test('a step larger than the view starts at its top left box', () => {
+    const boxes = [box(-100, -700, 118, 120), box(-90, -100, 400, 400)];
+    const after = moved(boxes, stepScroll(boxes, view));
+    expect(inside(after[0])).toBe(true);
+    expect(after[0].top).toBeLessThan(20);
+  });
+});
+
+describe('arrowStep in docs.js', () => {
+  const arrowStep = loadDocsJs().viveraDocs?.arrowStep;
+  const wide = { nodeType: 1, tagName: 'DIV', scrollWidth: 640, clientWidth: 328 };
+  const full = { nodeType: 1, tagName: 'DIV', scrollWidth: 328, clientWidth: 328 };
+  const button = { nodeType: 1, tagName: 'BUTTON' };
+
+  test('the arrows are left to the browser while the diagram frame has focus and can pan', () => {
+    expect(arrowStep({ key: 'ArrowRight', target: wide }, wide)).toBe(0);
+    expect(arrowStep({ key: 'ArrowLeft', target: wide }, wide)).toBe(0);
+  });
+
+  test('the arrows change the step from a button, and from a frame that has nothing to pan', () => {
+    expect(arrowStep({ key: 'ArrowRight', target: button }, wide)).toBe(1);
+    expect(arrowStep({ key: 'ArrowLeft', target: button }, wide)).toBe(-1);
+    expect(arrowStep({ key: 'ArrowRight', target: full }, full)).toBe(1);
+  });
+
+  test('other keys, a held modifier and a text field do nothing', () => {
+    expect(arrowStep({ key: 'Enter', target: button }, wide)).toBe(0);
+    expect(arrowStep({ key: 'ArrowRight', ctrlKey: true, target: button }, wide)).toBe(0);
+    expect(arrowStep({ key: 'ArrowRight', target: { nodeType: 1, tagName: 'INPUT' } }, wide)).toBe(0);
+  });
+});
+
 describe('sanitizeSvg in docs.js', () => {
   const sanitizeSvg = loadDocsJs().viveraDocs?.sanitizeSvg;
 

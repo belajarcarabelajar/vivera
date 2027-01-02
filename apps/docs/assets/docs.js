@@ -243,6 +243,29 @@
     return { on: on, off: off };
   }
 
+  // How far to scroll so that a step's lit boxes show inside the view. A group
+  // that fits is centred; a larger one starts at its first edge.
+  function stepScroll(boxes, view) {
+    function shift(first, last, from, to) {
+      if (first >= from && last <= to) return 0;
+      return last - first <= to - from ? (first + last - from - to) / 2 : first - from - 8;
+    }
+    function edge(pick, side) { return pick.apply(null, boxes.map(function (b) { return b[side]; })); }
+    return {
+      down: shift(edge(Math.min, 'top'), edge(Math.max, 'bottom'), view.top, view.bottom),
+      right: shift(edge(Math.min, 'left'), edge(Math.max, 'right'), view.left, view.right)
+    };
+  }
+
+  // 1 for the next step, -1 for the previous one, 0 when the key is not ours.
+  // A focused diagram that can pan keeps its arrows for panning.
+  function arrowStep(event, figure) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return 0;
+    if (isTypingTarget(event.target)) return 0;
+    if (event.target === figure && figure.scrollWidth > figure.clientWidth) return 0;
+    return event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+  }
+
   // The source the browser would pick right now: the first <source> whose
   // media matches, else the img. Not currentSrc: right after a theme change it
   // still names the file of the old theme.
@@ -307,10 +330,10 @@
 
   function stepperLabels(n) {
     return isIndonesian()
-      ? { prev: 'Sebelumnya', next: 'Berikutnya', all: 'Tampilkan semua',
+      ? { prev: 'Sebelumnya', next: 'Berikutnya', all: 'Semua',
           group: 'Langkah demi langkah', count: function (k) { return 'Langkah ' + k + ' dari ' + n; },
           none: 'Semua ' + n + ' langkah' }
-      : { prev: 'Previous', next: 'Next', all: 'Show all',
+      : { prev: 'Previous', next: 'Next', all: 'All',
           group: 'Step by step', count: function (k) { return 'Step ' + k + ' of ' + n; },
           none: 'All ' + n + ' steps' };
   }
@@ -398,13 +421,17 @@
       Array.prototype.forEach.call(item.childNodes, function (n) {
         caption.appendChild(n.cloneNode(true));
       });
-      var first = split.on.length ? keyed[split.on[0]][0] : null;
-      if (scroll && first) {
-        var box = first.getBoundingClientRect();
-        var view = figure.getBoundingClientRect();
-        if (box.top < 0 || box.bottom > window.innerHeight - bar.offsetHeight || box.left < view.left || box.right > view.right) {
-          first.scrollIntoView({ block: 'center', inline: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-        }
+      caption.scrollTop = 0;
+      var boxes = split.on.filter(function (k) { return NODE_KEY.test(k); })
+        .map(function (k) { return keyed[k][0].getBoundingClientRect(); });
+      if (scroll && boxes.length) {
+        var frame = figure.getBoundingClientRect();
+        var by = stepScroll(boxes, { top: 0, bottom: window.innerHeight - bar.offsetHeight, left: frame.left, right: frame.right });
+        var behavior = reduceMotion.matches ? 'auto' : 'smooth';
+        // scrollTo, also for a distance of 0: it replaces a scroll that a quick
+        // second press would otherwise add to.
+        figure.scrollTo({ left: figure.scrollLeft + by.right, behavior: behavior });
+        window.scrollTo({ top: window.scrollY + by.down, behavior: behavior });
       }
     }
 
@@ -446,11 +473,9 @@
     next.addEventListener('click', function () { go(current + 1); });
     all.addEventListener('click', function () { go(-1); });
     root.addEventListener('keydown', function (event) {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (isTypingTarget(event.target)) return;
-      if (event.key === 'ArrowLeft' && current > 0) go(current - 1);
-      else if (event.key === 'ArrowRight') go(current + 1);
-      else return;
+      var by = arrowStep(event, figure);
+      if (!by || current + by < 0) return;
+      go(current + by);
       event.preventDefault();
     });
 
@@ -480,7 +505,7 @@
 
   // The one test seam: scripts/docs-stepper.test.mjs and docs-theme.test.mjs
   // evaluate this file with a stub window and read the helpers from here.
-  window.viveraDocs = { stepTargets: stepTargets, sanitizeSvg: sanitizeSvg, heroSrc: heroSrc };
+  window.viveraDocs = { stepTargets: stepTargets, stepScroll: stepScroll, arrowStep: arrowStep, sanitizeSvg: sanitizeSvg, heroSrc: heroSrc };
 
   function init() {
     wrapTables();

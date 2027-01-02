@@ -108,7 +108,7 @@ test('the skill asks for one fresh look at visible or audible work before the do
     assert.ok(rule.includes(part), part);
   }
   const detail = read('skills/vivera-ship/references/01-engineering-gates.md').split('### Fresh Look\n')[1]?.split('\n### ')[0] ?? '';
-  for (const part of ['signed in, real data, real length', 'starts with an empty context', 'in every card, column, and row', "never the maker's summary", 'every leak or gap', 'or says none', 'no second round unless', 'was not looked at', 'explicit user request', 'unmeasured']) {
+  for (const part of ['signed in, real data, real length', 'in every card, column, and row', "never the maker's summary", 'every leak or gap', 'or says none', 'no second round unless', 'was not looked at', 'explicit user request', 'unmeasured']) {
     assert.ok(detail.includes(part), part);
   }
 });

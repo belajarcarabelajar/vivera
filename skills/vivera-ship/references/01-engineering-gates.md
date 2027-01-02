@@ -43,12 +43,12 @@
 ### Fresh Look
 For work a person sees or hears (page, image, slide, video, audio), before the done message:
 1. Dispatch one agent that did not make the result. It looks at it once, at full size, in the state the owner will see it in (signed in, real data, real length). Give it only the request and the artifact, never the maker's summary.
-2. It names every overlap, cut-off, empty area, uneven spacing, and wrong character, and for sound every leak or gap, or says none.
+2. It names every overlap, cut-off, uneven spacing, and wrong character, and the empty area in every card, column, and row, and for sound every leak or gap, or says none.
 3. The maker fixes what is named. There is no second round unless something was named.
 4. When nothing can render the result, the final message says it was not looked at.
 
 This is one look at one artifact, not a browser suite: those still run only on an explicit user request (see above).
-Basis: in 4 of 5 sessions that called a faulty result done, the maker had opened images of its work and still missed the defect (own session sample, 2026-12-24); the effect of the fresh look is unmeasured.
+Basis: in five own sessions that called a faulty result done, the defect was visible in an opened picture in three; the others had not opened that section, had looked only signed out, or had not listened. In own tests on 11 real cases, agents given the right picture named most defects: the maker as many as a second agent, and a session of 280k tokens as many as a short one. On pictures from three of those sessions, empty areas were named 4 of 6 times when the agent was told to look for defects and 0 of 6 times otherwise (2027-01-02). The effect in real sessions is unmeasured.
 
 ### Security, Compatibility & Operations
 - Treat authentication, authorization, input validation, secret handling, dependency changes, and sensitive data flows as explicit review surfaces.

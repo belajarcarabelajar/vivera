@@ -5,7 +5,7 @@ category: pipeline
 slug: execution-model
 order: 2
 source: docs/guide/pipeline-execution-model.md
-source_hash: "c639cef9dbcd"
+source_hash: "5659c6ee6150"
 ---
 
 <a id="execution-model-subagent-first-high-fan-out"></a>
@@ -18,4 +18,4 @@ Secara default, eksekusi berjalan melalui subagent. Agent induk berperan sebagai
 - **Kumpulkan dan sintesis:** laporan subagent adalah masukan, bukan kesimpulan. Agent induk menghapus duplikat, menyelesaikan konflik berdasarkan bukti, memverifikasi ulang setiap klaim lewat diff/log/status exit, dan menggabungkan satu hasil sebelum melanjutkan.
 - **Gerbang audit:** setiap chunk yang sudah diintegrasikan harus lolos audit diff oleh agent induk sebelum dihitung selesai. Chunk yang merah dipecah ulang dan dikirim ulang sendirian.
 
-Eksekusi inline hanya ada sebagai pengecualian yang terdokumentasi, bukan default.
+Tugas yang kecil dan jelas lewat jalur ringan: satu desain, satu persetujuan, dan tanpa subagent untuk penulisannya. Di luar jalur ringan, eksekusi inline butuh alasan yang dinyatakan.

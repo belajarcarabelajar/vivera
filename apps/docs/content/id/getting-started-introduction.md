@@ -5,7 +5,7 @@ category: getting-started
 slug: introduction
 order: 1
 source: README.md
-source_hash: "0196157014b2"
+source_hash: "502cdbb734f0"
 ---
 
 <p align="center">
@@ -16,9 +16,17 @@ source_hash: "0196157014b2"
 
 Pipeline skill yang memandu agent coding AI melalui seluruh siklus hidup rekayasa perangkat lunak: **Ide -> Desain -> Plan -> Gerbang Persetujuan Manusia -> TDD -> Debugging Sistematis -> Orkestrasi Subagent -> Verifikasi -> Penyelesaian -> Debt Sweep Penutupan Sesi (penyisiran utang)**.
 
-- **Empat komponen bergerbang.** Brainstorming → Penulisan Plan → TDD → Verifikasi, dengan gerbang persetujuan manusia di antara setiap komponen, ditambah jalur **Deep Research** yang hanya berjalan ketika sebuah keputusan bergantung pada informasi yang tidak ada di codebase. Pipeline sub-agent yang menjalankan pekerjaan ini wajib, bukan sekadar rekomendasi.
+- **Empat komponen bergerbang.** Brainstorming → Penulisan Plan → TDD → Verifikasi, dengan gerbang persetujuan manusia di antara setiap komponen, ditambah jalur **Deep Research** yang hanya berjalan ketika sebuah keputusan bergantung pada informasi yang tidak ada di codebase. Pekerjaan yang lebih besar dibagi ke beberapa subagent. Tugas yang kecil dan jelas lewat jalur ringan: satu desain, satu persetujuan, dan tanpa subagent untuk penulisannya.
 - **Satu sumber kebenaran.** `VIVERA.md` menjaga invarian kontekstual, batasan keamanan, dan gerbang persetujuan manusia tetap terlihat sepanjang run.
 - **Verifikasi adalah gerbang terakhir, bukan langkah terakhir.** Setelah plan berstatus `Done 100%` (kecuali task terminal seperti render atau deploy, yang dijalankan sekali setelah sweep) dan buktinya hijau, agent memanen setiap item dari sesi itu yang sempat diperhatikan tetapi belum ditutup, memeringkat 3-5 tindak lanjut yang bisa diselesaikan saat itu juga, lalu menanyakannya sebagai kotak centang multi-select di widget prompt milik harness sendiri. Sesi berakhir tanpa utang coding yang belum diperiksa.
+
+## Kapan Memakainya
+
+Pakai Vivera untuk pekerjaan yang panjang, berisiko, atau berakhir menjadi pull request: fitur baru, bug yang penyebabnya belum diketahui, perubahan pada data, pembayaran, atau keamanan, dan pekerjaan yang akan dilanjutkan sesi lain.
+
+Tidak perlu memakainya untuk pertanyaan, perubahan satu baris, atau percobaan yang akan dibuang. Di situ agent tanpa Vivera lebih murah, dan dalam uji kecil kami kodenya sama baiknya.
+
+Yang ditambahkan Vivera adalah cara kerjanya: agent menunjukkan desain dan menunggu persetujuanmu, menyebut perintah dan exit code di balik setiap klaim, tidak menulis baris atribusi di commit, dan membagi pekerjaan yang terpisah ke beberapa subagent.
 
 ## Instalasi
 

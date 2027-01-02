@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -129,6 +130,45 @@ test('the backfill script is idempotent: a second run finds nothing to do', () =
   const after = plans().map((f) => fs.readFileSync(path.join(PLANS_DIR, f), 'utf8'));
   assert.deepEqual(after, before, 'a dry run must not touch a file');
 });
+
+// A copy of scripts/ with one plan, so the script never sees this machine's own plans. The plan
+// touches a pipe: the scan stops there, after it read the plan, until the pipe is closed.
+function copyWithPlan(body) {
+  const root = fs.mkdtempSync(path.join(tmpdir(), 'backfill-lock-'));
+  try {
+    fs.cpSync(path.join(ROOT, 'scripts'), path.join(root, 'scripts'), { recursive: true });
+    const plan = path.join(root, 'docs', 'code-plan', 'plans', 'p.md');
+    fs.mkdirSync(path.dirname(plan), { recursive: true });
+    fs.writeFileSync(plan, [
+      '---', 'schema: ultra-plan/v1', 'plan_id: p', 'status: Approved', 'tasks:', '  - id: T1', '    depends_on: []',
+      '    files: { create: [], modify: ["scripts/x.mjs"], test: [] }', '---', '', '### Task T1: work', '', '- [ ] Step 1: run it', '',
+    ].join('\n'));
+    const state = path.join(root, 'state');
+    // `during` is a shell command that runs in the middle of the scan.
+    const run = (during) => spawnSync('sh', ['-c',
+      'mkfifo scripts/pipe.mjs; (exec 3> scripts/pipe.mjs; eval "$DURING") & "$BUN" scripts/backfill-plan-impacts.mjs; code=$?; wait; exit $code',
+    ], { cwd: root, encoding: 'utf8', timeout: 60000, env: { ...process.env, BUN: process.execPath, DURING: during, VIVERA_CLOSEOUT_STATE: state } });
+    body({ plan, state, run });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('a tick made while the repository is scanned is kept, and the plan is named', () => copyWithPlan(({ plan, run }) => {
+  const ticked = fs.readFileSync(plan, 'utf8').replace('- [ ]', '- [x]');
+  const r = run("sed 's/- \\[ \\]/- [x]/' docs/code-plan/plans/p.md > edited && mv edited docs/code-plan/plans/p.md");
+  assert.equal(fs.readFileSync(plan, 'utf8'), ticked, r.stdout + r.stderr);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /p\.md: changed during the scan.*run the command again/);
+  assert.match(r.stdout, /0 task\(s\) across 0 plan\(s\) changed/);
+}));
+
+test('a plan that did not change is written, under the lock that plan ticks use', () => copyWithPlan(({ plan, state, run }) => {
+  const r = run(':');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(fs.readFileSync(plan, 'utf8'), /^    impacts: \[/m);
+  assert.ok(fs.existsSync(path.join(state, 'plan-files.lock')), 'the plan was written without the lock');
+}));
 
 function allJsFiles() {
   const out = [];

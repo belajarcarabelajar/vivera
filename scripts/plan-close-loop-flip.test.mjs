@@ -198,6 +198,7 @@ test('flip: plans gitignored in their repository are written in place with no gi
   assert.equal(sh(fx.repo, 'rev-parse', 'HEAD'), head);
   assert.equal(rec.of('gh').length, 0);
   assert.deepEqual(rec.of('sync').map((e) => e.file), [fx.file]);
+  assert.ok(existsSync(path.join(fx.stateDir, 'plan-files.lock')), 'the plan was written without the lock');
 });
 
 test('flip: a gitignored plan that changes while it is measured is skipped, and keeps the change', () => {

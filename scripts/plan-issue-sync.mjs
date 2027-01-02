@@ -725,13 +725,13 @@ function main(argv) {
 
   if (!opts.check && !opts.dryRun && next !== cfg) {
     try {
-      for (const { key, kept, own } of saveRows(cfg, next, configPath)) {
+      for (const clash of saveRows(cfg, next, configPath)) {
         failed++;
-        console.error(`❌ ${key}: another session recorded ${kept} for this plan during this run, and that record is kept; close ${own} if it is a duplicate.`);
+        console.error(`❌ ${clash}`);
       }
     } catch (e) {
       failed++;
-      console.error(`❌ GitHub is up to date, but ${path.basename(configPath)} is not: ${e.message}. The next run finds the issues this one filed.`);
+      console.error(`❌ this run changed GitHub, but ${path.basename(configPath)} does not have its records: ${e.message}. The next run finds the issues this one filed.`);
     }
   }
   if (opts.check) {

@@ -147,7 +147,7 @@ export function flipRepo({ repoRoot, plans, deps, now = Date.now() }) {
     }
     // Measuring takes minutes, and r.text is built from the plan as it was before.
     const written = withPlanLock(() => {
-      if (readFileSync(file, 'utf8') !== r.before) return false;
+      if (!existsSync(file) || readFileSync(file, 'utf8') !== r.before) return false;
       writeFileSync(file, r.text);
       return true;
     });

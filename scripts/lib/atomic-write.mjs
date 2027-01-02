@@ -8,9 +8,9 @@
 // Three files in this repository are live coordination state, all of them
 // gitignored, all of them written by a bare `writeFileSync`:
 //
-//   scripts/pr-registry.mjs:150      pr.registry.json    — which session owns which branch/worktree
-//   scripts/plan-issue-sync.mjs:137  plan.issues.json    — the plan ⇄ GitHub issue mapping
-//   scripts/plan-mark-done.mjs:561   <plan>.md           — the durable plan record itself
+//   scripts/pr-registry.mjs            pr.registry.json    — which session owns which branch/worktree
+//   scripts/lib/plan-issues-store.mjs  plan.issues.json    — the plan ⇄ GitHub issue mapping
+//   scripts/plan-mark-done.mjs         <plan>.md           — the durable plan record itself
 //
 // `writeFileSync` opens the target with O_TRUNC and then writes. A crash, an
 // OOM kill, a full disk, or a Ctrl-C in that window leaves a truncated JSON file

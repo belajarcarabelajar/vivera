@@ -63,23 +63,32 @@ export function saveConfig(cfg, configPath = DEFAULT_CONFIG) {
 
 const issueOf = (row) => (row?.number ? `${row.repo}#${row.number}` : null);
 
+// The key holds no repository, so the other record can be of another repository's plan.
+function clashLine(key, kept, own, configPath) {
+  const [theirs, ours] = [kept, own].map((issue) => String(issue).split('#')[0].toLowerCase());
+  const fix = theirs === ours
+    ? `close ${own} if it is a duplicate`
+    : `it is another repository's plan with the same path, so rename this plan file and record ${own} under the new path in ${path.basename(configPath)} by hand`;
+  return `${key}: another session recorded ${kept} during this run, and that record is kept; ${fix}.`;
+}
+
 /**
  * Adds the records that differ between `before` and `after` to the file as it is now, so what other
  * sessions wrote while this one talked to GitHub stays. A record that another session meanwhile
- * pointed at another issue is not replaced: it comes back as `{ key, kept, own }`.
+ * pointed at another issue is not replaced: a line that says so, with the fix, comes back.
  */
 export function saveRows(before, after, configPath) {
-  const conflicts = [];
+  const clashes = [];
   withRegistryLock(configPath, () => {
     const now = loadConfig(configPath);
     for (const [key, row] of Object.entries(after.issues)) {
       const old = before.issues[key];
       if (row === old) continue;
       const [kept, own] = [issueOf(now.issues[key]), issueOf(row)];
-      if (kept && kept !== own && kept !== issueOf(old)) conflicts.push({ key, kept, own });
+      if (kept && kept !== own && kept !== issueOf(old)) clashes.push(clashLine(key, kept, own, configPath));
       else now.issues[key] = row;
     }
     saveConfig(now, configPath);
   });
-  return conflicts;
+  return clashes;
 }

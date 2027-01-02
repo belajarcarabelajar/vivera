@@ -14,8 +14,8 @@ import { withRegistryLock } from './registry-lock.mjs';
 // dup-defs: allow telegram-ask's stateDir resolves its own env var and runtime dir
 export const stateDir = () => process.env.VIVERA_CLOSEOUT_STATE || path.join(homedir(), '.local', 'state', 'vivera-closeout');
 
-// One writer of plan files at a time, for every repository. The lock file lives here and not beside
-// the plan, where git would list it as untracked. Hold it only to read, change and write.
+// One process at a time ticks or closes a plan, in any repository. The lock file lives here and not
+// beside the plan, where git would list it as untracked. Hold it only to read, change and write.
 export function withPlanLock(fn) {
   mkdirSync(stateDir(), { recursive: true });
   return withRegistryLock(path.join(stateDir(), 'plan-files'), fn);

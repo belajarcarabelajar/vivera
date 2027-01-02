@@ -4,13 +4,10 @@
 // repository that rewrites a plan file, so every test here is written as a
 // question about bytes: which lines changed, and which must not have.
 //
-// Why a diff and not a spot check: the acceptance criterion is that the other
-// task's lines are BYTE-IDENTICAL afterwards. Asserting one line survived proves
-// nothing about the twelve lines nobody looked at, so `ticks only the step lines
-// of the named task` computes the full line-by-line diff and asserts that the
-// changed set is exactly the expected set. A new heuristic that quietly starts
-// ticking the section-8 backlog or a `- [ ]` mentioned mid-sentence shows up as a
-// line in that diff, not as a subtle later surprise in a 271-file publish.
+// Why a diff and not a spot check: the other task's lines must be BYTE-IDENTICAL
+// afterwards. So `ticks only the step lines of the named task` computes the full
+// line-by-line diff and asserts that the changed set is exactly the expected set.
+// A tick in the section 8 backlog shows there.
 //
 // Every fixture is built inline under the system temp dir. Nothing here reads or
 // writes the real plans directory, the Obsidian vault, or git.
@@ -19,7 +16,7 @@
 // does it: the contract under test is an exit code plus a file on disk, and an
 // in-process call cannot prove the process exits 2 on a bad flag.
 
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -36,6 +33,9 @@ import * as md from './plan-mark-done.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(ROOT, 'scripts', 'plan-mark-done.mjs');
+// The lock goes here, never in this machine's own state folder.
+const STATE = mkdtempSync(path.join(tmpdir(), 'plan-mark-done-state-'));
+after(() => rmSync(STATE, { recursive: true, force: true }));
 
 // ---------- fixtures ----------
 
@@ -161,6 +161,7 @@ function run(args, { input } = {}) {
   const r = spawnSync(process.execPath, [CLI, ...args], {
     cwd: ROOT,
     encoding: 'utf8',
+    env: { ...process.env, VIVERA_CLOSEOUT_STATE: STATE },
     input,
   });
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };

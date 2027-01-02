@@ -1,6 +1,6 @@
 // scripts/lib/registry-lock.mjs
 //
-// One writer of a shared file at a time: the PR registry, plan.issues.json, and the plan files.
+// One writer of a shared file at a time: the PR registry, plan.issues.json, and plan ticks.
 // The kernel holds the lock, through an SQLite write transaction on `<file>.lock`, and releases
 // it when the process ends, also after a crash or SIGKILL. So no stale lock exists and nothing has
 // to guess whether a holder is still alive: the file on disk means nothing by itself. It stays

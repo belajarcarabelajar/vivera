@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { loadConfig, saveConfig, saveRows } from './lib/plan-issues-store.mjs';
 
 const SYNC = path.join(import.meta.dir, 'plan-issue-sync.mjs');
 const MARK = path.join(import.meta.dir, 'plan-mark-done.mjs');
@@ -42,15 +43,39 @@ function start(args, env = {}) {
   return { child, done };
 }
 
+// A process stopped in the middle of a write: it holds the lock of `locked` until it is killed.
+async function holder(dir, locked) {
+  const script = path.join(dir, 'holder.mjs');
+  writeFileSync(script, `import { writeSync } from 'node:fs';
+import { withRegistryLock } from ${JSON.stringify(LOCK)};
+withRegistryLock(${JSON.stringify(locked)}, () => {
+  writeSync(1, 'held');
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+});
+`);
+  const h = start([script]);
+  const held = await Promise.race([h.done, new Promise((resolve) => h.child.stdout.once('data', (d) => resolve(String(d))))]);
+  assert.equal(held, 'held');
+  return h;
+}
+
+// Settles only after the holder is killed, or the write did not wait for the lock.
+async function waitsFor(h, work) {
+  const first = await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 2000, 'waiting'))]);
+  h.child.kill('SIGKILL');
+  assert.equal(first, 'waiting', 'it wrote while another process held the lock');
+  return work;
+}
+
 function syncFixture(dir, plans) {
   for (const d of ['.git', PLANS, 'barrier']) mkdirSync(path.join(dir, d), { recursive: true });
   const gh = path.join(dir, 'gh');
   writeFileSync(gh, GH, { mode: 0o755 });
   const config = path.join(dir, 'plan.issues.json');
-  writeFileSync(config, JSON.stringify({ version: 1, projects: { p: 'u/r' }, issues: {} }));
+  writeFileSync(config, JSON.stringify({ version: 1, projects: { p: 'u/r', other: 'u/other' }, issues: {} }));
   for (const id of plans) writeFileSync(path.join(dir, PLANS, `${id}.md`), `---\nplan_id: ${id}\nstatus: Draft\n---\n\n# Plan ${id}\n`);
-  const sync = (id, { together = 1, onCreate = ':' } = {}) => start(
-    [SYNC, path.join(dir, PLANS, `${id}.md`), '--config', config, '--repo-root', dir, '--project', 'p'],
+  const sync = (id, { together = 1, onCreate = ':', project = 'p' } = {}) => start(
+    [SYNC, path.join(dir, PLANS, `${id}.md`), '--config', config, '--repo-root', dir, '--project', project],
     { GH_BIN: gh, BARRIER: path.join(dir, 'barrier'), TOGETHER: String(together), ON_CREATE: onCreate },
   ).done;
   return { config, sync, read: () => JSON.parse(readFileSync(config, 'utf8')) };
@@ -86,12 +111,37 @@ test('two sessions that file an issue for the same plan: the first record stays,
   assert.match(told.out, new RegExp(`u/r#${first}.*is kept.*close u/r#${own}`));
 }), 60000);
 
+test('two repositories with a plan at the same path: neither is told to close its own issue', () => withDir(async (dir) => {
+  const fx = syncFixture(dir, ['a']);
+  const results = await Promise.all(['p', 'other'].map((project) => fx.sync('a', { together: 2, project })));
+  assert.deepEqual(results.map((r) => r.code).sort(), [0, 1], results.map((r) => r.out).join('\n'));
+  const told = results.find((r) => r.code === 1).out;
+  assert.match(told, /is kept; it is another repository's plan with the same path, so rename this plan file/);
+  assert.doesNotMatch(told, /close/);
+}), 60000);
+
+test('a save waits for a running writer, and goes on when that writer is killed', () => withDir(async (dir) => {
+  const fx = syncFixture(dir, ['a']);
+  const r = await waitsFor(await holder(dir, fx.config), fx.sync('a'));
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(Object.keys(fx.read().issues), [`${PLANS}/a.md`]);
+}), 60000);
+
+test('a record from before the repo field is updated, not taken for the work of another session', () => withDir(async (dir) => {
+  const file = path.join(dir, 'plan.issues.json');
+  const before = { projects: { p: 'u/r' }, issues: { 'a.md': { number: 5, state: 'open' } } };
+  saveConfig(before, file);
+  const row = { number: 5, repo: 'u/r', state: 'closed' };
+  assert.deepEqual(saveRows(before, { ...before, issues: { 'a.md': row } }, file), []);
+  assert.deepEqual(loadConfig(file).issues, { 'a.md': row });
+}));
+
 test('a sync that cannot save says that GitHub is ahead of the file', () => withDir(async (dir) => {
   const fx = syncFixture(dir, ['a']);
   mkdirSync(`${fx.config}.lock`);
   const r = await fx.sync('a');
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /GitHub is up to date, but plan\.issues\.json is not.*The next run finds/s);
+  assert.match(r.out, /this run changed GitHub, but plan\.issues\.json does not have its records.*The next run finds/s);
   assert.deepEqual(fx.read().issues, {});
 }), 60000);
 
@@ -122,23 +172,10 @@ test('twelve sessions that tick one plan at the same moment all keep their tick'
 test('a tick waits for a running writer, and goes on when that writer is killed', () => withDir(async (dir) => {
   const state = path.join(dir, 'state');
   mkdirSync(state);
-  const script = path.join(dir, 'holder.mjs');
-  writeFileSync(script, `import { writeSync } from 'node:fs';
-import { withRegistryLock } from ${JSON.stringify(LOCK)};
-withRegistryLock(${JSON.stringify(path.join(state, 'plan-files'))}, () => {
-  writeSync(1, 'held');
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
-});
-`);
-  const h = start([script]);
-  const held = await Promise.race([h.done, new Promise((resolve) => h.child.stdout.once('data', (d) => resolve(String(d))))]);
-  assert.equal(held, 'held');
+  const h = await holder(dir, path.join(state, 'plan-files'));
   const file = planFile(dir);
   const tick = start([MARK, file, '--task', 'T1'], { VIVERA_CLOSEOUT_STATE: state }).done;
-  const first = await Promise.race([tick, new Promise((resolve) => setTimeout(resolve, 2000, 'waiting'))]);
-  h.child.kill('SIGKILL');
-  assert.equal(first, 'waiting', 'the tick wrote while another process held the lock');
-  const r = await tick;
+  const r = await waitsFor(h, tick);
   assert.equal(r.code, 0, r.out);
   assert.equal(openBoxes(file), IDS.length - 1);
   assert.ok(existsSync(path.join(state, 'plan-files.lock')));

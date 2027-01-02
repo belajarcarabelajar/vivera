@@ -36,7 +36,8 @@
 //
 // Usage:
 //   bun scripts/backfill-plan-impacts.mjs --dry-run   report, write nothing
-//   bun scripts/backfill-plan-impacts.mjs             rewrite in place
+//   bun scripts/backfill-plan-impacts.mjs             rewrite in place; exit 1 when a plan changed
+//                                                     during the scan: it is left alone, run again
 //
 // REVERT: `git checkout docs/code-plan/plans/` in a checkout that tracks it, or
 // restore from `<plan>.md.bak` in one that does not. The script itself is
@@ -46,6 +47,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractFrontmatter, parseUltraPlanYaml } from './ultra-plan-runner.mjs';
+import { writeFileAtomic } from './lib/atomic-write.mjs';
+import { withPlanLock } from './lib/closeout-state.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLANS_DIR = path.join(ROOT, 'docs', 'code-plan', 'plans');
@@ -240,6 +243,7 @@ globalThis.__tracked = trackedFiles();
 const files = fs.readdirSync(PLANS_DIR).filter((f) => f.endsWith('.md')).sort();
 let changedPlans = 0;
 let changedTasks = 0;
+let skipped = 0;
 
 for (const f of files) {
   const full = path.join(PLANS_DIR, f);
@@ -258,16 +262,25 @@ for (const f of files) {
     process.exit(1);
   }
 
-  changedTasks += missing.length;
-  changedPlans++;
   if (dryRun) {
     console.log(`would rewrite ${f}: ${missing.length} task(s)`);
   } else {
-    // Atomic write with a backup, same helper the rest of the tooling uses.
-    const { writeFileAtomic } = await import('./lib/atomic-write.mjs');
-    writeFileAtomic(full, next, { keepBackup: true });
+    // The scan above takes long enough for another session to tick or edit this plan.
+    const written = withPlanLock(() => {
+      if (!fs.existsSync(full) || fs.readFileSync(full, 'utf8') !== source) return false;
+      writeFileAtomic(full, next, { keepBackup: true });
+      return true;
+    });
+    if (!written) {
+      skipped++;
+      console.error(`❌ ${f}: changed during the scan, so it is left alone; run the command again`);
+      continue;
+    }
     console.log(`✅ ${f}: ${missing.length} task(s) given impacts`);
   }
+  changedTasks += missing.length;
+  changedPlans++;
 }
 
 console.log(`\n${changedTasks} task(s) across ${changedPlans} plan(s) ${dryRun ? 'would change' : 'changed'}.`);
+if (skipped > 0) process.exitCode = 1;

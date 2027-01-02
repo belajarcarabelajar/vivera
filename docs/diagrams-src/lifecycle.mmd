@@ -1,16 +1,16 @@
 flowchart TD
     accTitle: Vivera execution lifecycle
-    accDescr: A request is classified as Spike, Bounded, or Architectural. All paths converge on brainstorming and a visual implementation plan gated by human approval, then route to TDD, systematic debugging, or subagent orchestration with chunk-fan-out-gather-audit loop, pass a verification gate and git hygiene, and close with a session-close debt sweep. A deep research path can inject evidence at any design phase. Compaction preserves state across context resets.
+    accDescr: A request is classified as Spike, Bounded, or Architectural. A small, low-risk Bounded change takes the light path: a short design, one human approval, a test first, and a final report, with no plan file. All other work reaches a visual implementation plan gated by human approval, then routes to TDD, systematic debugging, or subagent orchestration with chunk-fan-out-gather-audit loop, passes a verification gate and git hygiene, and closes with a session-close debt sweep. A deep research path can inject evidence at any design phase. Compaction preserves state across context resets.
 
     Start(["🎯 User Request / Intent"]) --> Classify{"1️⃣ Task\nClassification"}
 
     Classify -->|Spike| PathSpike["🔬 Exploratory Spike\n& Hypothesis Testing"]
-    Classify -->|Bounded < 2 files| PathBounded["⚡ Bounded Direct Fix"]
+    Classify -->|Bounded| PathBounded["⚡ Bounded Change\nto an existing flow"]
     Classify -->|Architectural| PathArch["🏗️ Architectural\nDesign & Brainstorming"]
 
     PathSpike --> DesignReport["📋 Spike Report\n& Recommendations"]
     PathArch --> Brainstorm["🧠 2️⃣ Brainstorming\nAlternatives · Trade-offs · Spec lock"]
-    PathBounded --> WritePlan
+    PathBounded --> LightCheck{"Small and\nlow risk?"}
 
     DesignReport --> Brainstorm
     Brainstorm --> Gate1{{"⏸️ Gate 1\nHuman Approval"}}
@@ -22,7 +22,7 @@ flowchart TD
     DeepResearch --> WritePlan
     ResearchDecision -->|"Codebase sufficient"| WritePlan
 
-    WritePlan["🗺️ 3️⃣ Visual Implementation Plan\nMermaid diagram · Todo checklist · skip_if"] --> HardGate{{"🛑 Gate 2\nHARD HUMAN APPROVAL GATE"}}
+    WritePlan["🗺️ 3️⃣ Visual Implementation Plan\nMermaid diagram · Todo checklist · skip_if\nOne Bounded task: shown in chat, no file"] --> HardGate{{"🛑 Gate 2\nHARD HUMAN APPROVAL GATE"}}
 
     HardGate -->|Revisions Requested| WritePlan
     HardGate -->|Approved| ExecRoute{"Execution\nStrategy"}
@@ -51,5 +51,13 @@ flowchart TD
     AskGate -->|"Items selected"| SweepFix["Execute as real work:\nchunk · subagents · TDD · verify · commit"]
     AskGate -->|"Nothing selected"| Done
     SweepFix --> Done(["✅ Zero-Debt Session\nor Documented Deferral"])
+
+    LightCheck -->|No| WritePlan
+    LightCheck -->|Yes| LightDesign["🪶 Light Path: Short Design\nMermaid diagram · files · test · no plan file"]
+    LightDesign --> LightGate{{"⏸️ Design Gate\nHuman Approval"}}
+    LightGate -->|Revisions| LightDesign
+    LightGate -->|Approved| LightWork["✏️ Failing test first\nSmallest change · run the checks\nno subagents for the writing"]
+    LightWork --> LightDone(["✅ Final Report\nEvidence · not checked · open risks"])
+    LightWork -.->|"A condition stops holding"| WritePlan
 
     Compact["♻️ Compaction / Context Reset\nPersist: state · decisions · evidence\nResume from last verified checkpoint"] -.->|"Continuity"| WritePlan

@@ -44,7 +44,7 @@
       "slug": "execution-lifecycle",
       "order": 1,
       "title": "Execution Lifecycle",
-      "description": "Requests are classified as Spike, Bounded, or Architectural, then pass brainstorming, plan approval, and verification gates before a debt sweep.",
+      "description": "Requests are classified as Spike, Bounded, or Architectural, then take the light path when small and low risk, or pass plan approval and verification gates before a debt sweep.",
       "source": {
         "file": "docs/guide/pipeline-execution-lifecycle.md"
       }

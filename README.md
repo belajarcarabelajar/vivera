@@ -8,9 +8,9 @@
 
 A skill pipeline that guides AI coding agents through the whole software engineering lifecycle: **Idea -> Design -> Plan -> Human Approval Gate -> TDD -> Systematic Debugging -> Subagent Orchestration -> Verification -> Finishing -> Session-Close Debt Sweep**.
 
-- **Four gated components.** Brainstorming → Writing Plans → TDD → Verification, with a human approval gate between each one, plus a **Deep Research** path that runs only when a decision depends on information the codebase does not contain. Larger work is split between subagents. A small, low-risk task takes a light path: one design, one approval, and no subagents for the writing.
+- **Four gated components.** Brainstorming → Writing Plans → TDD → Verification. Nothing is written before a human approves the design. Work with more than one task also gets a written plan, approved before it runs. A **Deep Research** path runs only when a decision depends on information the codebase does not contain. Larger work is split between subagents. A small, low-risk task takes a light path: one design, one approval, and no subagents for the writing.
 - **One source of truth.** `VIVERA.md` keeps contextual invariants, safety constraints, and human-approval gates in view for the whole run.
-- **Verification is the last gate, not the last step.** Once the plan is `Done 100%` (except a terminal task such as a render or deploy, which runs once after the sweep) and the evidence is green, the agent harvests every noticed-but-unclosed item from the session, ranks 3-5 follow-ups that can be finished right now, and asks them as multi-select checkboxes in the harness's own prompt widget. The session ends with zero unexamined coding debt.
+- **Verification is the last gate, not the last step.** On the full path, once the work is done and the evidence is green, the agent harvests every noticed-but-unclosed item from the session, ranks 3-5 follow-ups that can be finished right now, and asks them as multi-select checkboxes in the harness's own prompt widget. The session ends with zero unexamined coding debt. When there is a plan, it must be `Done 100%` first, except a terminal task such as a render or deploy, which runs once after the sweep. A light task has no sweep: its final message names what was not checked and every open risk.
 
 ### When to use it
 

@@ -5,13 +5,13 @@ category: pipeline
 slug: execution-model
 order: 2
 source: docs/guide/pipeline-execution-model.md
-source_hash: "4014fda6d80c"
+source_hash: "226ffdfa4298"
 ---
 
 <a id="execution-model-subagent-first-high-fan-out"></a>
 # Model Eksekusi: Subagent Lebih Dulu, Fan-Out Proporsional
 
-Secara default, eksekusi berjalan melalui subagent. Agent induk berperan sebagai orkestrator: ia memecah pekerjaan menjadi chunk, mengirim satu batch, lalu mengumpulkan dan menyintesis laporan-laporannya.
+Di jalur penuh, eksekusi secara default berjalan melalui subagent. Agent induk berperan sebagai orkestrator: ia memecah pekerjaan menjadi chunk, mengirim satu batch, lalu mengumpulkan dan menyintesis laporan-laporannya.
 
 - **Pemecahan tugas sebelum dispatch:** pekerjaan dipecah menjadi unit terkecil yang dapat diverifikasi secara independen (satu perilaku, satu file, satu rangkaian perintah, satu hipotesis). Unit kecil digabung agar setiap subagent mendapat 15+ turn kerja nyata, karena setiap subagent baru menanggung biaya awal yang besar.
 - **Fan-out proporsional:** tugas satu langkah dikerjakan inline, pekerjaan menengah mendapat 2 sampai 4 subagent, dan 10 sampai 15 hanya bila memang ada chunk saling lepas sebanyak itu (paling banyak 15 yang berjalan bersamaan). Tindak lanjut berurutan memakai ulang subagent yang masih hidup, karena setiap subagent baru membayar lagi prefix startup-nya.

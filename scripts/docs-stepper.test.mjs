@@ -54,15 +54,15 @@ const nodes = mmdNodes(read(MMD));
 const enSteps = steps(read(EN));
 
 describe('lifecycle stepper source contract', () => {
-  test('the Mermaid source defines the 30 lifecycle nodes', () => {
-    expect(nodes.length).toBe(30);
+  test('the Mermaid source defines the 35 lifecycle nodes', () => {
+    expect(nodes.length).toBe(35);
     expect(nodes).toContain('Start');
     expect(nodes).toContain('Compact');
   });
 
-  test('the EN page has an 8-step data-stepper list', () => {
+  test('the EN page has a 9-step data-stepper list', () => {
     expect(enSteps).not.toBeNull();
-    expect(enSteps.length).toBe(8);
+    expect(enSteps.length).toBe(9);
   });
 
   test('every data-nodes id is a node of lifecycle.mmd', () => {
@@ -90,6 +90,34 @@ describe('lifecycle stepper source contract', () => {
   });
 });
 
+// The skill decides the light path by risk and gives Bounded no file count
+// (VIVERA.md, Step 1), so the public pages must say the same.
+describe('the public pages follow the light path of the skill', () => {
+  const PAGES = [MMD, EN, ID, 'README.md', 'apps/docs/content/id/getting-started-introduction.md'];
+
+  for (const rel of PAGES) {
+    test(`${rel} gives Bounded no file count`, () => {
+      expect(read(rel)).not.toMatch(/(fewer than|less than|under|kurang dari|<)\s*(2|two|dua)\s*(files?|berkas)/i);
+    });
+  }
+
+  test('the diagram has one human gate on the light path and a way out to the plan', () => {
+    const edges = read(MMD).replace(/"[^"]*"/g, '""');
+    expect(edges).toMatch(/LightDesign(\[""\])? --> LightGate/);
+    expect(edges).toMatch(/LightGate -->\|Approved\| LightWork/);
+    expect(edges).toMatch(/LightWork -\.->\|""\| WritePlan/);
+    expect(edges).not.toMatch(/PathBounded --> WritePlan/);
+  });
+
+  test('both lifecycle pages have a light path step, and the README names a task without a sweep', () => {
+    const light = ['LightDesign', 'LightGate', 'LightWork', 'LightDone'];
+    expect(steps(read(EN))[1]).toEqual(light);
+    expect(steps(read(ID))[1]).toEqual(light);
+    expect(read('README.md')).toContain('A light task has no sweep');
+    expect(read('README.md')).not.toContain('approval gate between each one');
+  });
+});
+
 describe('stepTargets in docs.js', () => {
   const stepTargets = loadDocsJs().viveraDocs?.stepTargets;
   const svgIds = [...read(SVGS[0]).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
@@ -104,8 +132,8 @@ describe('stepTargets in docs.js', () => {
       'my-svg-flowchart-DesignReport-9',
       'my-svg-flowchart-Gate1-17',
     ]);
-    // 30 nodes and 39 edges in the diagram, minus the six that are on.
-    expect(got.off.length).toBe(63);
+    // 35 nodes and 46 edges in the diagram, minus the six that are on.
+    expect(got.off.length).toBe(75);
     expect(got.off).toContain('my-svg-L_PathArch_Brainstorm_0');
     expect(got.off).toContain('my-svg-flowchart-Start-0');
     expect(got.off).not.toContain('my-svg');
@@ -126,7 +154,7 @@ describe('stepTargets in docs.js', () => {
       'my-svg-flowchart-Start-0',
     ]);
     expect(got.off).toContain('my-svg-L_PathSpike_DesignReport_0');
-    expect(got.off).toContain('my-svg-L_PathBounded_WritePlan_0');
+    expect(got.off).toContain('my-svg-L_PathBounded_LightCheck_0');
   });
 
   test('unprefixed edge label keys are classified like edge paths', () => {

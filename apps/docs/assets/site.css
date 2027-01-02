@@ -496,8 +496,14 @@ pre {
   margin: 0 0 1.1em;
 }
 
+.stepper-figure {
+  overflow-x: auto;
+}
+
+/* Below this width the diagram text is too small to read, so the figure scrolls. */
 .stepper-figure svg {
   display: block;
+  min-width: 40rem;
   margin: 0 auto;
 }
 

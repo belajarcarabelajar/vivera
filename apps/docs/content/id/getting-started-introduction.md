@@ -5,7 +5,7 @@ category: getting-started
 slug: introduction
 order: 1
 source: README.md
-source_hash: "196d512bbb73"
+source_hash: "97262e74d75d"
 ---
 
 <p align="center">
@@ -16,9 +16,9 @@ source_hash: "196d512bbb73"
 
 Pipeline skill yang memandu agent coding AI melalui seluruh siklus hidup rekayasa perangkat lunak: **Ide -> Desain -> Plan -> Gerbang Persetujuan Manusia -> TDD -> Debugging Sistematis -> Orkestrasi Subagent -> Verifikasi -> Penyelesaian -> Debt Sweep Penutupan Sesi (penyisiran utang)**.
 
-- **Empat komponen bergerbang.** Brainstorming → Penulisan Plan → TDD → Verifikasi, dengan gerbang persetujuan manusia di antara setiap komponen, ditambah jalur **Deep Research** yang hanya berjalan ketika sebuah keputusan bergantung pada informasi yang tidak ada di codebase. Pekerjaan yang lebih besar dibagi ke beberapa subagent. Tugas yang kecil dan berisiko rendah lewat jalur ringan: satu desain, satu persetujuan, dan tanpa subagent untuk penulisannya.
+- **Empat komponen bergerbang.** Brainstorming → Penulisan Plan → TDD → Verifikasi. Tidak ada yang ditulis sebelum manusia menyetujui desainnya. Pekerjaan dengan lebih dari satu tugas juga mendapat plan tertulis yang disetujui sebelum dijalankan. Jalur **Deep Research** hanya berjalan ketika sebuah keputusan bergantung pada informasi yang tidak ada di codebase. Pekerjaan yang lebih besar dibagi ke beberapa subagent. Tugas yang kecil dan berisiko rendah lewat jalur ringan: satu desain, satu persetujuan, dan tanpa subagent untuk penulisannya.
 - **Satu sumber kebenaran.** `VIVERA.md` menjaga invarian kontekstual, batasan keamanan, dan gerbang persetujuan manusia tetap terlihat sepanjang run.
-- **Verifikasi adalah gerbang terakhir, bukan langkah terakhir.** Setelah plan berstatus `Done 100%` (kecuali task terminal seperti render atau deploy, yang dijalankan sekali setelah sweep) dan buktinya hijau, agent memanen setiap item dari sesi itu yang sempat diperhatikan tetapi belum ditutup, memeringkat 3-5 tindak lanjut yang bisa diselesaikan saat itu juga, lalu menanyakannya sebagai kotak centang multi-select di widget prompt milik harness sendiri. Sesi berakhir tanpa utang coding yang belum diperiksa.
+- **Verifikasi adalah gerbang terakhir, bukan langkah terakhir.** Di jalur penuh, setelah pekerjaan selesai dan buktinya hijau, agent memanen setiap item dari sesi itu yang sempat diperhatikan tetapi belum ditutup, memeringkat 3-5 tindak lanjut yang bisa diselesaikan saat itu juga, lalu menanyakannya sebagai kotak centang multi-select di widget prompt milik harness sendiri. Sesi berakhir tanpa utang coding yang belum diperiksa. Bila ada plan, statusnya harus `Done 100%` dulu, kecuali task terminal seperti render atau deploy, yang dijalankan sekali setelah sweep. Tugas ringan tidak memakai sweep: pesan akhirnya menyebut apa yang belum diperiksa dan setiap risiko yang masih terbuka.
 
 ## Kapan Memakainya
 

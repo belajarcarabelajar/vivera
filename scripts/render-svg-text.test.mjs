@@ -37,10 +37,10 @@ describe('svg_text in render-diagrams.sh', () => {
   });
 
   for (const hero of HEROES) {
-    test(`yields all 49 text nodes of ${path.basename(hero)}, nested <br /> included`, () => {
+    test(`yields all 59 text nodes of ${path.basename(hero)}, nested <br /> included`, () => {
       const r = runSvgText(hero);
       expect(r.status).toBe(0);
-      expect(lines(r).length).toBe(49);
+      expect(lines(r).length).toBe(59);
     });
 
     test.skipIf(!hasPcre)(`matches grep -oP output on ${path.basename(hero)}`, () => {

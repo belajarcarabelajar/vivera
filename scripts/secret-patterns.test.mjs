@@ -150,6 +150,11 @@ describe('hard rules', () => {
       `xAK${'IA'}${'QWERTYUIOP123456'}`, // inside a longer word
       'const withEvidenceToken = T5_GREP_FAMILY_ROWS', // a constant name, not a value
       'postgres://localhost:5432/shop?user=a@b',
+      'postgres://localhost:5432?email=dev1@example.com',
+      'redis://cache:6379,notify=admin2@example.com',
+      ...['$DB_PASS_V2', '${DB_PASS_V2}', '{{db_password_v2}}', '%DB_PASS_V2%'].map((v) => `postgres://shop:${v}@db/shop`),
+      'xoxo-gossip-girl-season',
+      'sk-admin-dashboard-settings-page',
       'postgres://user:password@localhost/db', // the word itself, as in every manual
       'mysql://root:${PASSWORD}@localhost/db',
       `https://example.org/${'AI' + 'za'}${alnum(20)}`,

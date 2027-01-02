@@ -71,6 +71,8 @@ const BASE64_BODY = /[A-Za-z0-9+/=]{40,}/;
 const WAIVER = /secrets:\s*allow(?=\s|$)(?:[ \t]+(\S.*))?/;
 
 const mixed = (v) => /[A-Za-z]/.test(v) && /\d/.test(v);
+// `$DB_PASS`, `{{db_pass}}`, `%DB_PASS%`, or a port with what follows it: not a password in a database URL.
+const NOT_A_PASSWORD = /^(?:\$\w+|\$?\{+[^{}]*\}+|%\w+%)$|^\d{1,5}[,?]/;
 
 // Each hard rule: id plus a global regex; `valueGroup` picks the part judged as a placeholder. `mask` is the
 // regex for maskHard when it must reach further than the gate, `gate` a condition that only the gate asks.
@@ -80,11 +82,11 @@ export const HARD_RULES = [
   { id: 'github-token', kind: 'hard', re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})/g },
   { id: 'aws-access-key', kind: 'hard', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, accept: (v) => v.startsWith('AKIA') || /\d/.test(v) },
   { id: 'private-key-block', kind: 'hard', re: PEM_HEADER, mask: PEM_TO_END, multiline: true },
-  { id: 'openai-key', kind: 'hard', re: /\bsk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}/g },
+  { id: 'openai-key', kind: 'hard', re: /\bsk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}/g, gate: mixed },
   { id: 'google-api-key', kind: 'hard', re: /\bAIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g },
   { id: 'stripe-live-key', kind: 'hard', re: /\b[rs]k_live_[A-Za-z0-9]{16,}/g },
-  { id: 'slack-token', kind: 'hard', re: /\bxox[abeoprs]-[A-Za-z0-9-]{10,}/g },
-  { id: 'database-url-password', kind: 'hard', re: DATABASE_URL, valueGroup: 1, gate: (v) => v.length >= 8 && mixed(v) },
+  { id: 'slack-token', kind: 'hard', re: /\bxox[abeoprs]-[A-Za-z0-9-]{10,}/g, gate: mixed },
+  { id: 'database-url-password', kind: 'hard', re: DATABASE_URL, valueGroup: 1, gate: (v) => v.length >= 8 && mixed(v) && !NOT_A_PASSWORD.test(v) },
   { id: 'secret-assignment', kind: 'hard', re: SECRET_ASSIGNMENT, mask: ASSIGNMENT_TO_END, valueGroup: 1, accept: (v) => mixed(v) && !CONSTANT_NAME.test(v) },
 ];
 

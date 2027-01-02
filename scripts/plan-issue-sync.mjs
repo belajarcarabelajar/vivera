@@ -37,8 +37,7 @@
 // statement, and it costs one call per recorded plan. An unrecorded plan costs a
 // `gh issue list` before its create instead (see findExistingIssue).
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
-import { writeFileAtomic } from './lib/atomic-write.mjs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,16 +47,17 @@ import {
   PLAN_LABEL_COLOR, PLAN_LABEL_DESCRIPTION,
 } from './lib/plan-issue-render.mjs';
 import { assertOwnIssue } from './lib/sync-guards.mjs';
+import { DEFAULT_CONFIG, loadConfig, saveRows } from './lib/plan-issues-store.mjs';
 
 // The rendering lives in scripts/lib/plan-issue-render.mjs; re-exported so every
 // caller keeps importing it from here.
 export {
   splitFrontmatter, hashOf, issueBody, issueTitle, checklistCounts, parseTrailer, ISSUE_FORMAT, PLAN_LABEL,
 } from './lib/plan-issue-render.mjs';
+export { loadConfig, saveConfig } from './lib/plan-issues-store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
-const DEFAULT_CONFIG = path.join(rootDir, 'plan.issues.json');
 // The one store every repository's records are written to, honouring the
 // PLAN_ISSUES_CONFIG override the CLI already reads. Readers (the merged gate)
 // import this instead of guessing a per-repository file.
@@ -114,56 +114,6 @@ export function ghRunner(bin = process.env.GH_BIN || 'gh') {
 
 function firstLine(s) {
   return (s || '').trim().split('\n')[0] || 'no output';
-}
-
-export function loadConfig(configPath = DEFAULT_CONFIG) {
-  if (!existsSync(configPath)) {
-    // A MISSING FILE IS THE FRESH-CLONE CASE, NOT A BROKEN MACHINE: this file
-    // is machine-local state (gitignored, so untracked), and the tracked
-    // plan.issues.example.json is the template a new machine copies. The
-    // original message stays the first line, so anything matching the old text
-    // still matches; the rest tells the reader what to do instead of only what
-    // is missing. The file is never created implicitly: a repository map is
-    // hand-edited state, and guessing one would file plans in the wrong repo.
-    const example = path.join(rootDir, 'plan.issues.example.json');
-    throw new Error(
-      `missing plan/issue config: ${configPath}. `
-      + `${path.basename(configPath)} is machine-local and untracked (gitignored), so a fresh clone does not have it. `
-      + `Copy the tracked template plan.issues.example.json over it (${example}) `
-      + 'and edit the copied projects to real owner/repo values '
-      + '(at minimum {"version":1,"projects":{}}) before syncing.',
-    );
-  }
-  let cfg;
-  try {
-    cfg = JSON.parse(readFileSync(configPath, 'utf8'));
-  } catch (e) {
-    throw new Error(`cannot parse ${configPath}: ${e.message}`);
-  }
-  if (!cfg || typeof cfg !== 'object') throw new Error(`${configPath} is not a JSON object`);
-  if (cfg.version !== 1) throw new Error(`${configPath} has unsupported version ${JSON.stringify(cfg.version)}`);
-  if (!cfg.projects || typeof cfg.projects !== 'object' || Array.isArray(cfg.projects)) {
-    throw new Error(`${configPath} is missing a "projects" object mapping project name to owner/repo`);
-  }
-  for (const [name, value] of Object.entries(cfg.projects)) {
-    if (typeof value !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(value)) {
-      throw new Error(`${configPath}: projects["${name}"] must be "owner/repo", got ${JSON.stringify(value)}`);
-    }
-  }
-  if (cfg.issues !== undefined && (typeof cfg.issues !== 'object' || Array.isArray(cfg.issues))) {
-    throw new Error(`${configPath} has an "issues" field that is not an object`);
-  }
-  return { version: 1, projects: cfg.projects, issues: cfg.issues ?? {} };
-}
-
-export function saveConfig(cfg, configPath = DEFAULT_CONFIG) {
-  mkdirSync(path.dirname(path.resolve(configPath)), { recursive: true });
-  // Atomic, with one generation of backup. This file is the plan ⇄ GitHub issue
-  // mapping and it is gitignored, so a truncated write here has no recovery path
-  // outside this machine. See scripts/lib/atomic-write.mjs for why the temp file
-  // lives in the target's own directory.
-  writeFileAtomic(configPath, `${JSON.stringify({ version: 1, projects: cfg.projects, issues: cfg.issues }, null, 2)}\n`, { keepBackup: true });
-  return configPath;
 }
 
 // ---------- plan reading ----------
@@ -774,7 +724,15 @@ function main(argv) {
   }
 
   if (!opts.check && !opts.dryRun && next !== cfg) {
-    saveConfig(next, configPath);
+    try {
+      for (const { key, kept, own } of saveRows(cfg, next, configPath)) {
+        failed++;
+        console.error(`❌ ${key}: another session recorded ${kept} for this plan during this run, and that record is kept; close ${own} if it is a duplicate.`);
+      }
+    } catch (e) {
+      failed++;
+      console.error(`❌ GitHub is up to date, but ${path.basename(configPath)} is not: ${e.message}. The next run finds the issues this one filed.`);
+    }
   }
   if (opts.check) {
     // A plan that could not be checked is NOT a passing plan. The green line

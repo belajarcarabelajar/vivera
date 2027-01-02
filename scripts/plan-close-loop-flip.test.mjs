@@ -200,6 +200,23 @@ test('flip: plans gitignored in their repository are written in place with no gi
   assert.deepEqual(rec.of('sync').map((e) => e.file), [fx.file]);
 });
 
+test('flip: a gitignored plan that changes while it is measured is skipped, and keeps the change', () => {
+  const fx = fixture({ ignored: true });
+  const rec = recorder(fx);
+  const edited = `${READY}\n## Closeout status\n`;
+  const { measure } = rec.deps;
+  rec.deps.measure = (...args) => {
+    const tasks = measure(...args);
+    writeFileSync(fx.file, edited);
+    return tasks;
+  };
+  const r = run(fx, rec);
+  assert.deepEqual(r.flipped, []);
+  assert.deepEqual(r.skipped, [{ plan: 'ready', reason: 'the plan changed while it was measured; run --due again' }]);
+  assert.equal(readFileSync(fx.file, 'utf8'), edited);
+  assert.equal(rec.of('sync').length, 0);
+});
+
 // A failed run leaves no worktree, branch or remote branch, so a rerun starts clean.
 function assertRolledBack(fx, r) {
   assert.equal(r.pr, null);

@@ -14,7 +14,7 @@ import { extractFrontmatter } from '../ultra-plan-runner.mjs';
 import { markDone } from '../plan-mark-done.mjs';
 import { readinessVerdict, openNowRows, openStepBoxes, evidenceLog } from './plan-readiness.mjs';
 import { hashOf } from './plan-issue-render.mjs';
-import { readDue, writeDue } from './closeout-state.mjs';
+import { readDue, withPlanLock, writeDue } from './closeout-state.mjs';
 import { localDate } from './eval-run-report.mjs';
 
 // One branch per run, so a second flip opens its own PR instead of colliding with an open one.
@@ -145,7 +145,16 @@ export function flipRepo({ repoRoot, plans, deps, now = Date.now() }) {
       skip(plan, r.reason);
       continue;
     }
-    writeFileSync(file, r.text);
+    // Measuring takes minutes, and r.text is built from the plan as it was before.
+    const written = withPlanLock(() => {
+      if (readFileSync(file, 'utf8') !== r.before) return false;
+      writeFileSync(file, r.text);
+      return true;
+    });
+    if (!written) {
+      skip(plan, 'the plan changed while it was measured; run --due again');
+      continue;
+    }
     result.flipped.push(plan);
     const s = sync(file, { env: { ...process.env }, repoRoot });
     if (s.code !== 0) result.error = `sync failed for ${plan} (exit ${s.code})`;

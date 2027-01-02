@@ -1,10 +1,10 @@
 // scripts/lib/registry-lock.mjs
 //
-// One writer of the PR registry at a time. The kernel holds the lock, through an SQLite write
-// transaction on `<registry>.lock`, and releases it when the process ends, also after a crash or
-// SIGKILL. So no stale lock exists and nothing has to guess whether a holder is still alive: the
-// file on disk means nothing by itself. It stays empty and stays there; removing it while
-// someone holds it would let a second writer in.
+// One writer of a shared file at a time: the PR registry, plan.issues.json, and the plan files.
+// The kernel holds the lock, through an SQLite write transaction on `<file>.lock`, and releases
+// it when the process ends, also after a crash or SIGKILL. So no stale lock exists and nothing has
+// to guess whether a holder is still alive: the file on disk means nothing by itself. It stays
+// empty and stays there; removing it while someone holds it would let a second writer in.
 
 import { accessSync, constants } from 'node:fs';
 import { Database } from 'bun:sqlite';
@@ -12,7 +12,7 @@ import { Database } from 'bun:sqlite';
 // A save takes milliseconds, so only a stopped or hung holder makes a writer wait this long.
 const WAIT_MS = 30000;
 
-/** Runs the synchronous `fn` while no other process is inside withRegistryLock for this registry. Not reentrant. */
+/** Runs the synchronous `fn` while no other process is inside withRegistryLock for this path. Not reentrant. */
 export function withRegistryLock(registryPath, fn, { waitMs = WAIT_MS } = {}) {
   const file = `${registryPath}.lock`;
   let db;

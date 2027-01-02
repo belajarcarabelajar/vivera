@@ -17,6 +17,7 @@ diagrams
 **/pr.registry.json
 **/pr.registry.json.lock
 **/plan.issues.local.json
+**/plan.issues*.json.lock
 
 # The website is not part of the image; its build output is listed too (named in .gitignore)
 apps

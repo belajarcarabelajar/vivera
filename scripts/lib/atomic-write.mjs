@@ -39,8 +39,8 @@
 //
 // Two processes writing the same file in the same window can still interleave:
 // A reads, B reads, A renames, B renames, A's write is gone. Atomicity makes each
-// individual write indivisible; it does not serialise them. `pr-registry.mjs`
-// closes that case itself: it compares and renames under the lock in
+// individual write indivisible; it does not serialise them. The three callers above
+// close that case themselves: they read again and rename under the lock in
 // `registry-lock.mjs`, which the kernel releases when its holder dies. The other
 // callers have no such guard.
 //

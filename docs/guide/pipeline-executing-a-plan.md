@@ -136,9 +136,16 @@ recovery path outside that machine. A bare `writeFileSync` opens with `O_TRUNC` 
 a crash mid-write has already destroyed the old bytes by the time it fails.
 
 Atomicity is not a lock, and the module does not pretend otherwise: two concurrent writers
-can still interleave. `pr-registry.mjs` closes that case for its own file: it compares and
-renames under a lock that the kernel releases when its holder dies. It also refuses a duplicate
-branch or worktree on both load and save (`assertNoCollisions`).
+can still interleave. All three scripts close that case with a lock that the kernel releases
+when its holder dies:
+
+- `pr-registry.mjs` compares and renames under it. It also refuses a duplicate branch or
+  worktree on both load and save (`assertNoCollisions`).
+- `plan-issue-sync.mjs` reads `plan.issues.json` again under it, after the GitHub calls, and
+  adds only its own records. When another session has recorded a different issue for the same
+  plan meanwhile, that record stays, and the command exits 1 and names both issues.
+- `plan-mark-done.mjs` reads, ticks and writes the plan under it. The lock file is in
+  `~/.local/state/vivera-closeout/`, not beside the plan. An editor does not take this lock.
 
 A `skip_if` that only proves a string is present (`grep -q 'Marker' src/x.md`) is a
 false-pass channel: it survives the behaviour being reverted, and `plan-mark-done.mjs`

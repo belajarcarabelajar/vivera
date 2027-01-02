@@ -47,6 +47,7 @@ import { planRepoAtClaim } from './lib/registry-plan-file.mjs';
 import { stepsAtClaim, tickCheck, mergedWarning } from './lib/registry-step-ticks.mjs';
 import { verifiedRefusal } from './lib/registry-evidence.mjs';
 import { readRequest, requestNote, withRequest, withoutRequest, writeRegistry } from './lib/registry-request.mjs';
+import { withRegistryLock } from './lib/registry-lock.mjs';
 import { mergeOrder, conflictSurface } from './lib/registry-order.mjs';
 
 export { mergeOrder, conflictSurface };
@@ -122,30 +123,20 @@ export function loadRegistry(registryPath = DEFAULT_REGISTRY) {
   return registry;
 }
 
-export function saveRegistry(registry, registryPath = DEFAULT_REGISTRY, { expectedRaw = null } = {}) {
+export function saveRegistry(registry, registryPath = DEFAULT_REGISTRY, { expectedRaw } = {}) {
   assertNoCollisions(registry.sessions, registryPath);
   mkdirSync(path.dirname(path.resolve(registryPath)), { recursive: true });
-  // Compare-and-swap, when the caller says what it read.
+  // Compare-and-swap, when the caller says what it read; null is a file that did not exist.
   //
   // Atomicity is not mutual exclusion: `writeFileAtomic` makes each write
-  // INDIVISIBLE in its parts, and two writers can still interleave, so the later
-  // rename silently discards the earlier one. For the shipping bin that means a session's claim vanishes while
-  // its branch and worktree remain on disk, and the next claim reuses them. That
-  // is the failure `assertNoCollisions` is meant to catch, arriving too late to
-  // catch it.
+  // indivisible, and two writers can still interleave, so the later rename
+  // silently discards the earlier one. A session's claim then vanishes while its
+  // branch and worktree remain on disk, and the next claim reuses them.
   //
-  // The check is compare-and-swap on the exact bytes the caller read. There is no
-  // lock file, deliberately: a lock needs a stale-lock policy, and a stale lock
-  // needs a decision about what a crashed holder does to the next one. Those are
-  // their own failure modes, and importing them here would trade a silent lost
-  // write for a refused legitimate claim.
-  //
-  // A window stays open: a write landing between the re-read below and
-  // the rename is lost unseen. It is one call wide, and
-  // `mutateRegistry` only re-applies on a conflict this check detects.
-  if (expectedRaw !== null) {
-    const current = existsSync(registryPath) ? readFileSync(registryPath, 'utf8') : null;
-    if (current !== expectedRaw) {
+  // So the comparison and the rename happen under one lock. The kernel holds it,
+  // so a crashed holder leaves nothing that blocks the next claim.
+  withRegistryLock(registryPath, () => {
+    if (expectedRaw !== undefined && readRegistryRaw(registryPath) !== expectedRaw) {
       const err = new Error(
         `PR registry ${registryPath} changed since it was read; refusing to overwrite another writer's work. `
         + 'Re-run the command, it re-reads and re-applies.',
@@ -153,10 +144,10 @@ export function saveRegistry(registry, registryPath = DEFAULT_REGISTRY, { expect
       err.code = 'EREGISTRYCONFLICT';
       throw err;
     }
-  }
-  // Atomic, with one backup generation at `<registry>.bak`: the registry is
-  // gitignored, so a truncated write is unrecoverable from git.
-  writeRegistry(registryPath, registry);
+    // Atomic, with one backup generation at `<registry>.bak`: the registry is
+    // gitignored, so a truncated write is unrecoverable from git.
+    writeRegistry(registryPath, registry);
+  });
   return registryPath;
 }
 
@@ -177,9 +168,10 @@ export function readRegistryRaw(registryPath = DEFAULT_REGISTRY) {
  * state from its first call produces a different result the second time, which
  * is a bug this wrapper cannot detect.
  *
- * Returns `{ result, registry, attempts }`.
+ * Each conflict means another writer finished, so `retries` is how many others
+ * may write first. Returns `{ result, registry, attempts }`.
  */
-export function mutateRegistry(mutate, { registryPath = DEFAULT_REGISTRY, retries = 3 } = {}) {
+export function mutateRegistry(mutate, { registryPath = DEFAULT_REGISTRY, retries = 50 } = {}) {
   let lastError = null;
   for (let attempt = 1; attempt <= retries + 1; attempt++) {
     const raw = readRegistryRaw(registryPath);

@@ -441,12 +441,9 @@ function tempRegistry(contents = null) {
 // while the registry has no record of them: `assertNoCollisions` is built to
 // catch exactly that, and it arrives too late to catch it.
 //
-// There is no lock file, and that is the design rather than an omission. A lock
-// needs a stale-lock policy, and a stale lock needs a decision about what a
-// crashed holder does to the next one. Those are their own failure modes, and
-// they would trade a silent lost write for a refused legitimate claim. Compare
-// and swap has neither: it needs no state to survive a crash, because the state
-// it reads IS the state.
+// Compare and swap catches that, and a lock the kernel holds makes the compare
+// and the rename one step. The tests here cover the compare in one process;
+// registry-lock.test.mjs runs real concurrent processes and kills a holder.
 
 test('saveRegistry refuses to overwrite bytes the caller did not read', () => {
   const { registryPath } = tempRegistry();

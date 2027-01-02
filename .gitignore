@@ -29,6 +29,8 @@ apps/docs/static/generated/
 # it would merge twenty machines' in-flight sessions into one file and guarantee
 # a conflict on the next claim. Losing it costs a re-claim, not history.
 pr.registry.json
+# The empty file its writers lock (scripts/lib/registry-lock.mjs).
+pr.registry.json.lock
 
 # Recorded plan -> GitHub issue links for THIS repository, same reasoning as
 # pr.registry.json above: live coordination state that changes on every sync.

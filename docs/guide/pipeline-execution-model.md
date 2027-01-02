@@ -8,4 +8,4 @@ Execution runs through subagents by default. The parent agent is the orchestrato
 - **Gather and synthesize:** subagent reports are inputs, not conclusions. The parent dedupes, resolves conflicts from the evidence, re-verifies each claim via diff/log/exit status, and merges one result before continuing.
 - **Audit gate:** every integrated chunk passes the parent diff audit before it counts as done. A red chunk is re-chunked and re-dispatched alone.
 
-Inline execution exists only as a documented exception, not a default.
+A small, low-risk task takes the light path: one design, one approval, and no subagents for the writing. Outside the light path, inline execution needs a stated reason.

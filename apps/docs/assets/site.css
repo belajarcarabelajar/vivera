@@ -559,8 +559,12 @@ pre {
   display: none;
 }
 
-/* On a small screen the bar would cover the boxes it explains, so the caption
-   keeps three lines and scrolls. */
+.stepper-short {
+  display: none;
+}
+
+/* On a small screen the bar would cover the boxes it explains, so it is short
+   and its caption scrolls. */
 @media (max-width: 40rem), (max-height: 30rem) {
   .stepper-bar {
     gap: 0.25rem;
@@ -568,8 +572,17 @@ pre {
   }
 
   .stepper-bar button {
+    flex: none;
     padding: 0 0.625rem;
     font-size: 0.875rem;
+  }
+
+  .stepper-long {
+    display: none;
+  }
+
+  .stepper-short {
+    display: inline;
   }
 
   .stepper-count {
@@ -584,6 +597,28 @@ pre {
     overflow-y: auto;
     font-size: 0.875rem;
     line-height: 1.5;
+  }
+}
+
+/* A phone on its side has width to spare and no height: all in one row. */
+@media (min-width: 40.01rem) and (max-height: 30rem) {
+  .stepper-bar {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .stepper-all {
+    margin-inline-start: 0;
+  }
+
+  .stepper-count {
+    flex: none;
+  }
+
+  .stepper-caption {
+    flex: 1 1 0;
+    min-width: 0;
+    max-height: 3em;
   }
 }
 

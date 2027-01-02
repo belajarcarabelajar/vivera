@@ -330,10 +330,10 @@
 
   function stepperLabels(n) {
     return isIndonesian()
-      ? { prev: 'Sebelumnya', next: 'Berikutnya', all: 'Semua',
+      ? { prev: 'Sebelumnya', next: 'Berikutnya', all: 'Tampilkan semua', allShort: 'Semua',
           group: 'Langkah demi langkah', count: function (k) { return 'Langkah ' + k + ' dari ' + n; },
           none: 'Semua ' + n + ' langkah' }
-      : { prev: 'Previous', next: 'Next', all: 'All',
+      : { prev: 'Previous', next: 'Next', all: 'Show all', allShort: 'All',
           group: 'Step by step', count: function (k) { return 'Step ' + k + ' of ' + n; },
           none: 'All ' + n + ' steps' };
   }
@@ -368,7 +368,14 @@
     bar.className = 'stepper-bar';
     var prev = button(labels.prev, 'stepper-prev');
     var next = button(labels.next, 'stepper-next');
-    var all = button(labels.all, 'stepper-all');
+    var all = button('', 'stepper-all');
+    // site.css shows one of the two, by screen size.
+    ['all', 'allShort'].forEach(function (key) {
+      var word = document.createElement('span');
+      word.className = key === 'all' ? 'stepper-long' : 'stepper-short';
+      word.textContent = labels[key];
+      all.appendChild(word);
+    });
     var count = document.createElement('span');
     count.className = 'stepper-count';
     var caption = document.createElement('div');

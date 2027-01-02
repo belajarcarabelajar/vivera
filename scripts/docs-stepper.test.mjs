@@ -224,6 +224,8 @@ describe('stepScroll in docs.js', () => {
   test('a step that fits ends up in full above the bar, also when only its last box was hidden', () => {
     const boxes = [box(200, 300, 118, 120), box(360, 480, 118, 100)];
     const by = stepScroll(boxes, view);
+    // The group is 280 by 278 and the view 460 by 328: 90 px and 25 px are left on each side.
+    expect(by).toEqual({ down: 210, right: 159 });
     expect(moved(boxes, by).every(inside)).toBe(true);
   });
 

@@ -8,7 +8,7 @@
 
 A skill pipeline that guides AI coding agents through the whole software engineering lifecycle: **Idea -> Design -> Plan -> Human Approval Gate -> TDD -> Systematic Debugging -> Subagent Orchestration -> Verification -> Finishing -> Session-Close Debt Sweep**.
 
-- **Four gated components.** Brainstorming → Writing Plans → TDD → Verification, with a human approval gate between each one, plus a **Deep Research** path that runs only when a decision depends on information the codebase does not contain. Larger work is split between subagents. A small, clear task takes a light path: one design, one approval, and no subagents for the writing.
+- **Four gated components.** Brainstorming → Writing Plans → TDD → Verification, with a human approval gate between each one, plus a **Deep Research** path that runs only when a decision depends on information the codebase does not contain. Larger work is split between subagents. A small, low-risk task takes a light path: one design, one approval, and no subagents for the writing.
 - **One source of truth.** `VIVERA.md` keeps contextual invariants, safety constraints, and human-approval gates in view for the whole run.
 - **Verification is the last gate, not the last step.** Once the plan is `Done 100%` (except a terminal task such as a render or deploy, which runs once after the sweep) and the evidence is green, the agent harvests every noticed-but-unclosed item from the session, ranks 3-5 follow-ups that can be finished right now, and asks them as multi-select checkboxes in the harness's own prompt widget. The session ends with zero unexamined coding debt.
 
@@ -16,7 +16,7 @@ A skill pipeline that guides AI coding agents through the whole software enginee
 
 Use Vivera when the work is long, risky, or ends in a pull request: a new feature, a bug with an unknown cause, a change to data, payments or security, or work that another session will continue.
 
-Skip it for a question, a one-line edit, or an experiment you will throw away. The agent alone is cheaper there, and in our small tests its code was just as good.
+Skip it for a question, a harmless one-line edit, or an experiment you will throw away. The agent alone is cheaper on small tasks, and in five small coding tasks, one run each, we saw no difference in the result.
 
 What Vivera adds is the way of working: the agent shows a design and waits for your approval, names the command and exit code behind each claim, keeps attribution lines out of commits, and splits independent work between subagents.
 

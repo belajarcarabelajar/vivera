@@ -5,7 +5,7 @@ category: pipeline
 slug: pr-delivery
 order: 8
 source: README.md#Pull Request Delivery & Batch Merge
-source_hash: "e93cdd4a2fbf"
+source_hash: "22ce9744921e"
 ---
 
 <a id="pull-request-delivery--batch-merge"></a>
@@ -59,7 +59,7 @@ isolated → active → verified → open → merged
 | Branch atau worktree duplikat ditolak | Registry yang melaporkan sukses untuk tata letak yang akan menghilangkan pekerjaan lebih buruk daripada tidak punya registry sama sekali |
 
 ```bash
-bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> --worktree [--depends-on <slug>,<slug>]
+bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> --worktree [--request-file <file>] [--depends-on <slug>,<slug>]
 bun scripts/pr-registry.mjs state <session> <isolated|active|verified|open|merged|closed>
 bun scripts/pr-registry.mjs state <session> merged [--repo <path>]
 bun scripts/pr-registry.mjs open <session> --title "<t>" --body-file <f> --review correct@<sha> [--draft]
@@ -73,6 +73,10 @@ bun run sessions [name] [--lang en|id]  # unfinished plans only, what waits on y
 
 `claim --worktree` menjalankan sendiri `git worktree prune`, `fetch`, dan `worktree add`,
 dan bersifat idempoten: claim yang diulang setelah sesi crash mengembalikan slot yang sama.
+`--request-file` menyimpan kata-kata pengguna sendiri, dengan rahasia disamarkan, sampai sesi berstatus
+`merged` atau `closed`. Jalankan claim lagi dengan file baru untuk menambah permintaan berikutnya; satu
+sesi menampung paling banyak 20.000 karakter. `bun run sessions <name>` menampilkan teks itu, jadi sesi
+yang melanjutkan pekerjaan yang belum selesai tidak perlu menebak.
 `open` menolak sesi yang belum `verified` atau yang tidak menyebut review maupun
 `--self-review "<alasan>"`, lalu mendorong branch-nya, menjalankan `gh pr create`, dan mencatat
 nomornya. Review sendiri hanya berlaku sampai 50 baris kode yang berubah (tes, docs, dan data tidak

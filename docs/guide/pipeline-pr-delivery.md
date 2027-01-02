@@ -45,7 +45,7 @@ isolated → active → verified → open → merged
 | A duplicate branch or worktree is refused | A registry that reports success for a layout that will lose work is worse than no registry |
 
 ```bash
-bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> --worktree [--depends-on <slug>,<slug>]
+bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> --worktree [--request-file <file>] [--depends-on <slug>,<slug>]
 bun scripts/pr-registry.mjs state <session> <isolated|active|verified|open|merged|closed>
 bun scripts/pr-registry.mjs state <session> merged [--repo <path>]
 bun scripts/pr-registry.mjs open <session> --title "<t>" --body-file <f> --review correct@<sha> [--draft]
@@ -58,7 +58,10 @@ bun run sessions [name] [--lang en|id]  # unfinished plans only, what waits on y
 ```
 
 `claim --worktree` runs `git worktree prune`, `fetch` and `worktree add` itself, and is
-idempotent: a retried claim after a crashed session returns the same slot. `open` refuses
+idempotent: a retried claim after a crashed session returns the same slot. `--request-file` saves
+the user's own words, with secrets masked, until the session is merged or closed. Claim again with
+a new file to add a later request; a session holds at most 20,000 characters. `bun run sessions <name>`
+shows the saved text, so a session that takes over unfinished work need not guess. `open` refuses
 a session that is not `verified`, or that names neither a review nor `--self-review "<reason>"`,
 pushes the branch, runs `gh pr create`, and records the number. A self-review covers at most 50
 changed code lines (tests, docs, and data left out); a larger change needs an independent review,

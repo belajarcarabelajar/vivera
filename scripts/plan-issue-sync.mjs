@@ -731,7 +731,7 @@ function main(argv) {
       }
     } catch (e) {
       failed++;
-      console.error(`❌ this run changed GitHub, but ${path.basename(configPath)} does not have its records: ${e.message}. The next run finds the issues this one filed.`);
+      console.error(`❌ the records of this run are not in ${path.basename(configPath)}: ${e.message}. The next run finds the issues this one filed.`);
     }
   }
   if (opts.check) {

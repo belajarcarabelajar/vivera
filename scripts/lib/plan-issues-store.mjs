@@ -61,15 +61,16 @@ export function saveConfig(cfg, configPath = DEFAULT_CONFIG) {
   return configPath;
 }
 
-const issueOf = (row) => (row?.number ? `${row.repo}#${row.number}` : null);
+const issueOf = (row) => (row?.number ? `${row.repo ?? ''}#${row.number}` : null);
 
 // The key holds no repository, so the other record can be of another repository's plan.
-function clashLine(key, kept, own, configPath) {
-  const [theirs, ours] = [kept, own].map((issue) => String(issue).split('#')[0].toLowerCase());
-  const fix = theirs === ours
-    ? `close ${own} if it is a duplicate`
-    : `it is another repository's plan with the same path, so rename this plan file and record ${own} under the new path in ${path.basename(configPath)} by hand`;
-  return `${key}: another session recorded ${kept} during this run, and that record is kept; ${fix}.`;
+function clashLine(key, theirs, row, configPath) {
+  const own = issueOf(row) ?? 'the issue this run filed';
+  const otherRepo = theirs.repo && row.repo && theirs.repo.toLowerCase() !== row.repo.toLowerCase();
+  const fix = otherRepo
+    ? `it is another repository's plan with the same path, so rename this plan file and record ${own} under the new path in ${path.basename(configPath)} by hand`
+    : `close ${own} if it is a duplicate`;
+  return `${key}: another session recorded ${issueOf(theirs)} during this run, and that record is kept; ${fix}.`;
 }
 
 /**
@@ -85,7 +86,7 @@ export function saveRows(before, after, configPath) {
       const old = before.issues[key];
       if (row === old) continue;
       const [kept, own] = [issueOf(now.issues[key]), issueOf(row)];
-      if (kept && kept !== own && kept !== issueOf(old)) clashes.push(clashLine(key, kept, own, configPath));
+      if (kept && kept !== own && kept !== issueOf(old)) clashes.push(clashLine(key, now.issues[key], row, configPath));
       else now.issues[key] = row;
     }
     saveConfig(now, configPath);

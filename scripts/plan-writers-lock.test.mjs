@@ -136,12 +136,23 @@ test('a record from before the repo field is updated, not taken for the work of 
   assert.deepEqual(loadConfig(file).issues, { 'a.md': row });
 }));
 
-test('a sync that cannot save says that GitHub is ahead of the file', () => withDir(async (dir) => {
+test('a clash with an unknown number or repository still gets advice that fits', () => withDir(async (dir) => {
+  const file = path.join(dir, 'plan.issues.json');
+  const before = { projects: { p: 'u/r' }, issues: {} };
+  const clash = (theirs, row) => {
+    saveConfig({ ...before, issues: { 'a.md': theirs } }, file);
+    return saveRows(before, { ...before, issues: { 'a.md': row } }, file).join();
+  };
+  assert.match(clash({ number: 7, repo: 'u/r' }, { number: null, repo: 'u/r' }), /recorded u\/r#7 .*close the issue this run filed if/);
+  assert.match(clash({ number: 7 }, { number: 8, repo: 'u/r' }), /recorded #7 .*close u\/r#8 if/);
+}));
+
+test('a sync that cannot save says so', () => withDir(async (dir) => {
   const fx = syncFixture(dir, ['a']);
   mkdirSync(`${fx.config}.lock`);
   const r = await fx.sync('a');
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /this run changed GitHub, but plan\.issues\.json does not have its records.*The next run finds/s);
+  assert.match(r.out, /the records of this run are not in plan\.issues\.json.*The next run finds/s);
   assert.deepEqual(fx.read().issues, {});
 }), 60000);
 

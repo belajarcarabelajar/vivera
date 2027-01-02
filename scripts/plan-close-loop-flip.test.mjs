@@ -201,20 +201,20 @@ test('flip: plans gitignored in their repository are written in place with no gi
   assert.ok(existsSync(path.join(fx.stateDir, 'plan-files.lock')), 'the plan was written without the lock');
 });
 
-test('flip: a gitignored plan that changes while it is measured is skipped, and keeps the change', () => {
+for (const edited of [`${READY}\n## Closeout status\n`, null]) test(`flip: a gitignored plan ${edited ? 'edited' : 'deleted'} while it is measured is skipped and left alone`, () => {
   const fx = fixture({ ignored: true });
   const rec = recorder(fx);
-  const edited = `${READY}\n## Closeout status\n`;
   const { measure } = rec.deps;
   rec.deps.measure = (...args) => {
     const tasks = measure(...args);
-    writeFileSync(fx.file, edited);
+    if (edited) writeFileSync(fx.file, edited);
+    else rmSync(fx.file);
     return tasks;
   };
   const r = run(fx, rec);
   assert.deepEqual(r.flipped, []);
   assert.deepEqual(r.skipped, [{ plan: 'ready', reason: 'the plan changed while it was measured; run --due again' }]);
-  assert.equal(readFileSync(fx.file, 'utf8'), edited);
+  assert.equal(existsSync(fx.file) ? readFileSync(fx.file, 'utf8') : null, edited);
   assert.equal(rec.of('sync').length, 0);
 });
 

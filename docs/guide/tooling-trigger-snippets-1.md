@@ -235,21 +235,23 @@ indivisible; they do not stop two writers from interleaving, where the second
 rename silently discards the first.
 
 `saveRegistry` therefore takes `expectedRaw`: the exact bytes the caller read. If
-the file changed since, it refuses. There is **no lock file**, deliberately: a lock
-needs a stale-lock policy, and a stale lock needs a decision about what a crashed
-holder does to the next one. Compare and swap needs neither, because the state it
-reads *is* the state.
+the file changed since, it refuses. The comparison and the rename run under one lock,
+`pr.registry.json.lock` (`scripts/lib/registry-lock.mjs`), so no other write can land
+between them. **The kernel holds the lock**, not the file: it is released when the
+process ends, also after a crash or `SIGKILL`, so there is no stale lock to clean up.
+The file stays empty and stays on disk; do not delete it while sessions run.
 
 ```js
 mutateRegistry((registry) => claimSlot(registry, { ... }).registry, { registryPath })
 ```
 
 `mutate` must be pure, because it is re-applied on a fresh read when a conflict
-happens. After four conflicts it fails loudly rather than spinning.
+happens. Each conflict means another writer finished, so up to 50 others may write
+first; after that it fails loudly rather than spinning.
 
-The residual window is stated, not hidden: between the re-read and the rename,
-another process could still write. That window is one call wide instead of a whole
-session, and `mutateRegistry` closes it by re-reading and re-applying.
+A save takes milliseconds. A writer that cannot get the lock for 30 seconds, because
+the process that holds it is stopped or hung, exits 1, says that nothing was written,
+and asks you to run the command again.
 
 ## Backfilling `impacts` into plans that predate it
 

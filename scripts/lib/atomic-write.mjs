@@ -40,12 +40,9 @@
 // Two processes writing the same file in the same window can still interleave:
 // A reads, B reads, A renames, B renames, A's write is gone. Atomicity makes each
 // individual write indivisible; it does not serialise them. `pr-registry.mjs`
-// guards that case separately with `assertNoCollisions`, which REFUSES a duplicate
-// branch or worktree on both load and save — a loud failure after the fact rather
-// than a silent merge. Making it a mutual exclusion would need a lock file, a
-// stale-lock policy, and a decision about what a crashed lock holder does to the
-// next one; that is a design change with its own failure modes, and this module
-// does not smuggle it in under the heading "atomic write".
+// closes that case itself: it compares and renames under the lock in
+// `registry-lock.mjs`, which the kernel releases when its holder dies. The other
+// callers have no such guard.
 //
 // REVERT: delete this file, and the three call sites revert to `writeFileSync`.
 

@@ -50,21 +50,24 @@ membuat setiap penulisan tidak terbagi, tetapi tidak mencegah dua penulis saling
 menyela, di mana rename kedua diam-diam membuang hasil yang pertama.
 
 Karena itu `saveRegistry` menerima `expectedRaw`: byte persis yang dibaca pemanggil. Jika
-file sudah berubah sejak saat itu, ia menolak. **Tidak ada lock file**, dan ini disengaja:
-lock membutuhkan kebijakan stale-lock, dan stale lock membutuhkan keputusan tentang apa
-akibat pemegang lock yang crash terhadap pemegang berikutnya. Compare and swap tidak
-membutuhkan keduanya, karena state yang dibacanya *adalah* state itu sendiri.
+file sudah berubah sejak saat itu, ia menolak. Pembandingan dan rename berjalan di bawah satu
+lock, `pr.registry.json.lock` (`scripts/lib/registry-lock.mjs`), jadi tidak ada penulisan
+lain yang bisa masuk di antaranya. **Lock dipegang oleh kernel**, bukan oleh file itu: lock
+dilepas saat prosesnya berakhir, juga setelah crash atau `SIGKILL`, jadi tidak ada stale
+lock yang perlu dibersihkan. File itu tetap kosong dan tetap ada di disk; jangan dihapus
+selama ada sesi yang berjalan.
 
 ```js
 mutateRegistry((registry) => claimSlot(registry, { ... }).registry, { registryPath })
 ```
 
 `mutate` harus pure, karena fungsi ini diterapkan ulang pada hasil baca yang baru saat
-terjadi konflik. Setelah empat konflik, ia gagal secara terang-terangan alih-alih berputar terus.
+terjadi konflik. Setiap konflik berarti penulis lain sudah selesai, jadi sampai 50 penulis lain
+boleh menulis lebih dulu; setelah itu ia gagal secara terang-terangan alih-alih berputar terus.
 
-Jendela sisanya dinyatakan, tidak disembunyikan: di antara pembacaan ulang dan rename,
-proses lain masih bisa menulis. Jendela itu hanya selebar satu pemanggilan, bukan selebar
-satu sesi penuh, dan `mutateRegistry` menutupnya dengan membaca ulang dan menerapkan ulang.
+Satu penyimpanan hanya butuh beberapa milidetik. Penulis yang tidak mendapat lock selama 30
+detik, karena proses pemegangnya terhenti atau macet, keluar dengan exit 1, menyatakan bahwa
+tidak ada yang ditulis, dan meminta perintahnya dijalankan lagi.
 
 <a id="backfilling-impacts-into-plans-that-predate-it"></a>
 ## Backfill `impacts` ke plan yang dibuat sebelum key tersebut ada

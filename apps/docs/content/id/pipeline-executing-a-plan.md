@@ -5,7 +5,7 @@ category: pipeline
 slug: executing-a-plan
 order: 5
 source: README.md#Executing an `ultra-plan/v1` Plan
-source_hash: "d22774619edf"
+source_hash: "c8de448fe43b"
 ---
 
 <a id="executing-an-ultra-planv1-plan"></a>
@@ -154,10 +154,9 @@ dengan `O_TRUNC` terlebih dahulu, sehingga crash di tengah penulisan sudah mengh
 lama pada saat kegagalan itu terjadi.
 
 Atomisitas bukan lock, dan modul ini tidak berpura-pura sebaliknya: dua penulis yang berjalan
-bersamaan tetap bisa saling menyela, karena mencegahnya memerlukan lock file dan kebijakan
-stale-lock dengan mode kegagalannya sendiri. `pr-registry.mjs` menjaga kasus itu secara terpisah
-dengan `assertNoCollisions`, yang menolak branch atau worktree duplikat baik saat load maupun
-save.
+bersamaan tetap bisa saling menyela. `pr-registry.mjs` menutup kasus itu untuk filenya sendiri:
+pembandingan dan rename berjalan di bawah lock yang dilepas kernel saat pemegangnya mati. Ia juga
+menolak branch atau worktree duplikat baik saat load maupun save (`assertNoCollisions`).
 
 `skip_if` yang hanya membuktikan keberadaan sebuah string (`grep -q 'Marker' src/x.md`) adalah
 saluran false-pass: ia tetap lolos walaupun perilakunya sudah di-revert, dan

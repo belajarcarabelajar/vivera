@@ -1,0 +1,35 @@
+// scripts/lib/registry-lock.mjs
+//
+// One writer of the PR registry at a time. The kernel holds the lock, through an SQLite write
+// transaction on `<registry>.lock`, and releases it when the process ends, also after a crash or
+// SIGKILL. So no stale lock exists and nothing has to guess whether a holder is still alive: the
+// file on disk means nothing by itself. It stays empty and stays there; removing it while
+// someone holds it would let a second writer in.
+
+import { Database } from 'bun:sqlite';
+
+// A save takes milliseconds, so only a stopped or hung holder makes a writer wait this long.
+const WAIT_MS = 30000;
+
+/** Runs the synchronous `fn` while no other process is inside withRegistryLock for this registry. Not reentrant. */
+export function withRegistryLock(registryPath, fn, { waitMs = WAIT_MS } = {}) {
+  const file = `${registryPath}.lock`;
+  let db;
+  try {
+    db = new Database(file);
+    db.run(`PRAGMA busy_timeout = ${waitMs}`);
+    // Without this, a transaction leaves a journal file beside the lock when its process is killed.
+    db.run('PRAGMA journal_mode = MEMORY');
+    db.run('BEGIN IMMEDIATE');
+  } catch (e) {
+    db?.close();
+    const why = e.code === 'SQLITE_BUSY' ? `another process has held it for ${waitMs / 1000} s` : e.message;
+    throw new Error(`cannot lock ${file}: ${why}; nothing was written, run the command again`);
+  }
+  try {
+    return fn();
+  } finally {
+    db.run('ROLLBACK');
+    db.close();
+  }
+}

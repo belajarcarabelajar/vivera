@@ -136,9 +136,9 @@ recovery path outside that machine. A bare `writeFileSync` opens with `O_TRUNC` 
 a crash mid-write has already destroyed the old bytes by the time it fails.
 
 Atomicity is not a lock, and the module does not pretend otherwise: two concurrent writers
-can still interleave, because making that impossible needs a lock file and a stale-lock
-policy with its own failure modes. `pr-registry.mjs` guards that case separately with
-`assertNoCollisions`, which refuses a duplicate branch or worktree on both load and save.
+can still interleave. `pr-registry.mjs` closes that case for its own file: it compares and
+renames under a lock that the kernel releases when its holder dies. It also refuses a duplicate
+branch or worktree on both load and save (`assertNoCollisions`).
 
 A `skip_if` that only proves a string is present (`grep -q 'Marker' src/x.md`) is a
 false-pass channel: it survives the behaviour being reverted, and `plan-mark-done.mjs`

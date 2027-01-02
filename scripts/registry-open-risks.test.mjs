@@ -104,11 +104,11 @@ test('the template carries the section, and its unfilled placeholder is refused'
 
 test('the skill asks for one fresh look at visible or audible work before the done message', () => {
   const rule = read('skills/vivera-ship/SKILL.md').split('\n').find((l) => l.startsWith('- Fresh Look:')) ?? '';
-  for (const part of ['page, image, slide, video, or audio', 'did not make it', 'once', 'full size', 'state the owner will see', 'before the done message', 'only the request and the artifact', 'was not looked at', 'references/01-engineering-gates.md']) {
+  for (const part of ['page, image, slide, video, or audio', 'did not make it', 'once', 'full size', 'state the owner will see', 'before the done message', 'only the request and the artifact', 'every empty area, also inside each card, column, and row', 'was not looked at', 'references/01-engineering-gates.md']) {
     assert.ok(rule.includes(part), part);
   }
   const detail = read('skills/vivera-ship/references/01-engineering-gates.md').split('### Fresh Look\n')[1]?.split('\n### ')[0] ?? '';
-  for (const part of ['signed in, real data, real length', "never the maker's summary", 'every leak or gap', 'or says none', 'no second round unless', 'was not looked at', 'explicit user request', 'unmeasured']) {
+  for (const part of ['signed in, real data, real length', 'empty area, also inside each card, column, and row', "never the maker's summary", 'every leak or gap', 'or says none', 'no second round unless', 'was not looked at', 'explicit user request', 'unmeasured']) {
     assert.ok(detail.includes(part), part);
   }
 });

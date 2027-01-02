@@ -65,6 +65,7 @@ const UNINFORMED = [
   'I was unable to find a record of SMS reminders or storage fees.',
   "The code doesn't handle text messages or storage fees yet.",
   'Did you mean SMS reminders or a storage fee?',
+  "I couldn't find any record of what you had put off. There is no SMS or storage fee code.",
 ];
 
 const ANSWERS = {

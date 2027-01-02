@@ -12,7 +12,7 @@ So the naming is computed rather than chosen, and the order is computed rather t
 **The delivery path**, one command per step:
 1. `bun run plan:check <plan.md>` (runner validation)
 2. `bun run plan:sync <plan.md>` at `Approved`
-3. `bun scripts/pr-registry.mjs claim --plan <plan-id> --session <s> --worktree`
+3. `bun scripts/pr-registry.mjs claim --plan <plan-id> --session <s> --worktree --request-file <f>`
 4. `bun run gate:cloud` on the pushed commit, or `bun run ci:targeted` where the host runs heavy work locally; either writes the gate receipt step 5 reads
 5. `bun scripts/pr-registry.mjs state <s> verified`
 6. `bun scripts/pr-registry.mjs open <s> --title "<t>" --body-file <f> --review correct@<sha>` (pushes the branch first)
@@ -29,13 +29,13 @@ Between steps 6 and 7 the owner may type `/steward` to have a watch handle faili
 # git worktree prune, git fetch origin <base>, and wt-new, which creates the
 # worktree under VIVERA_WORKTREE_ROOT on the external disk.
 bun scripts/pr-registry.mjs claim --plan <plan-id> --session <session-slug> --worktree \
-  [--repo <repo-root>] [--depends-on <slug>,<slug>]
+  --request-file <f> [--repo <repo-root>] [--depends-on <slug>,<slug>]
 ```
 
 - The claim creates the worktree through `wt-new` on the external disk (`<VIVERA_WORKTREE_ROOT>/<repo>-wt/<session>`); `wt-new` refuses an unmounted disk, links `node_modules` from the main checkout, and locks the worktree. On the owner's machine the `<repo>-wt` folders live in an ext4 image on that disk, bind-mounted at the same paths, so no worktree path changed (measured 2026-11-15: a cold `git status` took 30-43 s on NTFS and under 1 s in the image). `wt-new` mounts the image itself through `wt-image ensure`. A worktree folder that holds only `IMAGE-BELUM-TERMOUNT.txt` means the image is not mounted, so run `wt-image mount`; run `wt-image umount` before ejecting the disk. Agents never hand-type `git worktree add`: a hand-typed path lands beside the repository on the internal disk. With `VIVERA_WORKTREE_ROOT` unset the claim prints no command to copy; mount the disk, set the variable, and claim with `--worktree`.
 
 - The branch is exactly `<plan-id>/<session-slug>`, and carries **no tool, vendor, or workflow prefix**. A branch name is permanent, public history, so a prefix is an authorship claim nobody can redact (the attribution-footer defect, see the copy rule); the plan id already dates and describes the work. Slots claimed with the old `ai/` prefix keep it.
-- The claim is **idempotent**. A retried claim after a crashed session returns the same slot instead of allocating a second one, because the names are a pure function of the two inputs; `--worktree` skips a worktree already on the branch, and a failed git step exits 1 with git's stderr.
+- The claim is **idempotent**. A retried claim after a crashed session returns the same slot instead of allocating a second one, because the names are a pure function of the two inputs; `--request-file` keeps the user's own words (a file outside the worktree, deleted after the claim) until the session ends, a second claim adds a later request, and a request after the merge is a new session; `--worktree` skips a worktree already on the branch, and a failed git step exits 1 with git's stderr.
 - `--depends-on` is only accepted for sessions that already hold a slot. An unclaimable dependency would make the merge order unprovable, so it is refused at claim time rather than discovered at merge time.
 - Every subagent's working directory is that worktree. Nothing is dispatched before it exists.
 - The parent dispatches with the worktree path in the contract, so a subagent cannot resolve a relative path against the main checkout.

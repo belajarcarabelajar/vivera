@@ -91,6 +91,17 @@ test('a question without a known plan still gets a row, named by the plan far ba
   expect(run('0a1b2c3d-4e5f').out).toContain('cd /r/desk && claude --resume 0a1b2c3d-4e5f');
 });
 
+test('a session with a saved request and no plan file is found by its name', () => {
+  const [slot] = JSON.parse(fs.readFileSync(path.join(root, 'registry.json'), 'utf8')).sessions;
+  put('light.json', JSON.stringify({ version: 1, sessions: [{ ...slot, plan: '2027-01-02-light', session: 'price-fix', branch: '2027-01-02-light/price-fix', request: 'sell it for 149' }] }));
+  const args = ['--registry', path.join(root, 'light.json')];
+  const { code, out } = run('price-fix', ...args);
+  expect(code).toBe(0);
+  for (const part of ['sell it for 149', '2027-01-02-light/price-fix', slot.worktree]) expect(out).toContain(part);
+  expect(run(...args).out).toMatch(/^RUNNING\s+light\s+shop\s/m);
+  expect(run(...args).out).not.toContain('149');
+});
+
 test('a name shows the detail, an unknown name exits 1, a bad option exits 2', () => {
   expect(run('tree').out).toContain(path.join(root, 'wt', 'b'));
   expect(run('nothing-like-this').code).toBe(1);

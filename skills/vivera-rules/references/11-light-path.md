@@ -29,12 +29,12 @@ A light task reads this file instead of `vivera-rules`, `vivera-brainstorm`, `vi
 ### Other sessions in the same repository
 - Expect them. Before the first edit run `git fetch`, `git worktree list` and `git branch -a`, and work in your own branch and worktree, never in the shared checkout.
 - Leave the files, branches, worktrees and uncommitted changes of another session alone. Never use `git stash`: all worktrees share it.
-- When you take over unfinished work, read its branch, worktree and last commits first, keep what is right, and go on from there.
+- When you take over unfinished work, start with `bun run sessions <name>` in the vivera repository and read the saved request, then its branch, worktree and last commits. Keep what is right and go on from there. Ask about what neither the request nor the work answers, and never guess it.
 - Before you push or merge, fetch and merge the base branch into yours. In a conflict keep what both sides do, then run the tests again on the merged result.
 - In the final message name each branch and worktree you leave behind.
 
 ### Pull request
-- The branch and worktree names come from a tool. Before the first edit run, in the vivera repository: `bun scripts/pr-registry.mjs claim --plan <YYYY-MM-DD-topic> --session <slug> --worktree`, with `--repo <root>` for another repository. Run every registry command from the main checkout there, never from a worktree. Where that tool is missing, follow the repository's own rules for branches.
+- The branch and worktree names come from a tool. Before the first edit run, in the vivera repository: `bun scripts/pr-registry.mjs claim --plan <YYYY-MM-DD-topic> --session <slug> --worktree --request-file <file>`, with `--repo <root>` for another repository. First write the user's own words to that file, outside the worktree, and delete it after the claim; save a later request the same way, with a new file. A request after the merge is a new session. Run every registry command from the main checkout there, never from a worktree. Where that tool is missing, follow the repository's own rules for branches.
 - After the last commit, push and run the repository's targeted gate on that commit.
 - Above 50 changed code lines, let one subagent that wrote none of it review the diff; it edits nothing. Fix what it proves wrong, then run the gate and the review again. Above 400 changed code lines, split it or leave the light path.
 - Write the body to a file outside the worktree: what changes and why, the failing and the passing run, `## Request check` (a table with item, evidence, result) and `## Open risks`: `- <risk>. Owner: <who>` or `- <risk>. Next step: <what>` for each, or the word none.

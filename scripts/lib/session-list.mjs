@@ -21,20 +21,24 @@ const TEXT = {
   en: {
     needs: 'NEEDS YOU', quiet: 'QUIET', running: 'RUNNING', waiting: 'WAITS FOR DATE', until: (d) => `until ${d}: `, close: 'CLOSE IT', unclear: 'UNCLEAR',
     question: 'a question waits for your answer', pr: (p) => `PR ${p} is open`,
-    finished: (n) => `plan finished, ${n} session(s) still open`, noPlan: 'plan file not found', noSteps: 'no steps in the plan', allDone: 'all steps ticked, plan not closed',
+    finished: (n) => `plan finished, ${n} session(s) still open`, noPlan: 'plan file not found', savedOnly: 'no plan file, its request is saved', request: 'saved request', noSteps: 'no steps in the plan', allDone: 'all steps ticked, plan not closed',
     lost: (n) => `${n} plans of ended sessions have no file here, so their steps cannot be checked`,
     now: 'just now', hours: (n) => `${n} h`, days: (n) => `${n} d`, empty: 'No unfinished sessions.', old: (n) => `${n} more without activity for over 30 days: --all shows them`, total: (n, needs) => `${n} unfinished, ${needs} waiting on you`,
   },
   id: {
     needs: 'BUTUH LU', quiet: 'DIAM', running: 'JALAN', waiting: 'NUNGGU TANGGAL', until: (d) => `sampai ${d}: `, close: 'TUTUP', unclear: 'NGGAK JELAS',
     question: 'ada pertanyaan yang belum lu jawab', pr: (p) => `PR ${p} masih terbuka`,
-    finished: (n) => `rencana beres, ${n} sesi masih terbuka`, noPlan: 'rencana nggak ketemu', noSteps: 'rencana tanpa langkah', allDone: 'semua langkah dicentang, rencana belum ditutup',
+    finished: (n) => `rencana beres, ${n} sesi masih terbuka`, noPlan: 'rencana nggak ketemu', savedOnly: 'tanpa berkas rencana, permintaannya tersimpan', request: 'permintaan tersimpan', noSteps: 'rencana tanpa langkah', allDone: 'semua langkah dicentang, rencana belum ditutup',
     lost: (n) => `${n} rencana dari sesi lama berkasnya nggak ada, jadi langkahnya nggak bisa dicek`,
     now: 'baru saja', hours: (n) => `${n} jam`, days: (n) => `${n} hari`, empty: 'Nggak ada sesi yang belum beres.', old: (n) => `${n} lagi diam lebih dari 30 hari: tampilkan dengan --all`, total: (n, needs) => `${n} belum beres, ${needs} nunggu lu`,
   },
 };
 export const LANGS = Object.keys(TEXT);
 
+// A saved text may hold signs that move the cursor or hide a line in a terminal.
+const printable = (text) => text.replace(/[^\P{Cc}\n\t]/gu, '');
+// A light-path session has no plan file, so its saved request is what says what it is about.
+const hasRequest = (sessions) => sessions.some((s) => s.request);
 const nameOf = (p) => String(p ?? '').split('/').filter(Boolean).pop() ?? '-';
 
 /**
@@ -78,7 +82,7 @@ export function buildRows({ sessions, readPlan, lastActive, waiting = new Set(),
     const prs = open.filter((s) => s.state === 'open');
     const asked = waiting.has(plan);
     let kind = now - last > QUIET_MS ? 'quiet' : 'running';
-    if (!file && kind === 'quiet') kind = 'unclear';
+    if (!file && kind === 'quiet' && !hasRequest(open)) kind = 'unclear';
     else if (finished) kind = 'close';
     const step = file && firstOpenStep(file.text, current);
     if (asked || prs.length) kind = 'needs';
@@ -126,7 +130,7 @@ function reason(row, t) {
   if (row.asked) return t.question;
   if (row.prs.length) return t.pr(row.prs.join(', '));
   if (row.kind === 'close') return t.finished(row.open.length);
-  if (!row.hasPlan) return t.noPlan;
+  if (!row.hasPlan) return hasRequest(row.open) ? t.savedOnly : t.noPlan;
   if (row.kind === 'waiting') return t.until(row.due) + nextStep(row);
   return nextStep(row) ?? (row.total ? t.allDone : t.noSteps);
 }
@@ -155,11 +159,16 @@ export function renderList(all, { lang = 'en', now = Date.now(), showOld = false
   return [...lines, '', t.total(rows.length, rows.filter((r) => r.kind === 'needs').length), ...tail].join('\n');
 }
 
-/** The detail view: each session of the plan that has not ended, and the next step. */
+/** The detail view: each session of the plan, the next step, and for an open session its branch and saved request. */
 export function renderDetail(row, { lang = 'en', now = Date.now() } = {}) {
   const t = TEXT[lang];
   const out = [`${t[row.kind]}  ${row.plan}`, `  ${row.done}/${row.total}  ${reason(row, t)}  (${age(now - row.last, t)})`];
-  for (const s of row.sessions) out.push(`  ${s.state.padEnd(9)} ${prLabel(s).padEnd(6)} ${s.session}  ${ENDED.has(s.state) ? '' : s.worktree}`.trimEnd());
+  for (const s of row.sessions) {
+    const ended = ENDED.has(s.state);
+    out.push(`  ${s.state.padEnd(9)} ${prLabel(s).padEnd(6)} ${s.session}  ${ended ? '' : s.worktree}`.trimEnd());
+    if (!ended) out.push(`  branch: ${s.branch}`);
+    if (!ended && s.request) out.push(`  ${t.request}:`, printable(s.request).trimEnd().replace(/^/gm, '    '));
+  }
   if (row.id) out.push(`  ${row.dir ? `cd ${row.dir} && ` : ''}claude --resume ${row.id}`);
   return out.join('\n');
 }

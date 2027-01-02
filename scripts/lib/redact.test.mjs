@@ -139,6 +139,9 @@ const CASES = [
       "SECRET=abc123def456",
       'api-key: "zzz-fixture"',
       "client_secret: 'shhh-fixture'",
+      'STRIPE_SECRET_KEY=x/y-fixture',
+      'TOKEN_VALUE: fixture',
+      'secretKey: "fixture"',
     ],
     misses: [
       'see the api key documentation',

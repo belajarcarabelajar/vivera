@@ -133,6 +133,35 @@ describe('output', () => {
   });
 });
 
+describe('a saved request', () => {
+  const asked = slot('2027-01-01-price', 'shop-price', 'active', { request: 'sell it for 149\nno discount' });
+  const rows = (opts) => rowsOf([slot('2027-01-01-price', 'first', 'closed'), asked], opts);
+  test('an open session without a plan file is listed with its request named, not shown, and never as unclear', () => {
+    for (const [hours, label] of [[1, 'RUNNING'], [90, 'QUIET']]) {
+      const out = renderList(rows({ last: { '2027-01-01-price': hours } }), { now: NOW });
+      expect(out).toMatch(new RegExp(`^${label}  price  shop  -  no plan file, its request is saved  `));
+      expect(out).not.toContain('149');
+    }
+    expect(renderList(rows(), { now: NOW, lang: 'id' })).toContain('tanpa berkas rencana, permintaannya tersimpan  ');
+  });
+  test('the detail view shows the whole request, the branch and the worktree', () => {
+    const out = renderDetail(rows()[0], { now: NOW });
+    expect(out).toContain('/wt/shop-price\n');
+    expect(out).toContain('  branch: 2027-01-01-price/shop-price\n  saved request:\n    sell it for 149\n    no discount');
+    expect(out).not.toContain('2027-01-01-price/first');
+    expect(renderDetail(rows()[0], { now: NOW, lang: 'id' })).toContain('  permintaan tersimpan:\n    sell it for 149');
+  });
+  test('the detail view drops control characters, except a new line and a tab', () => {
+    const [row] = rowsOf([slot('p', 'a', 'active', { request: 'one\u001b[2J\u0007\u009b\r\n\ttwo\rhidden\u007f \u2713' })]);
+    expect(renderDetail(row, { now: NOW })).toEndWith('saved request:\n    one[2J\n    \ttwohidden \u2713');
+  });
+  test('a session with a plan file shows it too, and the list keeps its next step', () => {
+    const row = rows({ plans: { '2027-01-01-price': approved } });
+    expect(renderDetail(row[0], { now: NOW })).toContain('sell it for 149');
+    expect(renderList(row, { now: NOW })).toContain('T2: send it');
+  });
+});
+
 describe('transcript signals', () => {
   const use = (name, input, id = 't1') => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
   const result = (id) => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id }] } });

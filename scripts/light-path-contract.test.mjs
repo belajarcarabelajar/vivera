@@ -127,11 +127,13 @@ const ESSENTIALS = {
   '### Other sessions in the same repository': {
     'own worktree': /git worktree list.*your own branch and worktree, never in the shared checkout/,
     'hands off': /changes of another session alone\. Never use `git stash`/,
-    takeover: /take over unfinished work, read its branch, worktree and last commits first/,
+    takeover: /take over unfinished work, start with `bun run sessions <name>`.*read the saved request, then its branch, worktree and last commits/,
+    'no guessing': /neither the request nor the work answers.*never guess it/,
     'merge first': /fetch and merge the base branch into yours.*run the tests again on the merged result/,
   },
   '### Pull request': {
     'derived names': /names come from a tool\. Before the first edit.*claim --plan.*main checkout there, never from a worktree/,
+    'saved request': /--request-file <file>.*the user's own words to that file, outside the worktree, and delete it after the claim.*later request.*after the merge is a new session/,
     gate: /push and run the repository's targeted gate on that commit/,
     'independent review': /Above 50 changed code lines.*subagent that wrote none of it.*400/,
     body: /`## Request check`.*`## Open risks`.*Owner: <who>.*Next step: <what>/,

@@ -23,7 +23,8 @@
 // the merge order is computed from a recorded dependency graph rather than
 // from timestamps.
 //
-//   bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug>
+//   bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> --request-file <file>
+//     (the file holds the user's own words; claim again to add a later request)
 //   bun scripts/pr-registry.mjs pr <session> --number 42
 //   bun scripts/pr-registry.mjs state <session> <state>
 //   bun scripts/pr-registry.mjs order
@@ -36,7 +37,6 @@
 // in scripts/lib/registry-sync.mjs.
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { writeFileAtomic } from './lib/atomic-write.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeoutVerdict, resolveMergeRepo } from './lib/closeout-verdict.mjs';
@@ -46,6 +46,7 @@ import { slugify, branchFor, worktreeFor } from './lib/registry-names.mjs';
 import { planRepoAtClaim } from './lib/registry-plan-file.mjs';
 import { stepsAtClaim, tickCheck, mergedWarning } from './lib/registry-step-ticks.mjs';
 import { verifiedRefusal } from './lib/registry-evidence.mjs';
+import { readRequest, requestNote, withRequest, withoutRequest, writeRegistry } from './lib/registry-request.mjs';
 import { mergeOrder, conflictSurface } from './lib/registry-order.mjs';
 
 export { mergeOrder, conflictSurface };
@@ -108,7 +109,7 @@ export function loadRegistry(registryPath = DEFAULT_REGISTRY) {
   for (const s of registry.sessions) {
     for (const field of ['session', 'plan', 'branch', 'worktree', 'state']) {
       if (!s || !s[field]) {
-        throw new Error(`PR registry ${registryPath}: a session entry is missing "${field}" (${JSON.stringify(s)})`);
+        throw new Error(`PR registry ${registryPath}: a session entry is missing "${field}" (${JSON.stringify(withoutRequest(s))})`);
       }
     }
     if (!SESSION_STATES.includes(s.state)) {
@@ -153,19 +154,16 @@ export function saveRegistry(registry, registryPath = DEFAULT_REGISTRY, { expect
       throw err;
     }
   }
-  // Atomic, with one backup generation at `<registry>.bak`: the registry is the
-  // shipping bin and gitignored, so a truncated write is unrecoverable from git.
-  // See scripts/lib/atomic-write.mjs.
-  writeFileAtomic(registryPath, `${JSON.stringify(registry, null, 2)}\n`, { keepBackup: true });
+  // Atomic, with one backup generation at `<registry>.bak`: the registry is
+  // gitignored, so a truncated write is unrecoverable from git.
+  writeRegistry(registryPath, registry);
   return registryPath;
 }
 
 // The exact bytes `loadRegistry` read, or null when the file did not exist.
 //
-// Returned separately because the parsed object cannot answer "did the file
-// change": re-serialising it produces different whitespace and key order from
-// whatever is on disk, so comparing re-serialised forms would report a conflict
-// every time. The comparison has to be on the raw text.
+// Returned separately because re-serialising the parsed object can change
+// whitespace and key order, which would report a conflict every time.
 export function readRegistryRaw(registryPath = DEFAULT_REGISTRY) {
   return existsSync(registryPath) ? readFileSync(registryPath, 'utf8') : null;
 }
@@ -189,11 +187,9 @@ export function mutateRegistry(mutate, { registryPath = DEFAULT_REGISTRY, retrie
     const result = mutate(registry);
     // `mutate` may return the registry itself, or an object that carries one
     // alongside whatever else the caller wants (`claimSlot` returns
-    // `{session, created, registry}`). Detecting that by testing for a `sessions`
-    // array is deliberate: an earlier version used `result.registry ?? registry`,
-    // which SILENTLY discarded the mutation whenever the caller returned a bare
-    // registry, writing back the unmodified load instead. Every test still passed,
-    // because the tests went through the CLI path that returns the wrapper.
+    // `{session, created, registry}`). The test for a `sessions` array is
+    // deliberate: `result.registry ?? registry` alone SILENTLY discarded the
+    // mutation whenever the caller returned a bare registry.
     const candidate = (result && typeof result === 'object' && Array.isArray(result.sessions))
       ? result
       : (result?.registry ?? registry);
@@ -259,9 +255,7 @@ export function claimSlot(registry, { plan, session, repoRoot, root, dependsOn =
   if (existing) {
     // Re-claiming the same session id is idempotent: a retried claim after a
     // crashed session needs no manual edit, and the derived names cannot drift.
-    // `registry` is returned unchanged, as on the create path: when it was
-    // `undefined` here, the CAS wrapper wrote back the registry it had loaded
-    // instead of the mutation's value, so both paths keep one contract.
+    // `registry` is returned unchanged, so both paths keep one contract.
     return { session: existing, created: false, registry };
   }
 
@@ -362,7 +356,8 @@ function assertMergeable(s) {
 function usage(msg) {
   if (msg) console.error(`❌ ${msg}`);
   console.error('usage:');
-  console.error('  bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> [--repo <path>] [--depends-on <slug,...>] [--worktree]');
+  console.error('  bun scripts/pr-registry.mjs claim --plan <plan-id> --session <slug> [--repo <path>] [--depends-on <slug,...>] [--worktree] [--request-file <f>]');
+  console.error('    (--request-file: the user\'s own words, kept until the session ends; claim again to add more)');
   console.error('  bun scripts/pr-registry.mjs open <session> --title <t> --body-file <f> --review correct@<sha>|--self-review <reason> [--owner-waiver <words>] [--size-waiver <words>] [--no-request-check <reason>] [--draft]');
   console.error('    (Request check/Open risks; second PR: --branch <branch> [--gate-waiver <reason>])');
   console.error('  bun scripts/pr-registry.mjs pr <session> --number <N> [--extra --branch <head-branch>]');
@@ -416,15 +411,16 @@ function main(argv) {
   try {
     if (command === 'claim') {
       if (!flags.plan || !flags.session) usage('claim needs --plan and --session');
+      const request = flags['request-file'] === undefined ? null : readRequest(flags['request-file']);
+      const at = new Date().toISOString();
       const repoRoot = flags.repo || process.cwd();
       const planRepo = planRepoAtClaim({ plan: flags.plan, repoRoot, viveraRoot: rootDir });
       const slugPlan = slugify(flags.plan, 'plan id');
       // Through `mutateRegistry`, so two sessions claiming at the same moment
       // cannot both read the same bytes and have the second rename silently
       // discard the first claim. The mutation is pure, so re-applying it on a
-      // fresh read produces the same slot, and `claimSlot` is idempotent for the
-      // same session id anyway.
-      const { result } = mutateRegistry((registry) => claimSlot(registry, {
+      // fresh read produces the same slot.
+      const { result } = mutateRegistry((registry) => withRequest(claimSlot(registry, {
         plan: flags.plan,
         session: flags.session,
         repoRoot,
@@ -432,13 +428,15 @@ function main(argv) {
         dependsOn: flags['depends-on'] ? flags['depends-on'].split(',').map((d) => d.trim()).filter(Boolean) : [],
         planRepo,
         stepsAtClaim: stepsAtClaim({ plan: slugPlan, repo: planRepo ?? repoRoot }),
-      }), { registryPath });
+      }), request, at), { registryPath });
       const { session, created, repoMismatch } = result;
       if (repoMismatch) {
         console.error(`warning: repository not recorded for "${session.session}": ${repoMismatch.repo} derives worktree ${repoMismatch.derived}, but the session's worktree is ${repoMismatch.recorded}; pass --repo <the repository that holds ${repoMismatch.recorded}>`);
       }
       console.log(`${created ? '✅ claimed' : '♻️  already claimed'}: ${session.session}`);
       printSession(session);
+      const note = requestNote(result, request);
+      if (note) console.error(note);
       if (flags.worktree) return setupWorktree(session, repoRoot);
       if (created) printNextSteps(session);
       return 0;

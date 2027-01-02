@@ -4,6 +4,7 @@
 // scripts/pr-registry.mjs (size gate, 2026-12-03); pr-registry.mjs re-exports both.
 
 import { slugify } from './registry-names.mjs';
+import { withoutRequest } from './registry-request.mjs';
 
 // Mirrors pr-registry.mjs: merged and closed are the terminal states.
 const TERMINAL_STATE = 'merged';
@@ -71,7 +72,7 @@ export function conflictSurface(registry, sessionId) {
   const pending = (node.depends_on ?? []).filter((d) => !resolved.has(d));
 
   return {
-    session: node,
+    session: withoutRequest(node),
     rebase_required: landed.length > 0,
     landed_before_rebase: landed.map((s) => ({ session: s.session, plan: s.plan, merged_at: s.merged_at ?? null })),
     blocked_by: pending,

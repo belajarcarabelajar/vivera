@@ -15,15 +15,29 @@ The diagram in nine stages, in order; on the docs site each step highlights its 
 
 <ol data-stepper="lifecycle">
 <li data-nodes="Start Classify PathSpike PathBounded PathArch LightCheck"><strong>Classify.</strong> A request is classified as a Spike, a Bounded change (well scoped, to an existing flow; the number of files does not decide it), or Architectural work. A Bounded change is then checked for the light path.</li>
-<li data-nodes="LightDesign LightGate LightWork LightDone"><strong>Light path.</strong> This is the normal path for a Bounded change that one session can finish and that carries low risk: no data migration or deletion, payment, personal data, dependency change, security surface, deploy, or published text, and for a bug, a known place. The agent shows a short design with a diagram and waits for approval, then writes a failing test, makes the smallest change, and runs the checks. There is no plan file and no debt sweep. The final report gives the evidence, what was not checked, and every open risk. As soon as a condition stops holding, the task moves to the full path and stays there.</li>
+<li data-nodes="LightDesign LightGate LightWork LightDone"><strong>Light path.</strong> A small, low-risk Bounded change goes this way: a short design, your approval, a failing test, the smallest change, and a final report. There is no plan file and no debt sweep. When a condition stops holding, it moves to the full path for good. The Light Path section lists the conditions.</li>
 <li data-nodes="DesignReport Brainstorm Gate1"><strong>Design.</strong> A spike ends in a report with recommendations, and architectural work brainstorms alternatives and trade-offs until the spec is locked. At Gate 1 a human approves the design or sends it back for revisions.</li>
 <li data-nodes="ResearchDecision GraphPreflight DeepResearch"><strong>Research.</strong> Deep research runs only when external information is required: an optional graphify preflight of the codebase, then search, fetch, and synthesize. When the codebase is enough, this stage is skipped.</li>
-<li data-nodes="WritePlan HardGate"><strong>Plan.</strong> The visual implementation plan holds a Mermaid diagram, a to-do checklist, and <code>skip_if</code> conditions; a Bounded change outside the light path comes straight here, and when it is a single task, the design and checklist shown in chat are the plan, with no file. Gate 2 is a hard human approval gate: nothing executes until the plan is approved.</li>
+<li data-nodes="WritePlan HardGate"><strong>Plan.</strong> The visual implementation plan holds a Mermaid diagram, a to-do checklist, and <code>skip_if</code> conditions; a Bounded change outside the light path comes straight here, where a single task in one file, with no dependency and no subagent, keeps its plan in chat and anything larger gets a plan file. Gate 2 is a hard human approval gate: nothing executes until the plan is approved.</li>
 <li data-nodes="ExecRoute TDD Debug ChunkPlan FanOut SubWork Gather AuditChunk ReChunk"><strong>Execute.</strong> A feature or refactor goes to test-driven development, a bug to systematic debugging, and parallel work is cut into the smallest independently verifiable chunks. Chunks fan out to 2 to 4 subagents (at most 15) in isolated workspaces, their reports are gathered and re-verified, and a red chunk is re-chunked and re-dispatched alone.</li>
 <li data-nodes="VerifyGate Gate3"><strong>Verify.</strong> Completion needs fresh evidence: a fresh log, exit 0, passing tests, and the VCS diff. When the evidence is insufficient, Gate 3 sends the work back to TDD.</li>
 <li data-nodes="GitHygiene DebtSweep AskGate SweepFix Done"><strong>Deliver and sweep.</strong> The work is committed and delivered as a pull request without co-author trailers. A session-close debt sweep harvests 3 to 5 ranked follow-ups and asks which to do; selected items run as real work, and the session ends with zero debt or a documented deferral.</li>
 <li data-nodes="Compact"><strong>Continuity.</strong> Compaction or a context reset can come at any point: state, decisions, and evidence are persisted, and work resumes from the last verified checkpoint.</li>
 </ol>
+
+## Light Path
+
+The light path is the normal path for a Bounded change. All of these must hold:
+
+- One session can finish it, without a written plan and without subagents for the writing.
+- For a bug, the faulty place is already known.
+- It has no migration, deletion of stored data, payment, new use of personal data, dependency change, security or auth surface, deploy, or published text.
+
+The number of files does not decide it, and a condition the agent cannot confirm does not hold.
+
+The agent shows a short design with a diagram and waits for approval. It then writes a failing test, makes the smallest change that passes, and runs the checks. The final report gives the evidence, what was not checked, and every open risk. The change can still end in a pull request.
+
+The task moves to the full path, and never back, when a condition stops holding, when a fix attempt has failed, or when you ask for a plan, test-later mode, or an overnight run.
 
 ## Test-Later Mode
 

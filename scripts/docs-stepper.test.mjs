@@ -101,12 +101,28 @@ describe('the public pages follow the light path of the skill', () => {
     });
   }
 
-  test('the diagram has one human gate on the light path and a way out to the plan', () => {
-    const edges = read(MMD).replace(/"[^"]*"/g, '""');
-    expect(edges).toMatch(/LightDesign(\[""\])? --> LightGate/);
-    expect(edges).toMatch(/LightGate -->\|Approved\| LightWork/);
-    expect(edges).toMatch(/LightWork -\.->\|""\| WritePlan/);
-    expect(edges).not.toMatch(/PathBounded --> WritePlan/);
+  // Every edge as "From -label-> To", with the node shapes and their text dropped.
+  const edges = read(MMD)
+    .replace(/(\w+)(?:\(\[|\{\{|\[|\{)"[^"]*"(?:\]\)|\}\}|\]|\})/g, '$1')
+    .split('\n')
+    .map((line) => line.match(/^\s*(\w+) -(?:-|\.-)>(?:\|"?([^"|]*)"?\|)? (\w+)\s*$/))
+    .filter(Boolean)
+    .map(([, from, label, to]) => `${from} -${label ?? ''}-> ${to}`);
+
+  test('the light path has exactly its own edges: one human gate, one end, one way out', () => {
+    expect(edges.length).toBe(46);
+    expect(edges.filter((e) => /Light|PathBounded/.test(e)).sort()).toEqual([
+      'Classify -Bounded-> PathBounded',
+      'LightCheck -No-> WritePlan',
+      'LightCheck -Yes-> LightDesign',
+      'LightDesign --> LightGate',
+      'LightGate -Approved-> LightWork',
+      'LightGate -Revisions-> LightDesign',
+      'LightWork --> LightDone',
+      'LightWork -No longer holds-> WritePlan',
+      'PathBounded --> LightCheck',
+    ]);
+    expect(read(MMD).match(/PathBounded\["([^"]*)"\]/)[1]).not.toMatch(/\bfiles?\b/i);
   });
 
   test('both lifecycle pages have a light path step, and the README names a task without a sweep', () => {

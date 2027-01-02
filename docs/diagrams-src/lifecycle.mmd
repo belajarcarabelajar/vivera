@@ -10,7 +10,7 @@ flowchart TD
 
     PathSpike --> DesignReport["📋 Spike Report\n& Recommendations"]
     PathArch --> Brainstorm["🧠 2️⃣ Brainstorming\nAlternatives · Trade-offs · Spec lock"]
-    PathBounded --> LightCheck{"Small and\nlow risk?"}
+    PathBounded --> LightCheck{"Every light path\ncondition holds?"}
 
     DesignReport --> Brainstorm
     Brainstorm --> Gate1{{"⏸️ Gate 1\nHuman Approval"}}
@@ -22,7 +22,7 @@ flowchart TD
     DeepResearch --> WritePlan
     ResearchDecision -->|"Codebase sufficient"| WritePlan
 
-    WritePlan["🗺️ 3️⃣ Visual Implementation Plan\nMermaid diagram · Todo checklist · skip_if\nOne Bounded task: shown in chat, no file"] --> HardGate{{"🛑 Gate 2\nHARD HUMAN APPROVAL GATE"}}
+    WritePlan["🗺️ 3️⃣ Visual Implementation Plan\nMermaid diagram · Todo checklist · skip_if"] --> HardGate{{"🛑 Gate 2\nHARD HUMAN APPROVAL GATE"}}
 
     HardGate -->|Revisions Requested| WritePlan
     HardGate -->|Approved| ExecRoute{"Execution\nStrategy"}
@@ -58,6 +58,6 @@ flowchart TD
     LightGate -->|Revisions| LightDesign
     LightGate -->|Approved| LightWork["✏️ Failing test first\nSmallest change · run the checks\nno subagents for the writing"]
     LightWork --> LightDone(["✅ Final Report\nEvidence · not checked · open risks"])
-    LightWork -.->|"A condition stops holding"| WritePlan
+    LightWork -.->|"No longer holds"| WritePlan
 
-    Compact["♻️ Compaction / Context Reset\nPersist: state · decisions · evidence\nResume from last verified checkpoint"] -.->|"Continuity"| WritePlan
+    Compact["♻️ Compaction / Context Reset\nPersist: state · decisions · evidence\nResume from last verified checkpoint"] -.->|"Continuity"| ExecRoute

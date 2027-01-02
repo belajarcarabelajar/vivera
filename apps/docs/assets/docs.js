@@ -401,8 +401,9 @@
       var first = split.on.length ? keyed[split.on[0]][0] : null;
       if (scroll && first) {
         var box = first.getBoundingClientRect();
-        if (box.top < 0 || box.bottom > window.innerHeight - bar.offsetHeight) {
-          first.scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+        var view = figure.getBoundingClientRect();
+        if (box.top < 0 || box.bottom > window.innerHeight - bar.offsetHeight || box.left < view.left || box.right > view.right) {
+          first.scrollIntoView({ block: 'center', inline: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
         }
       }
     }

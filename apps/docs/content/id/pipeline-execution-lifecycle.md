@@ -5,7 +5,7 @@ category: pipeline
 slug: execution-lifecycle
 order: 1
 source: docs/guide/pipeline-execution-lifecycle.md
-source_hash: "a1afa74c3cba"
+source_hash: "758d583d1ad9"
 ---
 
 <a id="execution-lifecycle"></a>
@@ -27,15 +27,30 @@ Diagram ini dibagi menjadi sembilan tahap, berurutan; di situs docs setiap langk
 
 <ol data-stepper="lifecycle">
 <li data-nodes="Start Classify PathSpike PathBounded PathArch LightCheck"><strong>Klasifikasi.</strong> Sebuah permintaan diklasifikasikan sebagai Spike, perubahan Bounded (cakupannya jelas, pada alur yang sudah ada; jumlah file tidak menentukan), atau pekerjaan Architectural. Perubahan Bounded lalu diperiksa apakah bisa lewat jalur ringan.</li>
-<li data-nodes="LightDesign LightGate LightWork LightDone"><strong>Jalur ringan.</strong> Ini jalur biasa untuk perubahan Bounded yang bisa selesai dalam satu sesi dan berisiko rendah: tanpa migrasi atau penghapusan data, pembayaran, data pribadi, perubahan dependensi, urusan keamanan, deploy, atau teks yang dipublikasikan, dan untuk bug, letak kesalahannya sudah diketahui. Agent menunjukkan desain singkat dengan diagram dan menunggu persetujuan, lalu menulis test yang gagal, membuat perubahan terkecil, dan menjalankan pemeriksaan. Tidak ada file plan dan tidak ada debt sweep. Laporan akhirnya memuat bukti, apa yang belum diperiksa, dan setiap risiko yang masih terbuka. Begitu satu syarat tidak lagi terpenuhi, tugas pindah ke jalur penuh dan tetap di sana.</li>
+<li data-nodes="LightDesign LightGate LightWork LightDone"><strong>Jalur ringan.</strong> Perubahan Bounded yang kecil dan berisiko rendah lewat sini: desain singkat, persetujuanmu, test yang gagal dulu, perubahan terkecil, dan laporan akhir. Tidak ada file plan dan tidak ada debt sweep. Begitu satu syarat tidak lagi terpenuhi, tugas pindah ke jalur penuh dan tidak kembali. Syaratnya ada di bagian Jalur Ringan.</li>
 <li data-nodes="DesignReport Brainstorm Gate1"><strong>Desain.</strong> Spike berakhir dengan laporan berisi rekomendasi, dan pekerjaan architectural melakukan brainstorming alternatif dan trade-off sampai spec dikunci. Di Gate 1 manusia menyetujui desain atau mengembalikannya untuk direvisi.</li>
 <li data-nodes="ResearchDecision GraphPreflight DeepResearch"><strong>Riset.</strong> Deep research hanya berjalan bila informasi eksternal dibutuhkan: preflight graphify opsional atas codebase, lalu search, fetch, dan sintesis. Bila codebase sudah cukup, tahap ini dilewati.</li>
-<li data-nodes="WritePlan HardGate"><strong>Plan.</strong> Visual implementation plan memuat diagram Mermaid, checklist to-do, dan kondisi <code>skip_if</code>; perubahan Bounded di luar jalur ringan langsung masuk ke sini, dan bila hanya satu tugas, desain dan checklist yang ditampilkan di chat sudah menjadi plan-nya, tanpa file. Gate 2 adalah gerbang persetujuan manusia yang keras: tidak ada yang dieksekusi sebelum plan disetujui.</li>
+<li data-nodes="WritePlan HardGate"><strong>Plan.</strong> Visual implementation plan memuat diagram Mermaid, checklist to-do, dan kondisi <code>skip_if</code>; perubahan Bounded di luar jalur ringan langsung masuk ke sini, dan satu tugas di satu file, tanpa dependensi dan tanpa subagent, cukup memakai plan di chat, sedangkan yang lebih besar mendapat file plan. Gate 2 adalah gerbang persetujuan manusia yang keras: tidak ada yang dieksekusi sebelum plan disetujui.</li>
 <li data-nodes="ExecRoute TDD Debug ChunkPlan FanOut SubWork Gather AuditChunk ReChunk"><strong>Eksekusi.</strong> Fitur atau refactor masuk ke test-driven development, bug ke systematic debugging, dan pekerjaan paralel dipotong menjadi chunk terkecil yang bisa diverifikasi secara mandiri. Chunk dibagikan ke 2 sampai 4 subagent (paling banyak 15) di workspace terisolasi, laporan mereka dikumpulkan dan diverifikasi ulang, dan chunk yang merah dipotong ulang lalu dikirim ulang sendirian.</li>
 <li data-nodes="VerifyGate Gate3"><strong>Verifikasi.</strong> Penyelesaian butuh bukti segar: log baru, exit 0, test yang lulus, dan diff VCS. Bila bukti belum cukup, Gate 3 mengembalikan pekerjaan ke TDD.</li>
 <li data-nodes="GitHygiene DebtSweep AskGate SweepFix Done"><strong>Kirim dan sapu.</strong> Pekerjaan di-commit dan dikirim sebagai pull request tanpa trailer co-author. Debt sweep (penyisiran utang) di akhir sesi memanen 3 sampai 5 follow-up berperingkat dan menanyakan mana yang dikerjakan; item yang dipilih dijalankan sebagai pekerjaan nyata, dan sesi berakhir dengan nol utang atau penundaan yang terdokumentasi.</li>
 <li data-nodes="Compact"><strong>Kontinuitas.</strong> Compaction atau reset konteks bisa terjadi kapan saja: state, keputusan, dan bukti disimpan, dan pekerjaan dilanjutkan dari checkpoint terverifikasi terakhir.</li>
 </ol>
+
+<a id="light-path"></a>
+## Jalur Ringan
+
+Jalur ringan adalah jalur biasa untuk perubahan Bounded. Semua syarat ini harus terpenuhi:
+
+- Bisa selesai dalam satu sesi, tanpa plan tertulis dan tanpa subagent untuk penulisannya.
+- Untuk bug, letak kesalahannya sudah diketahui.
+- Tidak ada migrasi, penghapusan data tersimpan, pembayaran, pemakaian baru data pribadi, perubahan dependensi, urusan keamanan atau autentikasi, deploy, atau teks yang dipublikasikan.
+
+Jumlah file tidak menentukan, dan syarat yang tidak bisa dipastikan agent dianggap tidak terpenuhi.
+
+Agent menunjukkan desain singkat dengan diagram dan menunggu persetujuan. Setelah itu agent menulis test yang gagal, membuat perubahan terkecil yang lolos, dan menjalankan pemeriksaan. Laporan akhirnya memuat bukti, apa yang belum diperiksa, dan setiap risiko yang masih terbuka. Perubahan ini tetap bisa berakhir menjadi pull request.
+
+Tugas pindah ke jalur penuh, dan tidak kembali lagi, ketika satu syarat tidak lagi terpenuhi, ketika satu percobaan perbaikan gagal, atau ketika kamu meminta plan, mode test-later, atau run overnight.
 
 <a id="test-later-mode"></a>
 ## Mode Test-Later

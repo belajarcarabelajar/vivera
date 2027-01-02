@@ -49,6 +49,7 @@ import { fileURLToPath } from 'node:url';
 import { extractFrontmatter, parseUltraPlanYaml } from './ultra-plan-runner.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { withPlanLock } from './lib/closeout-state.mjs';
+import { consumersOf } from './lib/js-consumers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLANS_DIR = path.join(ROOT, 'docs', 'code-plan', 'plans');
@@ -60,29 +61,6 @@ const MAX_IMPACTS = 3;
 // this instruction". Naming the reader is the honest entry for those, and it is
 // what the copy-rule and contract checks are there to keep true.
 const DOC_EXTENSIONS = new Set(['.md']);
-
-/** Does another tracked file import or require this module? */
-function consumersOf(relFile, tracked) {
-  const stem = path.basename(relFile).replace(/\.[cm]?js$/, '');
-  const hits = [];
-  for (const other of tracked) {
-    if (other === relFile) continue;
-    if (!/\.[cm]?js$/.test(other)) continue;
-    let src;
-    try { src = fs.readFileSync(path.join(ROOT, other), 'utf8'); } catch { continue; }
-    // The EXTENSION IS PART OF THE SPECIFIER. An earlier version stripped `.mjs`
-    // off the stem and then required the closing quote immediately, so
-    // `from './plan-publish-frontmatter.mjs'` never matched and every module was
-    // reported as having no consumer. 83 of 127 tasks came back as the "checked,
-    // nothing found" sentinel because of that one missing `\.[cm]?js`, which is
-    // what a hollow backfill looks like: the gate passes and the entries say
-    // nothing.
-    const spec = `${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.[cm]?js`;
-    const re = new RegExp(`(?:from\\s+['"][^'"]*${spec}['"]|require\\(\\s*['"][^'"]*${spec}['"]\\s*\\))`);
-    if (re.test(src)) hits.push(other);
-  }
-  return hits;
-}
 
 /**
  * Surfaces that are read by a GATE or by a consumer that is not an import.
@@ -171,7 +149,7 @@ function impactsFor(task, tracked) {
   let checked = 0;
   for (const f of touched) {
     checked++;
-    const consumers = DOC_EXTENSIONS.has(path.extname(f)) ? [] : consumersOf(f, tracked);
+    const consumers = DOC_EXTENSIONS.has(path.extname(f)) ? [] : consumersOf(ROOT, f, tracked);
     const entry = entryFor(f, consumers);
     if (entry) entries.push(entry);
     if (entries.length >= MAX_IMPACTS) break;

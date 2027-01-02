@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { extractFrontmatter, parseUltraPlanYaml, validatePlan } from './ultra-plan-runner.mjs';
+import { consumersOf } from './lib/js-consumers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLANS_DIR = path.join(ROOT, 'docs', 'code-plan', 'plans');
@@ -56,15 +57,8 @@ test('an impact entry that names a module names a REAL consumer of it', () => {
         if (!m) continue;
         const claimed = Number(m[2]);
         if (claimed === 0) continue; // an explicit zero is a different claim
-        const stem = path.basename(m[1]).replace(/\.[cm]?js$/, '');
-        let found = 0;
-        for (const other of allJsFiles()) {
-          if (other === m[1]) continue;
-          const src = fs.readFileSync(path.join(ROOT, other), 'utf8');
-          const re = new RegExp(`from\\s+['"][^'"]*${stem}\\.[cm]?js['"]`);
-          if (re.test(src)) found++;
-        }
-        if (found < claimed) lying.push(`${f} ${t.id}: claims ${claimed} consumer(s) of ${stem}, found ${found}`);
+        const found = consumersOf(ROOT, m[1], allJsFiles()).length;
+        if (found < claimed) lying.push(`${f} ${t.id}: claims ${claimed} consumer(s) of ${m[1]}, found ${found}`);
       }
     }
   }
@@ -133,7 +127,7 @@ test('the backfill script is idempotent: a second run finds nothing to do', () =
 
 // A copy of scripts/ with one plan, so the script never sees this machine's own plans. The plan
 // touches a pipe: the scan stops there, after it read the plan, until the pipe is closed.
-function copyWithPlan(body) {
+function copyWithPlan(body, touched = 'scripts/x.mjs') {
   const root = fs.mkdtempSync(path.join(tmpdir(), 'backfill-lock-'));
   try {
     fs.cpSync(path.join(ROOT, 'scripts'), path.join(root, 'scripts'), { recursive: true });
@@ -141,14 +135,14 @@ function copyWithPlan(body) {
     fs.mkdirSync(path.dirname(plan), { recursive: true });
     fs.writeFileSync(plan, [
       '---', 'schema: ultra-plan/v1', 'plan_id: p', 'status: Approved', 'tasks:', '  - id: T1', '    depends_on: []',
-      '    files: { create: [], modify: ["scripts/x.mjs"], test: [] }', '---', '', '### Task T1: work', '', '- [ ] Step 1: run it', '',
+      `    files: { create: [], modify: ["${touched}"], test: [] }`, '---', '', '### Task T1: work', '', '- [ ] Step 1: run it', '',
     ].join('\n'));
     const state = path.join(root, 'state');
     // `during` is a shell command that runs in the middle of the scan.
     const run = (during) => spawnSync('sh', ['-c',
       'mkfifo scripts/pipe.mjs; (exec 3> scripts/pipe.mjs; eval "$DURING") & "$BUN" scripts/backfill-plan-impacts.mjs; code=$?; wait; exit $code',
     ], { cwd: root, encoding: 'utf8', timeout: 60000, env: { ...process.env, BUN: process.execPath, DURING: during, VIVERA_CLOSEOUT_STATE: state } });
-    body({ plan, state, run });
+    body({ root, plan, state, run });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -169,6 +163,27 @@ test('a plan that did not change is written, under the lock that plan ticks use'
   assert.match(fs.readFileSync(plan, 'utf8'), /^    impacts: \[/m);
   assert.ok(fs.existsSync(path.join(state, 'plan-files.lock')), 'the plan was written without the lock');
 }));
+
+test('only a file that imports exactly the touched file counts as its consumer', () => copyWithPlan(({ root, plan, run }) => {
+  const files = {
+    'x.mjs': '', 'ax.mjs': '', 'sub/x.mjs': '',
+    'from.mjs': "import { a } from './x.mjs';",
+    'effect.mjs': "import './x.mjs';",
+    'sub/dynamic.mjs': "await import('../x.mjs');",
+    'require.cjs': "require('./x.mjs');",
+    // Not consumers of app/x.mjs: a longer name that ends the same, and the same name elsewhere.
+    'longer.mjs': "import { a } from './ax.mjs';",
+    'sub/same.mjs': "import { a } from './x.mjs';",
+  };
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, 'app', name)), { recursive: true });
+    fs.writeFileSync(path.join(root, 'app', name), text);
+  }
+  const r = run(':');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const [impact] = parseUltraPlanYaml(extractFrontmatter(fs.readFileSync(plan, 'utf8')).frontmatter).tasks[0].impacts;
+  assert.match(impact, /^app\/x\.mjs - 4 consumer\(s\): app\//);
+}, 'app/x.mjs'));
 
 function allJsFiles() {
   const out = [];

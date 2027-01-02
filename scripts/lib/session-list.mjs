@@ -35,6 +35,8 @@ const TEXT = {
 };
 export const LANGS = Object.keys(TEXT);
 
+// A saved text may hold signs that move the cursor or hide a line in a terminal.
+const printable = (text) => text.replace(/[^\P{Cc}\n\t]/gu, '');
 // A light-path session has no plan file, so its saved request is what says what it is about.
 const hasRequest = (sessions) => sessions.some((s) => s.request);
 const nameOf = (p) => String(p ?? '').split('/').filter(Boolean).pop() ?? '-';
@@ -165,7 +167,7 @@ export function renderDetail(row, { lang = 'en', now = Date.now() } = {}) {
     const ended = ENDED.has(s.state);
     out.push(`  ${s.state.padEnd(9)} ${prLabel(s).padEnd(6)} ${s.session}  ${ended ? '' : s.worktree}`.trimEnd());
     if (!ended) out.push(`  branch: ${s.branch}`);
-    if (!ended && s.request) out.push(`  ${t.request}:`, s.request.trimEnd().replace(/^/gm, '    '));
+    if (!ended && s.request) out.push(`  ${t.request}:`, printable(s.request).trimEnd().replace(/^/gm, '    '));
   }
   if (row.id) out.push(`  ${row.dir ? `cd ${row.dir} && ` : ''}claude --resume ${row.id}`);
   return out.join('\n');

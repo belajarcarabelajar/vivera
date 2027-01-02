@@ -5,9 +5,10 @@
 // same text the same way.
 //
 // TWO KINDS OF RULE.
-//   hard      A credential: Telegram bot token, Anthropic key, GitHub token, AWS
-//             access key, a private key block with a body, a secret-named
-//             assignment with a real-looking value, and a private name from the
+//   hard      A credential: Telegram bot token, Anthropic, OpenAI, Google, live Stripe
+//             or AWS key, GitHub or Slack token, a private key block with a body, a
+//             password in a database URL, a secret-named assignment with a
+//             real-looking value, and a private name from the
 //             owner's local list (`names`, case-sensitive fixed strings; see
 //             lib/private-names.mjs). No waiver clears one.
 //   personal  Something that identifies the owner's machine or network: a
@@ -33,7 +34,11 @@
 // defer: JSON-escaped slashes (`\/home\/<name>`) are not detected; add an unescape pass when a recorded stream or fixture needs it
 // defer: an ASIA key without a digit is not caught (the digit check keeps the word ASIAPACIFICSOUTHEAST from being a hard finding); add a letters-only ASIA check when a real key of that shape is seen
 //
-// Usage: import { scanText, isTestPath } from './lib/secret-patterns.mjs'
+// maskHard() replaces what these rules match, for text that is kept instead of refused.
+//
+// Usage: import { scanText, maskHard, isTestPath } from './lib/secret-patterns.mjs'
+
+import { markerFor } from './redact.mjs';
 
 export const HOME_ALLOW = new Set([
   'u', 'x', 'user', 'username', 'you', 'example', 'name', 'me', 'someone', 'testuser', 'runner', 'vagrant', 'ubuntu', 'node', 'bun', 'Shared', 'Guest', '...',
@@ -55,18 +60,32 @@ const HOME_PATH = /(?:\/home|\/Users|\/run\/media)\/(\.\.\.|[A-Za-z0-9_](?:[A-Za
 // The word runs around the keyword are bounded: an unbounded `\w*` backtracks badly on a long run (measured: 3.5 s at
 // 120 KB of 'tokenx' repeated), and skipping long lines instead would switch the rule off for minified JSON.
 const SECRET_ASSIGNMENT = /\b\w{0,64}(?:token|secret|password|passwd|api[_-]?key)\w{0,64}["']?\s*[:=]\s*["']?([A-Za-z0-9_-]{16,})/gi;
+// The rest of a value that goes on after a sign such as `/` or `+`.
+const ASSIGNMENT_TO_END = new RegExp(SECRET_ASSIGNMENT.source.replace(/\)$/, '[^\\s,;"\'`)}\\]]*)'), 'gi');
+// Up to the last @ of the word, because a password may hold one; `host:5432/` is a port, not a password.
+const DATABASE_URL = /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|redis|rediss|amqps?|sqlserver|mssql|clickhouse)(?:\+\w{1,16})?:\/\/[^\s:@/"'<>]{0,64}:(?!\d{1,5}\/)([^\s"'<>`]{1,256})@/gi;
 const PEM_HEADER = /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/g;
+// A key block that may have lost its END line: the header, a long line, then whole lines of base64.
+const PEM_TO_END = new RegExp(`${PEM_HEADER.source}\\s*[A-Za-z0-9+/=]{40,}(?:\\r?\\n[A-Za-z0-9+/=]+(?=\\r?\\n|$))*`, 'g');
 const BASE64_BODY = /[A-Za-z0-9+/=]{40,}/;
 const WAIVER = /secrets:\s*allow(?=\s|$)(?:[ \t]+(\S.*))?/;
 
-// Each hard rule: id plus a global regex; `valueGroup` picks the part judged as a placeholder.
+const mixed = (v) => /[A-Za-z]/.test(v) && /\d/.test(v);
+
+// Each hard rule: id plus a global regex; `valueGroup` picks the part judged as a placeholder. `mask` is the
+// regex for maskHard when it must reach further than the gate, `gate` a condition that only the gate asks.
 export const HARD_RULES = [
   { id: 'telegram-bot-token', kind: 'hard', re: /(?<!\d)\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g },
   { id: 'anthropic-key', kind: 'hard', re: /\bsk-ant-[A-Za-z0-9_-]{20,}/g },
   { id: 'github-token', kind: 'hard', re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})/g },
   { id: 'aws-access-key', kind: 'hard', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, accept: (v) => v.startsWith('AKIA') || /\d/.test(v) },
-  { id: 'private-key-block', kind: 'hard', re: PEM_HEADER, multiline: true },
-  { id: 'secret-assignment', kind: 'hard', re: SECRET_ASSIGNMENT, valueGroup: 1, needsLetterAndDigit: true },
+  { id: 'private-key-block', kind: 'hard', re: PEM_HEADER, mask: PEM_TO_END, multiline: true },
+  { id: 'openai-key', kind: 'hard', re: /\bsk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}/g },
+  { id: 'google-api-key', kind: 'hard', re: /\bAIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g },
+  { id: 'stripe-live-key', kind: 'hard', re: /\b[rs]k_live_[A-Za-z0-9]{16,}/g },
+  { id: 'slack-token', kind: 'hard', re: /\bxox[abeoprs]-[A-Za-z0-9-]{10,}/g },
+  { id: 'database-url-password', kind: 'hard', re: DATABASE_URL, valueGroup: 1, gate: (v) => v.length >= 8 && mixed(v) },
+  { id: 'secret-assignment', kind: 'hard', re: SECRET_ASSIGNMENT, mask: ASSIGNMENT_TO_END, valueGroup: 1, accept: (v) => mixed(v) && !CONSTANT_NAME.test(v) },
 ];
 
 export const PERSONAL_RULES = [
@@ -88,13 +107,24 @@ function* matches(re, line) {
   }
 }
 
-const looksReal = (value, rule) => {
-  if (PLACEHOLDER.test(value)) return false;
-  if (rule.accept && !rule.accept(value)) return false;
-  if (rule.needsLetterAndDigit && !(/[A-Za-z]/.test(value) && /\d/.test(value))) return false;
-  if (rule.needsLetterAndDigit && CONSTANT_NAME.test(value)) return false;
-  return true;
-};
+const accepted = (value, rule) => !rule.accept || rule.accept(value);
+const looksReal = (value, rule) => !PLACEHOLDER.test(value) && accepted(value, rule) && (!rule.gate || rule.gate(value));
+
+/** `text` with each credential replaced, and the ids of the rules that matched. A value that only looks synthetic is replaced too. */
+export function maskHard(text) {
+  const masked = new Set();
+  let out = text;
+  for (const rule of HARD_RULES) {
+    out = out.replace(rule.mask ?? rule.re, (all, group) => {
+      const value = rule.valueGroup ? group : all;
+      if (!accepted(value, rule)) return all;
+      masked.add(rule.id);
+      const at = all.lastIndexOf(value);
+      return all.slice(0, at) + markerFor(rule.id) + all.slice(at + value.length);
+    });
+  }
+  return { text: out, masked: [...masked] };
+}
 
 /**
  * Findings for `text`. `path` decides the test-file exemption of the address rule.

@@ -118,6 +118,11 @@ describe('hard rules', () => {
     'aws-access-key': `id=${aws()}`,
     'private-key-block': `${pemHeader()}\n${alnum(64)}\n-----END RSA PRIVATE KEY-----`,
     'secret-assignment': `const API_KEY = "${alnum(24)}"`,
+    'google-api-key': `maps ${'AI' + 'za'}${alnum(35)}`,
+    'openai-key': `use ${['sk', 'proj', alnum(40)].join('-')}`,
+    'stripe-live-key': `use ${['sk', 'live', alnum(24)].join('_')}`,
+    'slack-token': `bot ${['xox' + 'b', '123456789012', alnum(24)].join('-')}`,
+    'database-url-password': `postgres://${'shop'}:${alnum(12)}@db.internal/shop`,
   };
   for (const [rule, text] of Object.entries(positives)) {
     test(`${rule} fires and names its line`, () => {
@@ -144,6 +149,10 @@ describe('hard rules', () => {
       'const MAX_TOKENS_PER_REQUEST = 4096',
       `xAK${'IA'}${'QWERTYUIOP123456'}`, // inside a longer word
       'const withEvidenceToken = T5_GREP_FAMILY_ROWS', // a constant name, not a value
+      'postgres://localhost:5432/shop?user=a@b',
+      'postgres://user:password@localhost/db', // the word itself, as in every manual
+      'mysql://root:${PASSWORD}@localhost/db',
+      `https://example.org/${'AI' + 'za'}${alnum(20)}`,
     ];
     for (const m of misses) expect(rules(m)).toEqual([]);
   });
@@ -232,7 +241,7 @@ describe('scanText options and shape', () => {
   });
 
   test('rule tables expose ids and kinds, test paths are recognised', () => {
-    expect(HARD_RULES.map((r) => r.id).sort()).toEqual(['anthropic-key', 'aws-access-key', 'github-token', 'private-key-block', 'secret-assignment', 'telegram-bot-token']);
+    expect(HARD_RULES.map((r) => r.id).sort()).toEqual(['anthropic-key', 'aws-access-key', 'database-url-password', 'github-token', 'google-api-key', 'openai-key', 'private-key-block', 'secret-assignment', 'slack-token', 'stripe-live-key', 'telegram-bot-token']);
     expect(PERSONAL_RULES.map((r) => r.id).sort()).toEqual(['home-path', 'private-ip']);
     for (const p of ['a.test.mjs', 'x/a.spec.ts', 'mods/m/test/a.ts', 'a/__tests__/b.js']) expect(isTestPath(p)).toBe(true);
     for (const p of ['src/a.ts', 'scripts/check.mjs', 'contest/a.ts']) expect(isTestPath(p)).toBe(false);

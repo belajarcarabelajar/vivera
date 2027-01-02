@@ -151,6 +151,10 @@ describe('a saved request', () => {
     expect(out).not.toContain('2027-01-01-price/first');
     expect(renderDetail(rows()[0], { now: NOW, lang: 'id' })).toContain('  permintaan tersimpan:\n    sell it for 149');
   });
+  test('the detail view drops control characters, except a new line and a tab', () => {
+    const [row] = rowsOf([slot('p', 'a', 'active', { request: 'one\u001b[2J\u0007\u009b\r\n\ttwo\rhidden\u007f \u2713' })]);
+    expect(renderDetail(row, { now: NOW })).toEndWith('saved request:\n    one[2J\n    \ttwohidden \u2713');
+  });
   test('a session with a plan file shows it too, and the list keeps its next step', () => {
     const row = rows({ plans: { '2027-01-01-price': approved } });
     expect(renderDetail(row[0], { now: NOW })).toContain('sell it for 149');

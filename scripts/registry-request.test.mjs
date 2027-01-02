@@ -3,12 +3,12 @@
 // The owner's own words in a session's registry entry: claim --request-file saves them, the
 // end of the session removes them, and no output but bun run sessions shows them.
 
-import { test } from 'bun:test';
+import { spyOn, test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BODY, fixture, git, using } from './lib/registry-extra-test-helpers.mjs';
-import { claimSlot, loadRegistry, mutateRegistry } from './pr-registry.mjs';
+import { claimSlot, loadRegistry, mutateRegistry, saveRegistry } from './pr-registry.mjs';
 
 const WORDS = '  Jual kursus ini Rp149.000, bukan $& lain.\r\n\n- "tanpa diskon" \u2713\n\n';
 const SECRET = 'ghp_' + 'a1B2'.repeat(9);
@@ -44,12 +44,16 @@ test('a later request goes below the first one, after a line with the time', () 
   assert.match(f.session().request, /^first wish\n\n--- added \d{4}-\d{2}-\d{2}T[\d:.]+Z ---\n\nsecond wish$/);
 }));
 
-test('a text that is already there is not added twice, and a shorter new one still is', () => using(claimed(), (f) => {
-  for (const text of ['add the tests', 'second wish', 'add the tests\n', 'second wish', 'add']) ok(f.save(text));
+test('only the same text twice in a row is added once, and the claim says so', () => using(claimed(), (f) => {
+  for (const text of ['blue one', 'red', 'blue one', 'blue']) assert.match(f.save(text).err, /^request saved: \d+ of 20000 characters$/m);
   const saved = f.session().request;
-  assert.deepEqual(saved.split(/\n\n--- added \S+ ---\n\n/), ['add the tests', 'second wish', 'add']);
-  ok(f.save(saved));
-  assert.equal(f.session().request, saved);
+  assert.deepEqual(saved.split(/\n\n--- added \S+ ---\n\n/), ['blue one', 'red', 'blue one', 'blue']);
+  for (const text of ['blue\n', saved]) {
+    const r = f.save(text);
+    ok(r);
+    assert.match(r.err, /^request not added: it is the last saved one \(\d+ of 20000 characters\)$/m);
+    assert.equal(f.session().request, saved);
+  }
 }));
 
 test('a secret is masked before the text is stored, and the masked text counts as the same one', () => using(claimed(), (f) => {
@@ -61,6 +65,33 @@ test('a secret is masked before the text is stored, and the masked text counts a
   for (const text of [saved, `use ${SECRET} for the upload`]) ok(f.save(text));
   assert.equal(f.session().request, saved);
   assert.ok(!(f.raw() + f.backup() + r.out + r.err).includes(SECRET));
+}));
+
+// Put together from parts, so that this file passes the secret gate.
+const KEY = 'aB3dE5gH7jK9mN2pQ4sT6vW8yZ1cF3bD5fG';
+const SHAPES = [
+  ['SECRET_KEY=', 'x/y+' + KEY], ['STRIPE_SECRET_KEY=', KEY], ['TOKEN_VALUE: ', KEY], ["secretKey: '", KEY], ['myTokenText = ', `${KEY}/+${KEY}`],
+  ['', 'AS' + 'IAQWERTYUIOP123456'], ['', 'AI' + `za${KEY}`], ['', `sk-${'proj'}-${KEY}`], ['', `sk_${'live'}_${KEY}`], ['', `xox${'b'}-123-${KEY}`],
+  ['postgres://', 'root', ':', 'root', '@db.example.com/shop'], ['mongodb+srv://u:', 'p@ss/w', '@h/x'], ['redis://:', 'onlyletters', '@h'],
+  ['-----BEGIN ' + 'PRIVATE KEY-----\n', `${KEY}${KEY}\n${KEY}${KEY}\nshortEnd==`, '\n'],
+];
+test('every known shape of a secret is masked, and the words around it stay', () => using(claimed(), (f) => {
+  for (const [i, [before, ...rest]] of SHAPES.entries()) {
+    const secret = rest.length > 2 ? rest[2] : rest[0];
+    const text = `first ${before}${rest.join('')} last ${i}.`;
+    assert.match(f.save(text).err, /masked: /, before + secret);
+    const saved = f.session().request.split('---\n\n').pop();
+    assert.ok(!saved.replace('root:', '').includes(secret), saved);
+    assert.match(saved, /^first [^]*\[REDACTED:[^]* last \d+\.$/);
+    assert.match(f.save(saved).err, /not added/);
+  }
+  assert.ok(!f.raw().includes(KEY));
+}));
+
+test('words about keys and tokens stay as they are', () => using(claimed(), (f) => {
+  const text = 'Design tokens: semantic-color-tokens, TOKEN_NAME=MY_LONG_CONSTANT_NAME_2, see postgres://localhost:5432/shop and sk-learn.';
+  ok(f.save(text));
+  assert.equal(f.session().request, text);
 }));
 
 test('a session holds 20,000 characters; more is refused and nothing changes', () => using(claimed(), (f) => {
@@ -113,6 +144,15 @@ test('the text survives a write by another session between the read and the save
   });
 });
 
+test('the text stays through active, verified and open', () => using(claimed(), (f) => {
+  git(f.repo, 'init', '-q', '-b', 'main');
+  ok(f.save('first wish'));
+  for (const [state, ...args] of [['active', 'state', 'w1', 'active'], ['verified', 'state', 'w1', 'verified'], ['open', 'pr', 'w1', '--number', '12']]) {
+    ok(f.cli(...args));
+    assert.deepEqual([f.session().state, f.session().request], [state, 'first wish']);
+  }
+}));
+
 // ---------- the end of a session ----------
 
 const old = '2026-01-01T00:00:00Z';
@@ -138,6 +178,20 @@ for (const [name, row, state, args, answers] of ENDS) {
     gone(f, state);
   }));
 }
+
+test('a backup that cannot be cleaned is a warning, because the change itself is saved', () => using(claimed([{ session: 'w1', state: 'active', request: 'first wish' }]), (f) => {
+  const registry = loadRegistry(f.file);
+  registry.sessions[0].state = 'closed';
+  writeFileSync(f.file, '{ "request": "first wish", broken');
+  const warned = spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    saveRegistry(registry, f.file);
+    assert.match(warned.mock.calls.join('\n'), /^warning: the change is saved, but .*\.bak may still hold the request of an ended session: /);
+  } finally {
+    warned.mockRestore();
+  }
+  assert.deepEqual([f.session().state, f.session().request], ['closed', undefined]);
+}));
 
 test('a request for a session that has ended is refused', () => using(claimed([{ session: 'w1', state: 'merged', pr: 12 }]), (f) => {
   const before = f.raw();

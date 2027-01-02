@@ -133,7 +133,7 @@ const ESSENTIALS = {
   },
   '### Pull request': {
     'derived names': /names come from a tool\. Before the first edit.*claim --plan.*main checkout there, never from a worktree/,
-    'saved request': /--request-file <file>.*the user's own words to that file, outside the worktree.*later request/,
+    'saved request': /--request-file <file>.*the user's own words to that file, outside the worktree, and delete it after the claim.*later request.*after the merge is a new session/,
     gate: /push and run the repository's targeted gate on that commit/,
     'independent review': /Above 50 changed code lines.*subagent that wrote none of it.*400/,
     body: /`## Request check`.*`## Open risks`.*Owner: <who>.*Next step: <what>/,

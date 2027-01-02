@@ -5,7 +5,7 @@ category: pipeline
 slug: pr-delivery
 order: 8
 source: README.md#Pull Request Delivery & Batch Merge
-source_hash: "22ce9744921e"
+source_hash: "27d85fef2c4c"
 ---
 
 <a id="pull-request-delivery--batch-merge"></a>
@@ -73,8 +73,9 @@ bun run sessions [name] [--lang en|id]  # unfinished plans only, what waits on y
 
 `claim --worktree` menjalankan sendiri `git worktree prune`, `fetch`, dan `worktree add`,
 dan bersifat idempoten: claim yang diulang setelah sesi crash mengembalikan slot yang sama.
-`--request-file` menyimpan kata-kata pengguna sendiri, dengan rahasia disamarkan, sampai sesi berstatus
-`merged` atau `closed`. Jalankan claim lagi dengan file baru untuk menambah permintaan berikutnya; satu
+`--request-file` menyimpan kata-kata pengguna sendiri sampai sesi berstatus `merged` atau `closed`.
+Rahasia disamarkan dulu, tetapi hanya yang bentuknya dikenal (format key dan token yang umum, kata sandi
+di URL database, nilai setelah nama seperti `SECRET_KEY`), jadi jangan tulis rahasia lain di file itu. Jalankan claim lagi dengan file baru untuk menambah permintaan berikutnya; satu
 sesi menampung paling banyak 20.000 karakter. `bun run sessions <name>` menampilkan teks itu, jadi sesi
 yang melanjutkan pekerjaan yang belum selesai tidak perlu menebak.
 `open` menolak sesi yang belum `verified` atau yang tidak menyebut review maupun

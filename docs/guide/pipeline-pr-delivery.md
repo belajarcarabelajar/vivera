@@ -59,8 +59,10 @@ bun run sessions [name] [--lang en|id]  # unfinished plans only, what waits on y
 
 `claim --worktree` runs `git worktree prune`, `fetch` and `worktree add` itself, and is
 idempotent: a retried claim after a crashed session returns the same slot. `--request-file` saves
-the user's own words, with secrets masked, until the session is merged or closed. Claim again with
-a new file to add a later request; a session holds at most 20,000 characters. `bun run sessions <name>`
+the user's own words until the session is merged or closed. Secrets are masked first, but only those
+of a known shape (common key and token formats, a password in a database URL, a value after a name such
+as `SECRET_KEY`), so leave any other secret out of the file. Claim again with a new file to add a later
+request; a session holds at most 20,000 characters. `bun run sessions <name>`
 shows the saved text, so a session that takes over unfinished work need not guess. `open` refuses
 a session that is not `verified`, or that names neither a review nor `--self-review "<reason>"`,
 pushes the branch, runs `gh pr create`, and records the number. A self-review covers at most 50
